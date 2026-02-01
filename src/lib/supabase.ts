@@ -16,19 +16,19 @@ export const isMissingEnvVars = !supabaseUrl || !supabaseAnonKey
 // Export the URL for debugging in UI
 export const supabaseUrlForDebug = supabaseUrl || 'MISSING'
 
-// Create client with realtime disabled to prevent connection hanging
+// Create client with lock disabled to prevent hanging
 export const supabase: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-key',
   {
-    realtime: {
-      params: {
-        eventsPerSecond: 0
-      }
-    },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: 'implicit',
+      // Disable lock to prevent hanging on getSession()
+      lock: 'no-op' as any,
+      storageKey: 'supabase-auth',
     }
   }
 )
