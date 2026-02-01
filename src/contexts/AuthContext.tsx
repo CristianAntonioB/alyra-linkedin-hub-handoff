@@ -65,6 +65,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let isMounted = true
 
+    // Debug: Test direct fetch to Supabase
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
+    if (supabaseUrl) {
+      console.log('🔍 Testing direct fetch to Supabase...')
+      fetch(`${supabaseUrl}/rest/v1/`, {
+        method: 'HEAD',
+        headers: { 'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY || '' }
+      })
+        .then(res => console.log('✅ Supabase reachable, status:', res.status))
+        .catch(err => console.error('❌ Supabase fetch failed:', err))
+    }
+
     // Timeout to prevent infinite loading
     const timeout = setTimeout(() => {
       if (isMounted && loading) {
@@ -75,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }, 10000)
 
     // Get initial session
+    console.log('🔐 Calling supabase.auth.getSession()...')
     supabase.auth.getSession()
       .then(({ data: { session }, error: sessionError }) => {
         if (!isMounted) return
