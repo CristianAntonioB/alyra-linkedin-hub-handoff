@@ -9,6 +9,7 @@ import { PostDetailPage } from '@/pages/PostDetailPage'
 import { CreatePost } from '@/pages/CreatePost'
 import { EditPost } from '@/pages/EditPost'
 import { GrowthLoop } from '@/pages/GrowthLoop'
+import { supabaseUrlForDebug, isMissingEnvVars } from '@/lib/supabase'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading, error } = useAuth()
@@ -28,6 +29,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
           <div className="bg-red-50 border border-red-200 rounded-lg p-6">
             <h1 className="text-xl font-semibold text-red-700 mb-2">Connection Error</h1>
             <p className="text-red-600 mb-4">{error}</p>
+            <p className="text-xs text-gray-500 mb-4 font-mono break-all">
+              Debug: URL={supabaseUrlForDebug}, Missing={String(isMissingEnvVars)}
+            </p>
             <button
               onClick={() => window.location.reload()}
               className="bg-primary-500 text-white px-4 py-2 rounded hover:bg-primary-600"

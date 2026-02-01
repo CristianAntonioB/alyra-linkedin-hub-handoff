@@ -4,16 +4,17 @@ import type { Database } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
+// Debug: Always log what we have (visible in browser console)
+console.log('🔧 Supabase Config:', {
+  url: supabaseUrl ? supabaseUrl.substring(0, 30) + '...' : 'MISSING',
+  keySet: !!supabaseAnonKey
+})
+
 // Check for missing env vars and provide helpful error in console
 export const isMissingEnvVars = !supabaseUrl || !supabaseAnonKey
 
-if (isMissingEnvVars) {
-  console.error(
-    '⚠️ Missing Supabase environment variables!\n' +
-    'Please set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your Vercel environment variables.\n' +
-    'Current values: URL=' + (supabaseUrl || 'undefined') + ', KEY=' + (supabaseAnonKey ? '[set]' : 'undefined')
-  )
-}
+// Export the URL for debugging in UI
+export const supabaseUrlForDebug = supabaseUrl || 'MISSING'
 
 // Create client with fallback empty strings (will fail gracefully on API calls)
 export const supabase: SupabaseClient<Database> = createClient<Database>(
