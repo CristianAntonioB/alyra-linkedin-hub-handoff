@@ -1,0 +1,223 @@
+import { useState, useEffect, useCallback } from 'react'
+import { supabase } from '@/lib/supabase'
+import type { Post, PostWithRelations, PostFilters, PostStatus, ContentPillar, PostType, GrowthLoopStage, DashboardStats } from '@/lib/types'
+import { addDays, format, startOfDay } from 'date-fns'
+
+export function usePosts(filters?: PostFilters) {
+  const [posts, setPosts] = useState<PostWithRelations[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchPosts = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+
+    let query = supabase
+      .from('posts')
+      .select(`
+        *,
+        content_pillar:content_pillars(*),
+        post_type:post_types(*),
+        growth_loop:growth_loop_stages(*),
+        owner:profiles!posts_owner_id_fkey(*),
+        approver:profiles!posts_approved_by_fkey(*)
+      `)
+      .order('post_date', { ascending: true })
+
+    // Apply filters
+    if (filters?.status) {
+      query = query.eq('status', filters.status)
+    }
+    if (filters?.contentPillarId) {
+      query = query.eq('content_pillar_id', filters.contentPillarId)
+    }
+    if (filters?.growthLoopStage) {
+      query = query.eq('growth_loop_stage', filters.growthLoopStage)
+    }
+    if (filters?.ownerId) {
+      query = query.eq('owner_id', filters.ownerId)
+    }
+    if (filters?.dateFrom) {
+      query = query.gte('post_date', filters.dateFrom)
+    }
+    if (filters?.dateTo) {
+      query = query.lte('post_date', filters.dateTo)
+    }
+
+    const { data, error: fetchError } = await query
+
+    if (fetchError) {
+      setError(fetchError.message)
+      setPosts([])
+    } else {
+      setPosts(data as PostWithRelations[])
+    }
+    setLoading(false)
+  }, [filters?.status, filters?.contentPillarId, filters?.growthLoopStage, filters?.ownerId, filters?.dateFrom, filters?.dateTo])
+
+  useEffect(() => {
+    fetchPosts()
+  }, [fetchPosts])
+
+  return { posts, loading, error, refetch: fetchPosts }
+}
+
+export function usePost(postId: string | undefined) {
+  const [post, setPost] = useState<PostWithRelations | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!postId) {
+      setPost(null)
+      setLoading(false)
+      return
+    }
+
+    const fetchPost = async () => {
+      setLoading(true)
+      const { data, error: fetchError } = await supabase
+        .from('posts')
+        .select(`
+          *,
+          content_pillar:content_pillars(*),
+          post_type:post_types(*),
+          growth_loop:growth_loop_stages(*),
+          owner:profiles!posts_owner_id_fkey(*),
+          approver:profiles!posts_approved_by_fkey(*)
+        `)
+        .eq('id', postId)
+        .single()
+
+      if (fetchError) {
+        setError(fetchError.message)
+        setPost(null)
+      } else {
+        setPost(data as PostWithRelations)
+      }
+      setLoading(false)
+    }
+
+    fetchPost()
+  }, [postId])
+
+  return { post, loading, error }
+}
+
+export function useNext7DaysPosts() {
+  const today = startOfDay(new Date())
+  const next7Days = addDays(today, 7)
+
+  return usePosts({
+    dateFrom: format(today, 'yyyy-MM-dd'),
+    dateTo: format(next7Days, 'yyyy-MM-dd'),
+  })
+}
+
+export function useAwaitingApprovalPosts() {
+  return usePosts({ status: 'Review' })
+}
+
+export function useDashboardStats() {
+  const [stats, setStats] = useState<DashboardStats>({ next7DaysCount: 0, awaitingApprovalCount: 0, atRiskCount: 0 })
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchStats = async () => {
+      const today = startOfDay(new Date())
+      const next7Days = addDays(today, 7)
+      const todayStr = format(today, 'yyyy-MM-dd')
+      const next7DaysStr = format(next7Days, 'yyyy-MM-dd')
+
+      // Fetch all relevant posts in one query
+      const { data: posts } = await supabase
+        .from('posts')
+        .select('post_date, status')
+        .gte('post_date', todayStr)
+        .lte('post_date', next7DaysStr)
+
+      if (posts) {
+        const next7DaysCount = posts.length
+        const awaitingApprovalCount = posts.filter(p => p.status === 'Review').length
+        const atRiskCount = posts.filter(p =>
+          !['Approved', 'Scheduled', 'Posted'].includes(p.status)
+        ).length
+
+        setStats({ next7DaysCount, awaitingApprovalCount, atRiskCount })
+      }
+      setLoading(false)
+    }
+
+    fetchStats()
+  }, [])
+
+  return { stats, loading }
+}
+
+export function useReferenceData() {
+  const [contentPillars, setContentPillars] = useState<ContentPillar[]>([])
+  const [postTypes, setPostTypes] = useState<PostType[]>([])
+  const [growthLoopStages, setGrowthLoopStages] = useState<GrowthLoopStage[]>([])
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchReferenceData = async () => {
+      const [pillarsRes, typesRes, stagesRes] = await Promise.all([
+        supabase.from('content_pillars').select('*').order('id'),
+        supabase.from('post_types').select('*').order('id'),
+        supabase.from('growth_loop_stages').select('*').order('stage_number'),
+      ])
+
+      if (pillarsRes.data) setContentPillars(pillarsRes.data)
+      if (typesRes.data) setPostTypes(typesRes.data)
+      if (stagesRes.data) setGrowthLoopStages(stagesRes.data)
+      setLoading(false)
+    }
+
+    fetchReferenceData()
+  }, [])
+
+  return { contentPillars, postTypes, growthLoopStages, loading }
+}
+
+// Post mutations
+export async function createPost(post: Partial<Post>) {
+  const { data, error } = await supabase
+    .from('posts')
+    .insert([post])
+    .select()
+    .single()
+
+  if (error) throw error
+
+  // Log status history
+  await supabase.from('status_history').insert({
+    post_id: data.id,
+    previous_status: null,
+    new_status: 'Planned',
+    changed_by: post.owner_id,
+  })
+
+  return data
+}
+
+export async function updatePost(postId: string, updates: Partial<Post>) {
+  const { data, error } = await supabase
+    .from('posts')
+    .update(updates)
+    .eq('id', postId)
+    .select()
+    .single()
+
+  if (error) throw error
+  return data
+}
+
+export async function deletePost(postId: string) {
+  const { error } = await supabase
+    .from('posts')
+    .delete()
+    .eq('id', postId)
+
+  if (error) throw error
+}

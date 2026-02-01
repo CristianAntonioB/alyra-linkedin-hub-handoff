@@ -1,0 +1,304 @@
+import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/hooks/useAuth'
+import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
+import type { Post, PostStatus, CTAType } from '@/lib/types'
+
+interface PostFormProps {
+  post?: Post
+  mode: 'create' | 'edit'
+}
+
+const CTA_TYPES: CTAType[] = ['Question', 'DM', 'Comment', 'Link', 'Poll', 'None']
+
+export function PostForm({ post, mode }: PostFormProps) {
+  const navigate = useNavigate()
+  const { profile } = useAuth()
+  const { contentPillars, postTypes, growthLoopStages, loading: refLoading } = useReferenceData()
+
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const [formData, setFormData] = useState({
+    post_date: post?.post_date || new Date().toISOString().split('T')[0],
+    scheduled_time: post?.scheduled_time || '09:00',
+    topic: post?.topic || '',
+    hook: post?.hook || '',
+    content_pillar_id: post?.content_pillar_id || null,
+    post_type_id: post?.post_type_id || null,
+    growth_loop_stage: post?.growth_loop_stage || null,
+    cta_type: post?.cta_type || 'Question' as CTAType,
+    cta_link: post?.cta_link || '',
+    draft_link: post?.draft_link || '',
+    experiment_tag: post?.experiment_tag || '',
+    status: (post?.status || 'Planned') as PostStatus,
+    owner_id: post?.owner_id || profile?.id || null,
+  })
+
+  useEffect(() => {
+    if (!formData.owner_id && profile?.id) {
+      setFormData(prev => ({ ...prev, owner_id: profile.id }))
+    }
+  }, [profile?.id, formData.owner_id])
+
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    const { name, value } = e.target
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value === '' ? null : value,
+    }))
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSaving(true)
+    setError(null)
+
+    try {
+      if (mode === 'create') {
+        await createPost({
+          ...formData,
+          content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
+          post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
+          growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
+        })
+      } else if (post) {
+        await updatePost(post.id, {
+          ...formData,
+          content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
+          post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
+          growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
+        })
+      }
+      navigate('/calendar')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save post')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (refLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          {error}
+        </div>
+      )}
+
+      <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <h3 className="text-lg font-medium text-gray-900 mb-4">Post Details</h3>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Post Date */}
+          <div>
+            <label htmlFor="post_date" className="block text-sm font-medium text-gray-700 mb-1">
+              Post Date *
+            </label>
+            <input
+              type="date"
+              id="post_date"
+              name="post_date"
+              value={formData.post_date}
+              onChange={handleChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+
+          {/* Scheduled Time */}
+          <div>
+            <label htmlFor="scheduled_time" className="block text-sm font-medium text-gray-700 mb-1">
+              Scheduled Time
+            </label>
+            <input
+              type="time"
+              id="scheduled_time"
+              name="scheduled_time"
+              value={formData.scheduled_time || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+
+          {/* Topic */}
+          <div className="md:col-span-2">
+            <label htmlFor="topic" className="block text-sm font-medium text-gray-700 mb-1">
+              Topic *
+            </label>
+            <input
+              type="text"
+              id="topic"
+              name="topic"
+              value={formData.topic}
+              onChange={handleChange}
+              required
+              maxLength={100}
+              placeholder="Enter post topic"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+
+          {/* Hook */}
+          <div className="md:col-span-2">
+            <label htmlFor="hook" className="block text-sm font-medium text-gray-700 mb-1">
+              Hook (First Line)
+            </label>
+            <textarea
+              id="hook"
+              name="hook"
+              value={formData.hook || ''}
+              onChange={handleChange}
+              rows={2}
+              placeholder="The attention-grabbing first line of your post"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+
+          {/* Content Pillar */}
+          <div>
+            <label htmlFor="content_pillar_id" className="block text-sm font-medium text-gray-700 mb-1">
+              Content Pillar
+            </label>
+            <select
+              id="content_pillar_id"
+              name="content_pillar_id"
+              value={formData.content_pillar_id || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              <option value="">Select pillar</option>
+              {contentPillars.map((pillar) => (
+                <option key={pillar.id} value={pillar.id}>
+                  {pillar.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Post Type */}
+          <div>
+            <label htmlFor="post_type_id" className="block text-sm font-medium text-gray-700 mb-1">
+              Post Type
+            </label>
+            <select
+              id="post_type_id"
+              name="post_type_id"
+              value={formData.post_type_id || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              <option value="">Select type</option>
+              {postTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Growth Loop Stage */}
+          <div>
+            <label htmlFor="growth_loop_stage" className="block text-sm font-medium text-gray-700 mb-1">
+              Growth Loop Stage
+            </label>
+            <select
+              id="growth_loop_stage"
+              name="growth_loop_stage"
+              value={formData.growth_loop_stage || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              <option value="">Select stage</option>
+              {growthLoopStages.map((stage) => (
+                <option key={stage.stage_number} value={stage.stage_number}>
+                  {stage.stage_number}. {stage.stage_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* CTA Type */}
+          <div>
+            <label htmlFor="cta_type" className="block text-sm font-medium text-gray-700 mb-1">
+              CTA Type
+            </label>
+            <select
+              id="cta_type"
+              name="cta_type"
+              value={formData.cta_type || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              {CTA_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Draft Link */}
+          <div className="md:col-span-2">
+            <label htmlFor="draft_link" className="block text-sm font-medium text-gray-700 mb-1">
+              Draft Link (Google Doc)
+            </label>
+            <input
+              type="url"
+              id="draft_link"
+              name="draft_link"
+              value={formData.draft_link || ''}
+              onChange={handleChange}
+              placeholder="https://docs.google.com/document/d/..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+
+          {/* Experiment Tag */}
+          <div className="md:col-span-2">
+            <label htmlFor="experiment_tag" className="block text-sm font-medium text-gray-700 mb-1">
+              Experiment Tag
+            </label>
+            <input
+              type="text"
+              id="experiment_tag"
+              name="experiment_tag"
+              value={formData.experiment_tag || ''}
+              onChange={handleChange}
+              placeholder="e.g., Hook:Contrarian, Angle:AuditReadiness"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Actions */}
+      <div className="flex items-center justify-end gap-4">
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={saving}
+          className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          {saving ? 'Saving...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
+        </button>
+      </div>
+    </form>
+  )
+}

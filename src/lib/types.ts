@@ -1,0 +1,172 @@
+// Database types for Supabase
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: Profile
+        Insert: Omit<Profile, 'created_at' | 'updated_at'>
+        Update: Partial<Omit<Profile, 'id'>>
+      }
+      posts: {
+        Row: Post
+        Insert: PostInsert
+        Update: Partial<PostInsert>
+      }
+      status_history: {
+        Row: StatusHistoryEntry
+        Insert: Omit<StatusHistoryEntry, 'id' | 'changed_at'>
+        Update: never
+      }
+      growth_loop_stages: {
+        Row: GrowthLoopStage
+        Insert: never
+        Update: never
+      }
+      content_pillars: {
+        Row: ContentPillar
+        Insert: never
+        Update: never
+      }
+      post_types: {
+        Row: PostType
+        Insert: never
+        Update: never
+      }
+      lead_magnets: {
+        Row: LeadMagnet
+        Insert: Omit<LeadMagnet, 'id' | 'created_at' | 'total_optins'>
+        Update: Partial<Omit<LeadMagnet, 'id' | 'created_at'>>
+      }
+    }
+  }
+}
+
+// User roles
+export type UserRole = 'founder' | 'content_lead' | 'admin'
+
+// Profile (extends auth.users)
+export interface Profile {
+  id: string
+  email: string
+  name: string
+  role: UserRole
+  avatar_url: string | null
+  created_at: string
+  updated_at: string
+}
+
+// Post status workflow
+export type PostStatus = 'Planned' | 'Drafting' | 'Review' | 'Approved' | 'Scheduled' | 'Posted'
+
+// CTA types
+export type CTAType = 'Question' | 'DM' | 'Comment' | 'Link' | 'Poll' | 'None'
+
+// Content pillar
+export interface ContentPillar {
+  id: number
+  name: string
+  description: string | null
+  color: string | null
+}
+
+// Post type
+export interface PostType {
+  id: number
+  name: string
+  description: string | null
+  structure_template: string | null
+}
+
+// Growth loop stage
+export interface GrowthLoopStage {
+  id: number
+  stage_number: number
+  stage_name: string
+  alyra_translation: string
+  cadence: string | null
+  primary_kpi: string | null
+  owner: string | null
+  description: string | null
+}
+
+// Lead magnet
+export interface LeadMagnet {
+  id: string
+  magnet_id: string
+  name: string
+  target_persona: string | null
+  promise: string | null
+  format: 'PDF' | 'Video' | 'Template' | 'Checklist' | 'Other' | null
+  cta_copy: string | null
+  landing_page_url: string | null
+  owner_id: string | null
+  status: 'Drafting' | 'Ready' | 'Active' | 'Retired'
+  launch_date: string | null
+  total_optins: number
+  created_at: string
+}
+
+// Post
+export interface Post {
+  id: string
+  post_date: string
+  scheduled_time: string | null
+  topic: string
+  hook: string | null
+  content_pillar_id: number | null
+  post_type_id: number | null
+  growth_loop_stage: number | null
+  cta_type: CTAType | null
+  cta_link: string | null
+  lead_magnet_id: string | null
+  draft_link: string | null
+  status: PostStatus
+  owner_id: string | null
+  notes: string | null
+  approved_by: string | null
+  approved_at: string | null
+  experiment_tag: string | null
+  created_at: string
+  updated_at: string
+}
+
+// Post insert type (for creating new posts)
+export type PostInsert = Omit<Post, 'id' | 'created_at' | 'updated_at'>
+
+// Post with joined data
+export interface PostWithRelations extends Post {
+  content_pillar?: ContentPillar | null
+  post_type?: PostType | null
+  growth_loop?: GrowthLoopStage | null
+  owner?: Profile | null
+  approver?: Profile | null
+}
+
+// Status history entry
+export interface StatusHistoryEntry {
+  id: string
+  post_id: string
+  previous_status: PostStatus | null
+  new_status: PostStatus
+  changed_by: string | null
+  notes: string | null
+  changed_at: string
+  changed_by_profile?: Profile | null
+}
+
+// Dashboard stats
+export interface DashboardStats {
+  next7DaysCount: number
+  awaitingApprovalCount: number
+  atRiskCount: number
+}
+
+// Filter options for posts
+export interface PostFilters {
+  status?: PostStatus | null
+  contentPillarId?: number | null
+  growthLoopStage?: number | null
+  ownerId?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
+}

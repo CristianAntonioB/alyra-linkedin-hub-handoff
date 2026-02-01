@@ -1,0 +1,120 @@
+import { type ClassValue, clsx } from 'clsx'
+import { twMerge } from 'tailwind-merge'
+import { format, parseISO, addDays, isWithinInterval, startOfDay } from 'date-fns'
+import type { PostStatus, UserRole } from './types'
+
+// Tailwind class merging utility
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs))
+}
+
+// Status badge colors
+export const statusColors: Record<PostStatus, string> = {
+  Planned: 'bg-gray-100 text-gray-700 border-gray-300',
+  Drafting: 'bg-blue-100 text-blue-700 border-blue-300',
+  Review: 'bg-yellow-100 text-yellow-800 border-yellow-300',
+  Approved: 'bg-green-100 text-green-700 border-green-300',
+  Scheduled: 'bg-purple-100 text-purple-700 border-purple-300',
+  Posted: 'bg-indigo-100 text-indigo-700 border-indigo-300',
+}
+
+// Content pillar colors
+export const pillarColors: Record<string, string> = {
+  'Thought Leadership': 'bg-purple-100 text-purple-700',
+  'Technical Insight': 'bg-blue-100 text-blue-700',
+  'Founder Story': 'bg-orange-100 text-orange-700',
+  Partnership: 'bg-green-100 text-green-700',
+}
+
+// Format date for display
+export function formatDate(dateString: string): string {
+  return format(parseISO(dateString), 'MMM d, yyyy')
+}
+
+// Format date with day name
+export function formatDateWithDay(dateString: string): string {
+  return format(parseISO(dateString), 'EEEE, MMM d')
+}
+
+// Get day of week from date
+export function getDayOfWeek(dateString: string): string {
+  return format(parseISO(dateString), 'EEEE')
+}
+
+// Format time for display
+export function formatTime(timeString: string | null): string {
+  if (!timeString) return '9:00 AM'
+  const [hours, minutes] = timeString.split(':')
+  const hour = parseInt(hours, 10)
+  const ampm = hour >= 12 ? 'PM' : 'AM'
+  const hour12 = hour % 12 || 12
+  return `${hour12}:${minutes} ${ampm}`
+}
+
+// Check if date is within next 7 days
+export function isWithinNext7Days(dateString: string): boolean {
+  const date = parseISO(dateString)
+  const today = startOfDay(new Date())
+  const next7Days = addDays(today, 7)
+  return isWithinInterval(date, { start: today, end: next7Days })
+}
+
+// Check if post is at risk (within 7 days but not approved/scheduled/posted)
+export function isAtRisk(postDate: string, status: PostStatus): boolean {
+  const safeStatuses: PostStatus[] = ['Approved', 'Scheduled', 'Posted']
+  return isWithinNext7Days(postDate) && !safeStatuses.includes(status)
+}
+
+// Get relative time string
+export function getRelativeTime(dateString: string): string {
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffMs = now.getTime() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  const diffHours = Math.floor(diffMs / 3600000)
+  const diffDays = Math.floor(diffMs / 86400000)
+
+  if (diffMins < 1) return 'just now'
+  if (diffMins < 60) return `${diffMins}m ago`
+  if (diffHours < 24) return `${diffHours}h ago`
+  if (diffDays < 7) return `${diffDays}d ago`
+  return formatDate(dateString)
+}
+
+// Role-based permissions
+export const permissions = {
+  canCreatePost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canEditPost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canDeletePost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canApprovePost: (role: UserRole) => ['founder', 'admin'].includes(role),
+  canMoveToReview: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canViewAllUsers: (role: UserRole) => role === 'admin',
+}
+
+// Generate week range string
+export function getWeekRangeString(): string {
+  const today = new Date()
+  const end = addDays(today, 6)
+  return `${format(today, 'MMM d')} - ${format(end, 'MMM d, yyyy')}`
+}
+
+// Status workflow - valid transitions
+export const statusTransitions: Record<PostStatus, PostStatus[]> = {
+  Planned: ['Drafting'],
+  Drafting: ['Review', 'Planned'],
+  Review: ['Approved', 'Drafting'],
+  Approved: ['Scheduled', 'Drafting'],
+  Scheduled: ['Posted', 'Approved'],
+  Posted: [],
+}
+
+// Check if status transition is valid
+export function canTransitionTo(currentStatus: PostStatus, newStatus: PostStatus): boolean {
+  return statusTransitions[currentStatus].includes(newStatus)
+}
+
+// Truncate text with ellipsis
+export function truncate(text: string, maxLength: number): string {
+  if (text.length <= maxLength) return text
+  return text.slice(0, maxLength - 3) + '...'
+}
