@@ -16,8 +16,19 @@ export const isMissingEnvVars = !supabaseUrl || !supabaseAnonKey
 // Export the URL for debugging in UI
 export const supabaseUrlForDebug = supabaseUrl || 'MISSING'
 
-// Create client with fallback empty strings (will fail gracefully on API calls)
+// Create client with realtime disabled to prevent connection hanging
 export const supabase: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl || 'https://placeholder.supabase.co',
-  supabaseAnonKey || 'placeholder-key'
+  supabaseAnonKey || 'placeholder-key',
+  {
+    realtime: {
+      params: {
+        eventsPerSecond: 0
+      }
+    },
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+    }
+  }
 )
