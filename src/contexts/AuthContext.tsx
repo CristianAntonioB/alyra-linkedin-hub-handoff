@@ -8,6 +8,7 @@ interface AuthContextType {
   profile: Profile | null
   session: Session | null
   loading: boolean
+  error: string | null
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
 }
@@ -19,6 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   const fetchProfile = async (userId: string, userEmail?: string) => {
     const { data, error } = await supabase
@@ -61,19 +63,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        fetchProfile(session.user.id, session.user.email).then(setProfile)
+    let isMounted = true
+
+    // Timeout to prevent infinite loading
+    const timeout = setTimeout(() => {
+      if (isMounted && loading) {
+        console.error('Auth initialization timed out after 10 seconds')
+        setError('Connection timed out. Please check your internet connection and refresh.')
+        setLoading(false)
       }
-      setLoading(false)
-    })
+    }, 10000)
+
+    // Get initial session
+    supabase.auth.getSession()
+      .then(({ data: { session }, error: sessionError }) => {
+        if (!isMounted) return
+
+        if (sessionError) {
+          console.error('Error getting session:', sessionError)
+          setError(sessionError.message)
+          setLoading(false)
+          return
+        }
+
+        setSession(session)
+        setUser(session?.user ?? null)
+        if (session?.user) {
+          fetchProfile(session.user.id, session.user.email).then(setProfile)
+        }
+        setLoading(false)
+      })
+      .catch((err) => {
+        if (!isMounted) return
+        console.error('Failed to get session:', err)
+        setError(err?.message || 'Failed to connect to authentication service')
+        setLoading(false)
+      })
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
+        if (!isMounted) return
+
         setSession(session)
         setUser(session?.user ?? null)
 
@@ -89,6 +120,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     )
 
     return () => {
+      isMounted = false
+      clearTimeout(timeout)
       subscription.unsubscribe()
     }
   }, [])
@@ -101,7 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, error, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   )
