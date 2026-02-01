@@ -64,59 +64,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let isMounted = true
+    let initialSessionHandled = false
 
-    // Debug: Test direct fetch to Supabase
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-    if (supabaseUrl) {
-      console.log('🔍 Testing direct fetch to Supabase...')
-      fetch(`${supabaseUrl}/rest/v1/`, {
-        method: 'HEAD',
-        headers: { 'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY || '' }
-      })
-        .then(res => console.log('✅ Supabase reachable, status:', res.status))
-        .catch(err => console.error('❌ Supabase fetch failed:', err))
-    }
+    console.log('🔐 Setting up auth listener...')
 
-    // Timeout to prevent infinite loading
-    const timeout = setTimeout(() => {
-      if (isMounted && loading) {
-        console.error('Auth initialization timed out after 10 seconds')
-        setError('Connection timed out. Please check your internet connection and refresh.')
-        setLoading(false)
-      }
-    }, 10000)
-
-    // Get initial session
-    console.log('🔐 Calling supabase.auth.getSession()...')
-    supabase.auth.getSession()
-      .then(({ data: { session }, error: sessionError }) => {
-        if (!isMounted) return
-
-        if (sessionError) {
-          console.error('Error getting session:', sessionError)
-          setError(sessionError.message)
-          setLoading(false)
-          return
-        }
-
-        setSession(session)
-        setUser(session?.user ?? null)
-        if (session?.user) {
-          fetchProfile(session.user.id, session.user.email).then(setProfile)
-        }
-        setLoading(false)
-      })
-      .catch((err) => {
-        if (!isMounted) return
-        console.error('Failed to get session:', err)
-        setError(err?.message || 'Failed to connect to authentication service')
-        setLoading(false)
-      })
-
-    // Listen for auth changes
+    // Use onAuthStateChange as primary - it fires INITIAL_SESSION immediately
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
+        console.log('🔔 Auth event:', event, session ? 'has session' : 'no session')
+
         if (!isMounted) return
+
+        // Mark that we've handled the initial session
+        if (event === 'INITIAL_SESSION') {
+          initialSessionHandled = true
+        }
 
         setSession(session)
         setUser(session?.user ?? null)
@@ -131,6 +93,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false)
       }
     )
+
+    // Fallback timeout - if INITIAL_SESSION doesn't fire, assume no session
+    const timeout = setTimeout(() => {
+      if (isMounted && loading && !initialSessionHandled) {
+        console.warn('⚠️ Auth timeout - assuming no session')
+        setLoading(false)
+        // Don't set error - just redirect to login
+      }
+    }, 5000)
 
     return () => {
       isMounted = false
