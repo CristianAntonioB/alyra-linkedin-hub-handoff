@@ -170,14 +170,30 @@ ALTER TABLE growth_loop_stages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE content_pillars ENABLE ROW LEVEL SECURITY;
 ALTER TABLE post_types ENABLE ROW LEVEL SECURITY;
 
+-- Drop existing policies first (makes schema idempotent)
+DROP POLICY IF EXISTS "Anyone can view growth_loop_stages" ON growth_loop_stages;
+DROP POLICY IF EXISTS "Anyone can view content_pillars" ON content_pillars;
+DROP POLICY IF EXISTS "Anyone can view post_types" ON post_types;
+DROP POLICY IF EXISTS "Users can view all profiles" ON profiles;
+DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
+DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
+DROP POLICY IF EXISTS "Users can view all posts" ON posts;
+DROP POLICY IF EXISTS "Content leads full CRUD on posts" ON posts;
+DROP POLICY IF EXISTS "Founders can update post status" ON posts;
+DROP POLICY IF EXISTS "Users can view status history" ON status_history;
+DROP POLICY IF EXISTS "Authenticated users can insert status history" ON status_history;
+DROP POLICY IF EXISTS "Users can view lead magnets" ON lead_magnets;
+DROP POLICY IF EXISTS "Content leads manage lead magnets" ON lead_magnets;
+
 -- Reference tables: Everyone can read
 CREATE POLICY "Anyone can view growth_loop_stages" ON growth_loop_stages FOR SELECT USING (true);
 CREATE POLICY "Anyone can view content_pillars" ON content_pillars FOR SELECT USING (true);
 CREATE POLICY "Anyone can view post_types" ON post_types FOR SELECT USING (true);
 
--- Profiles: Users can view all, update own
+-- Profiles: Users can view all, update own, insert own
 CREATE POLICY "Users can view all profiles" ON profiles FOR SELECT USING (true);
 CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
 
 -- Posts: Everyone can read
 CREATE POLICY "Users can view all posts" ON posts FOR SELECT USING (true);
@@ -231,11 +247,13 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS posts_updated_at ON posts;
 CREATE TRIGGER posts_updated_at
   BEFORE UPDATE ON posts
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at();
 
+DROP TRIGGER IF EXISTS profiles_updated_at ON profiles;
 CREATE TRIGGER profiles_updated_at
   BEFORE UPDATE ON profiles
   FOR EACH ROW

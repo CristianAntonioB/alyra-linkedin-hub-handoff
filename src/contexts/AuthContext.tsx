@@ -20,7 +20,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const fetchProfile = async (userId: string) => {
+  const fetchProfile = async (userId: string, userEmail?: string) => {
     const { data, error } = await supabase
       .from('profiles')
       .select('*')
@@ -28,6 +28,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .single()
 
     if (error) {
+      // If profile doesn't exist, create it (fallback for failed trigger)
+      if (error.code === 'PGRST116' && userEmail) {
+        const { data: newProfile, error: insertError } = await supabase
+          .from('profiles')
+          .insert({
+            id: userId,
+            email: userEmail,
+            name: userEmail.split('@')[0],
+            role: 'content_lead'
+          })
+          .select()
+          .single()
+
+        if (insertError) {
+          console.error('Error creating profile:', insertError)
+          return null
+        }
+        return newProfile as Profile
+      }
       console.error('Error fetching profile:', error)
       return null
     }
@@ -47,7 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(session)
       setUser(session?.user ?? null)
       if (session?.user) {
-        fetchProfile(session.user.id).then(setProfile)
+        fetchProfile(session.user.id, session.user.email).then(setProfile)
       }
       setLoading(false)
     })
@@ -59,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(session?.user ?? null)
 
         if (session?.user) {
-          const profileData = await fetchProfile(session.user.id)
+          const profileData = await fetchProfile(session.user.id, session.user.email)
           setProfile(profileData)
         } else {
           setProfile(null)
