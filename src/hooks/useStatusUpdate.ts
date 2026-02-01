@@ -34,7 +34,7 @@ export async function updatePostStatus({
 
   const { data, error } = await supabase
     .from('posts')
-    .update(updateData)
+    .update(updateData as any)
     .eq('id', postId)
     .select()
     .single()
@@ -48,7 +48,7 @@ export async function updatePostStatus({
     new_status: newStatus,
     changed_by: userId,
     notes: notes || null,
-  })
+  } as any)
 
   return data
 }

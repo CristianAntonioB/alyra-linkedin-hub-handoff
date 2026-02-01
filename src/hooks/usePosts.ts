@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { Post, PostWithRelations, PostFilters, PostStatus, ContentPillar, PostType, GrowthLoopStage, DashboardStats } from '@/lib/types'
+import type { Post, PostWithRelations, PostFilters, ContentPillar, PostType, GrowthLoopStage, DashboardStats } from '@/lib/types'
 import { addDays, format, startOfDay } from 'date-fns'
 
 export function usePosts(filters?: PostFilters) {
@@ -136,10 +136,10 @@ export function useDashboardStats() {
         .gte('post_date', todayStr)
         .lte('post_date', next7DaysStr)
 
-      if (posts) {
+      if (posts && posts.length > 0) {
         const next7DaysCount = posts.length
-        const awaitingApprovalCount = posts.filter(p => p.status === 'Review').length
-        const atRiskCount = posts.filter(p =>
+        const awaitingApprovalCount = posts.filter((p: any) => p.status === 'Review').length
+        const atRiskCount = posts.filter((p: any) =>
           !['Approved', 'Scheduled', 'Posted'].includes(p.status)
         ).length
 
@@ -184,7 +184,7 @@ export function useReferenceData() {
 export async function createPost(post: Partial<Post>) {
   const { data, error } = await supabase
     .from('posts')
-    .insert([post])
+    .insert([post as any])
     .select()
     .single()
 
@@ -196,7 +196,7 @@ export async function createPost(post: Partial<Post>) {
     previous_status: null,
     new_status: 'Planned',
     changed_by: post.owner_id,
-  })
+  } as any)
 
   return data
 }
@@ -204,7 +204,7 @@ export async function createPost(post: Partial<Post>) {
 export async function updatePost(postId: string, updates: Partial<Post>) {
   const { data, error } = await supabase
     .from('posts')
-    .update(updates)
+    .update(updates as any)
     .eq('id', postId)
     .select()
     .single()

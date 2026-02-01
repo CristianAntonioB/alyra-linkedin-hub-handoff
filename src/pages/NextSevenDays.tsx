@@ -3,7 +3,7 @@ import { Calendar } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostCard } from '@/components/posts/PostCard'
 import { useNext7DaysPosts } from '@/hooks/usePosts'
-import { getWeekRangeString, getDayOfWeek, formatDateWithDay } from '@/lib/utils'
+import { getWeekRangeString, getDayOfWeek } from '@/lib/utils'
 import { parseISO, format } from 'date-fns'
 
 export function NextSevenDays() {
