@@ -1,27 +1,51 @@
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
-import { Login } from '@/pages/Login'
-import { Dashboard } from '@/pages/Dashboard'
-import { ContentCalendar } from '@/pages/ContentCalendar'
-import { NextSevenDays } from '@/pages/NextSevenDays'
-import { PostDetailPage } from '@/pages/PostDetailPage'
-import { CreatePost } from '@/pages/CreatePost'
-import { EditPost } from '@/pages/EditPost'
-import { GrowthLoop } from '@/pages/GrowthLoop'
-import { Analytics } from '@/pages/Analytics'
-import { LinkedInCallback } from '@/pages/LinkedInCallback'
 import { supabaseUrlForDebug, isMissingEnvVars } from '@/lib/supabase'
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
+const Login = lazy(() => import('@/pages/Login').then((module) => ({ default: module.Login })))
+const Dashboard = lazy(() =>
+  import('@/pages/Dashboard').then((module) => ({ default: module.Dashboard }))
+)
+const ContentCalendar = lazy(() =>
+  import('@/pages/ContentCalendar').then((module) => ({ default: module.ContentCalendar }))
+)
+const NextSevenDays = lazy(() =>
+  import('@/pages/NextSevenDays').then((module) => ({ default: module.NextSevenDays }))
+)
+const PostDetailPage = lazy(() =>
+  import('@/pages/PostDetailPage').then((module) => ({ default: module.PostDetailPage }))
+)
+const CreatePost = lazy(() =>
+  import('@/pages/CreatePost').then((module) => ({ default: module.CreatePost }))
+)
+const EditPost = lazy(() =>
+  import('@/pages/EditPost').then((module) => ({ default: module.EditPost }))
+)
+const GrowthLoop = lazy(() =>
+  import('@/pages/GrowthLoop').then((module) => ({ default: module.GrowthLoop }))
+)
+const Analytics = lazy(() =>
+  import('@/pages/Analytics').then((module) => ({ default: module.Analytics }))
+)
+const LinkedInCallback = lazy(() =>
+  import('@/pages/LinkedInCallback').then((module) => ({ default: module.LinkedInCallback }))
+)
+
+function RouteLoadingState() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+    </div>
+  )
+}
+
+function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, error } = useAuth()
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
-      </div>
-    )
+    return <RouteLoadingState />
   }
 
   if (error) {
@@ -55,89 +79,91 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <Routes>
-      {/* Public route */}
-      <Route path="/login" element={<Login />} />
+    <Suspense fallback={<RouteLoadingState />}>
+      <Routes>
+        {/* Public route */}
+        <Route path="/login" element={<Login />} />
 
-      {/* Protected routes */}
-      <Route
-        path="/"
-        element={
-          <ProtectedRoute>
-            <Dashboard />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/calendar"
-        element={
-          <ProtectedRoute>
-            <ContentCalendar />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/next-7-days"
-        element={
-          <ProtectedRoute>
-            <NextSevenDays />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/posts/new"
-        element={
-          <ProtectedRoute>
-            <CreatePost />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/posts/:id"
-        element={
-          <ProtectedRoute>
-            <PostDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/posts/:id/edit"
-        element={
-          <ProtectedRoute>
-            <EditPost />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/growth-loop"
-        element={
-          <ProtectedRoute>
-            <GrowthLoop />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/analytics"
-        element={
-          <ProtectedRoute>
-            <Analytics />
-          </ProtectedRoute>
-        }
-      />
+        {/* Protected routes */}
+        <Route
+          path="/"
+          element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <ProtectedRoute>
+              <ContentCalendar />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/next-7-days"
+          element={
+            <ProtectedRoute>
+              <NextSevenDays />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/posts/new"
+          element={
+            <ProtectedRoute>
+              <CreatePost />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/posts/:id"
+          element={
+            <ProtectedRoute>
+              <PostDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/posts/:id/edit"
+          element={
+            <ProtectedRoute>
+              <EditPost />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/growth-loop"
+          element={
+            <ProtectedRoute>
+              <GrowthLoop />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/analytics"
+          element={
+            <ProtectedRoute>
+              <Analytics />
+            </ProtectedRoute>
+          }
+        />
 
-      {/* LinkedIn OAuth callback */}
-      <Route
-        path="/auth/linkedin/callback"
-        element={
-          <ProtectedRoute>
-            <LinkedInCallback />
-          </ProtectedRoute>
-        }
-      />
+        {/* LinkedIn OAuth callback */}
+        <Route
+          path="/auth/linkedin/callback"
+          element={
+            <ProtectedRoute>
+              <LinkedInCallback />
+            </ProtectedRoute>
+          }
+        />
 
-      {/* Catch all - redirect to dashboard */}
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        {/* Catch all - redirect to dashboard */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }
 
