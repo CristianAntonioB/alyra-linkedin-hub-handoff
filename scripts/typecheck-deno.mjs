@@ -5,22 +5,28 @@ const edgeEntryPoints = [
   'supabase/functions/linkedin-actions/index.ts',
 ]
 
-const denoAvailable = spawnSync('deno', ['--version'], {
-  stdio: 'ignore',
-}).status === 0
+const denoCandidates = [
+  'deno',
+  process.env.HOME ? `${process.env.HOME}/.deno/bin/deno` : null,
+].filter(Boolean)
 
-if (!denoAvailable) {
+const denoBinary = denoCandidates.find((candidate) => (
+  spawnSync(candidate, ['--version'], { stdio: 'ignore' }).status === 0
+))
+
+if (!denoBinary) {
   console.error(
     [
       'Deno is required for edge-function type checks.',
       'Install it from https://docs.deno.com/runtime/getting_started/installation/',
+      'After install, either add deno to your PATH or keep it at ~/.deno/bin/deno.',
       `Then rerun: deno check ${edgeEntryPoints.join(' ')}`,
     ].join('\n')
   )
   process.exit(1)
 }
 
-const result = spawnSync('deno', ['check', ...edgeEntryPoints], {
+const result = spawnSync(denoBinary, ['check', ...edgeEntryPoints], {
   stdio: 'inherit',
 })
 

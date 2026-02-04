@@ -53,6 +53,10 @@ interface ProcessScheduledPostsResult {
   results: ScheduledPostResult[]
 }
 
+// Deno resolves the Supabase client from esm.sh at check time, where DB generics
+// are unknown in this repository context. Keep this client permissive for edge checks.
+type SupabaseEdgeClient = any
+
 function jsonResponse(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -83,7 +87,7 @@ function getLinkedInConfig() {
 
 async function refreshLinkedInToken(
   connection: LinkedInConnectionRow,
-  supabaseAdmin: ReturnType<typeof createClient>
+  supabaseAdmin: SupabaseEdgeClient
 ): Promise<LinkedInConnectionRow> {
   if (!connection.refresh_token) {
     throw new Error('LinkedIn token expired and no refresh token exists. Please reconnect.')
@@ -136,7 +140,7 @@ async function refreshLinkedInToken(
 
 async function ensureConnection(
   profileId: string,
-  supabaseAdmin: ReturnType<typeof createClient>
+  supabaseAdmin: SupabaseEdgeClient
 ): Promise<LinkedInConnectionRow> {
   const { data: connection, error } = await supabaseAdmin
     .from('linkedin_connections')
@@ -237,7 +241,7 @@ async function publishSinglePost(
   profileId: string,
   post: { id: string; status: string; linkedin_post_content: string | null },
   connection: LinkedInConnectionRow,
-  supabaseAdmin: ReturnType<typeof createClient>
+  supabaseAdmin: SupabaseEdgeClient
 ): Promise<ScheduledPostResult> {
   if (!post.linkedin_post_content) {
     return {
@@ -309,7 +313,7 @@ async function publishSinglePost(
 async function syncAnalytics(
   profileId: string,
   connection: LinkedInConnectionRow,
-  supabaseAdmin: ReturnType<typeof createClient>
+  supabaseAdmin: SupabaseEdgeClient
 ): Promise<SyncResult> {
   const result: SyncResult = {
     success: false,
@@ -469,14 +473,14 @@ serve(async (req) => {
       return jsonResponse(401, { success: false, error: 'Missing authorization header.' })
     }
 
-    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
+    const supabaseUser: SupabaseEdgeClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: {
         headers: {
           Authorization: authHeader,
         },
       },
     })
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+    const supabaseAdmin: SupabaseEdgeClient = createClient(supabaseUrl, serviceRoleKey)
 
     const { data: userData, error: userError } = await supabaseUser.auth.getUser()
     if (userError || !userData.user) {
