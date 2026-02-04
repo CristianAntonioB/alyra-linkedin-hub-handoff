@@ -11,5 +11,7 @@ declare module 'https://deno.land/std@0.224.0/http/server.ts' {
 }
 
 declare module 'https://esm.sh/@supabase/supabase-js@2' {
-  export function createClient(...args: unknown[]): any
+  import type { SupabaseClient } from '@supabase/supabase-js'
+
+  export function createClient(...args: unknown[]): SupabaseClient<any>
 }

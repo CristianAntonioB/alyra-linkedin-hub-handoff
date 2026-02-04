@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { format, subDays } from 'date-fns'
 import {
@@ -15,11 +15,7 @@ import { PageContainer } from '@/components/layout/PageContainer'
 import {
   AnalyticsMetricCard,
   DateRangePicker,
-  EngagementChart,
-  PillarPerformance,
-  GrowthStageBreakdown,
   TopPostsTable,
-  ReactionBreakdown,
   LinkedInConnectCard,
   type DateRange,
 } from '@/components/analytics'
@@ -32,6 +28,23 @@ import {
 import { useAnalyticsSync } from '@/hooks/useAnalyticsSync'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import type { AnalyticsFilters, ReactionsBreakdown } from '@/lib/types'
+
+const EngagementChart = lazy(() =>
+  import('@/components/analytics/EngagementChart').then((module) => ({ default: module.EngagementChart }))
+)
+const PillarPerformance = lazy(() =>
+  import('@/components/analytics/PillarPerformance').then((module) => ({ default: module.PillarPerformance }))
+)
+const GrowthStageBreakdown = lazy(() =>
+  import('@/components/analytics/GrowthStageBreakdown').then((module) => ({ default: module.GrowthStageBreakdown }))
+)
+const ReactionBreakdown = lazy(() =>
+  import('@/components/analytics/ReactionBreakdown').then((module) => ({ default: module.ReactionBreakdown }))
+)
+
+function ChartLoadingFallback() {
+  return <div className="h-64 animate-pulse rounded-xl border border-gray-200 bg-white" />
+}
 
 export function Analytics() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -76,6 +89,10 @@ export function Analytics() {
   // Sync state
   const { isSyncing, triggerSync, canSync, lastSync } = useAnalyticsSync()
   const { isConnected } = useLinkedInConnection()
+  const hasAnalyticsData = useMemo(
+    () => postAnalytics.length > 0 || chartData.length > 0 || pillarStats.length > 0 || stageStats.length > 0,
+    [chartData, pillarStats, postAnalytics, stageStats]
+  )
 
   // Aggregate reactions breakdown from all posts
   const aggregatedReactions = useMemo((): ReactionsBreakdown => {
@@ -182,32 +199,50 @@ export function Analytics() {
           />
         </div>
 
-        {/* Charts Row 1 */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <EngagementChart
-            data={chartData}
-            isLoading={chartLoading}
-            className="lg:col-span-2"
-          />
-          <ReactionBreakdown
-            data={aggregatedReactions}
-            isLoading={isLoading}
-          />
-        </div>
+        {isConnected || hasAnalyticsData ? (
+          <Suspense
+            fallback={(
+              <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <ChartLoadingFallback />
+                <ChartLoadingFallback />
+              </div>
+            )}
+          >
+            {/* Charts Row 1 */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+              <EngagementChart
+                data={chartData}
+                isLoading={chartLoading}
+                className="lg:col-span-2"
+              />
+              <ReactionBreakdown
+                data={aggregatedReactions}
+                isLoading={isLoading}
+              />
+            </div>
 
-        {/* Charts Row 2 */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <PillarPerformance
-            data={pillarStats}
-            metric="impressions"
-            isLoading={pillarLoading}
-          />
-          <GrowthStageBreakdown
-            data={stageStats}
-            metric="impressions"
-            isLoading={stageLoading}
-          />
-        </div>
+            {/* Charts Row 2 */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              <PillarPerformance
+                data={pillarStats}
+                metric="impressions"
+                isLoading={pillarLoading}
+              />
+              <GrowthStageBreakdown
+                data={stageStats}
+                metric="impressions"
+                isLoading={stageLoading}
+              />
+            </div>
+          </Suspense>
+        ) : (
+          <div className="rounded-xl border border-dashed border-gray-300 bg-white px-6 py-10 text-center">
+            <h3 className="text-lg font-medium text-gray-900">No analytics visualizations yet</h3>
+            <p className="mt-2 text-sm text-gray-600">
+              Connect LinkedIn and publish a post to unlock performance charts.
+            </p>
+          </div>
+        )}
 
         {/* Top Posts Table */}
         <TopPostsTable

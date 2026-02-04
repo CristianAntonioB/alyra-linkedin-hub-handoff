@@ -26,6 +26,11 @@ export default defineConfig(({ mode }) => ({
             return
           }
 
+          // Keep heavy analytics internals isolated from the app shell and split for better caching.
+          if (id.includes('victory-vendor')) {
+            return 'vendor-recharts-victory'
+          }
+
           if (id.includes('recharts')) {
             return 'vendor-recharts'
           }

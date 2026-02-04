@@ -59,13 +59,25 @@ Deploy edge functions:
 npm install
 ```
 
-### 4. Run Development Server
+### 4. (Recommended) Install Deno for Edge Function Typechecks
+
+```bash
+curl -fsSL https://deno.land/install.sh | sh
+```
+
+Then verify edge function checks locally:
+
+```bash
+npm run typecheck
+```
+
+### 5. Run Development Server
 
 ```bash
 npm run dev
 ```
 
-### 5. Create Users
+### 6. Create Users
 
 1. Sign up users via the login page
 2. In Supabase, update the `profiles` table to set roles:
