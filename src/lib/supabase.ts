@@ -29,7 +29,10 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
       detectSessionInUrl: true,
       flowType: 'implicit',
       // Disable lock to prevent hanging on getSession()
-      lock: 'no-op' as any,
+      lock: async <R>(_name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
+        // No-op lock implementation - just run the function immediately
+        return fn()
+      },
       storageKey: 'supabase-auth',
     }
   }
