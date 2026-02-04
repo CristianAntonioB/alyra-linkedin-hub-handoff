@@ -6,6 +6,7 @@ export {
   generateState,
   calculateExpiresAt,
   isTokenExpired,
+  isOAuthConfigured,
   type TokenResponse,
   type LinkedInProfile,
 } from './linkedinAuth'

@@ -1,6 +1,7 @@
-import { Linkedin, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
+import { Linkedin, CheckCircle, AlertCircle, Loader2, Settings } from 'lucide-react'
 import { cn, cardBase } from '@/lib/utils'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
+import { isOAuthConfigured } from '@/services/linkedin'
 import { formatDistanceToNow } from 'date-fns'
 
 interface LinkedInConnectCardProps {
@@ -17,6 +18,30 @@ export function LinkedInConnectCard({ className }: LinkedInConnectCardProps) {
     connect,
     disconnect,
   } = useLinkedInConnection()
+
+  if (!isOAuthConfigured()) {
+    return (
+      <div className={cn('p-6', cardBase, 'bg-gray-50', className)}>
+        <div className="flex items-start gap-4">
+          <div className="rounded-full bg-gray-200 p-3">
+            <Linkedin className="h-6 w-6 text-gray-500" />
+          </div>
+          <div className="flex-1">
+            <div className="flex items-center gap-2">
+              <h3 className="font-medium text-gray-700">LinkedIn Integration</h3>
+              <Settings className="h-4 w-4 text-gray-400" />
+            </div>
+            <p className="mt-1 text-sm text-gray-500">
+              Connecting a LinkedIn account requires OAuth app credentials. An admin will need to configure this before the integration can be activated.
+            </p>
+            <p className="mt-2 text-xs text-gray-400 font-mono">
+              Set VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_CLIENT_SECRET in .env
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (isLoading) {
     return (

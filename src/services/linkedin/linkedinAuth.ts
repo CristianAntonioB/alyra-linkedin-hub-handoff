@@ -164,3 +164,11 @@ export function isTokenExpired(expiresAt: Date | string): boolean {
   const buffer = 5 * 60 * 1000 // 5 minutes
   return Date.now() > expiry.getTime() - buffer
 }
+
+/**
+ * Check whether the required LinkedIn OAuth env vars are configured.
+ * Returns false when the app is running without credentials (e.g. during development/demo).
+ */
+export function isOAuthConfigured(): boolean {
+  return !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
+}

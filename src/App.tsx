@@ -10,6 +10,7 @@ import { CreatePost } from '@/pages/CreatePost'
 import { EditPost } from '@/pages/EditPost'
 import { GrowthLoop } from '@/pages/GrowthLoop'
 import { Analytics } from '@/pages/Analytics'
+import { LinkedInCallback } from '@/pages/LinkedInCallback'
 import { supabaseUrlForDebug, isMissingEnvVars } from '@/lib/supabase'
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -120,6 +121,16 @@ function App() {
         element={
           <ProtectedRoute>
             <Analytics />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* LinkedIn OAuth callback */}
+      <Route
+        path="/auth/linkedin/callback"
+        element={
+          <ProtectedRoute>
+            <LinkedInCallback />
           </ProtectedRoute>
         }
       />
