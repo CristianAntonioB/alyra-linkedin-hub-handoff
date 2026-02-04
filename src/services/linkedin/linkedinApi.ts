@@ -49,6 +49,18 @@ export interface SocialMetadata {
   }
 }
 
+// Phase 5: Post creation types
+export type PostVisibility = 'PUBLIC' | 'CONNECTIONS'
+
+export interface CreatePostRequest {
+  text: string
+  visibility?: PostVisibility
+}
+
+export interface CreatePostResponse {
+  id: string  // The share/post URN
+}
+
 /**
  * LinkedIn API Client class
  */
@@ -166,6 +178,61 @@ export class LinkedInApiClient {
     }
 
     return results
+  }
+
+  /**
+   * Create a new post on LinkedIn (Phase 5)
+   * Requires w_member_social scope
+   */
+  async createPost(request: CreatePostRequest): Promise<CreatePostResponse> {
+    const authorUrn = `urn:li:person:${this.memberId}`
+
+    // Use the UGC Posts API for creating posts
+    const payload = {
+      author: authorUrn,
+      lifecycleState: 'PUBLISHED',
+      specificContent: {
+        'com.linkedin.ugc.ShareContent': {
+          shareCommentary: {
+            text: request.text,
+          },
+          shareMediaCategory: 'NONE',
+        },
+      },
+      visibility: {
+        'com.linkedin.ugc.MemberNetworkVisibility': request.visibility || 'PUBLIC',
+      },
+    }
+
+    const response = await this.fetch<{ id: string }>(`${LINKEDIN_API_BASE}/ugcPosts`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    })
+
+    return {
+      id: response.id,
+    }
+  }
+
+  /**
+   * Delete a post from LinkedIn
+   * Useful for testing or if a scheduled post needs to be removed
+   */
+  async deletePost(postUrn: string): Promise<void> {
+    const encodedUrn = encodeURIComponent(postUrn)
+    await this.fetch(`${LINKEDIN_API_BASE}/ugcPosts/${encodedUrn}`, {
+      method: 'DELETE',
+    })
+  }
+
+  /**
+   * Get the member ID for this client
+   */
+  getMemberId(): string {
+    return this.memberId
   }
 
   /**

@@ -101,13 +101,6 @@ export function PostTable({ posts, loading }: PostTableProps) {
     )
   }
 
-  const sortableHeaders: { label: string; field: SortField }[] = [
-    { label: 'Date', field: 'post_date' },
-    { label: 'Topic', field: 'topic' },
-    { label: 'Status', field: 'status' },
-    { label: 'Owner', field: 'owner' },
-  ]
-
   return (
     <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
       <div className="overflow-x-auto">

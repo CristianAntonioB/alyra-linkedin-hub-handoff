@@ -2,37 +2,37 @@
  * LinkedIn OAuth 2.0 Authentication Helpers
  *
  * Handles the OAuth flow for connecting LinkedIn accounts.
- * Requires VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_REDIRECT_URI env vars.
+ * Token exchange and refresh are handled server-side via Supabase Edge Functions.
  */
 
-const LINKEDIN_AUTH_URL = 'https://www.linkedin.com/oauth/v2/authorization'
-const LINKEDIN_TOKEN_URL = 'https://www.linkedin.com/oauth/v2/accessToken'
+import { supabase } from '@/lib/supabase'
+import type { LinkedInConnectionSafe } from '@/lib/types'
 
-// Required scopes for reading post analytics
+const LINKEDIN_AUTH_URL = 'https://www.linkedin.com/oauth/v2/authorization'
+const LINKEDIN_MAINTENANCE_MODE = import.meta.env.VITE_LINKEDIN_MAINTENANCE_MODE === 'true'
+
+// Required scopes for reading and writing posts
 const REQUIRED_SCOPES = [
   'r_member_social',  // Read member posts and social data
+  'w_member_social',  // Write/create posts on behalf of member (Phase 5)
   'openid',           // OpenID Connect
   'profile',          // Basic profile info
 ]
 
-export interface TokenResponse {
-  access_token: string
-  expires_in: number // seconds until expiration
-  refresh_token?: string
-  scope: string
-}
-
-export interface LinkedInProfile {
-  sub: string // LinkedIn member ID
-  name: string
-  email?: string
-  picture?: string
+interface LinkedInAuthResponse {
+  success?: boolean
+  connection?: LinkedInConnectionSafe
+  error?: string
 }
 
 /**
  * Generate the LinkedIn OAuth authorization URL
  */
 export function getAuthorizationUrl(state: string): string {
+  if (LINKEDIN_MAINTENANCE_MODE) {
+    throw new Error('LinkedIn integration is temporarily in maintenance mode.')
+  }
+
   const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID
   const redirectUri = import.meta.env.VITE_LINKEDIN_REDIRECT_URI
 
@@ -52,92 +52,62 @@ export function getAuthorizationUrl(state: string): string {
 }
 
 /**
- * Exchange authorization code for access tokens
- * Note: This should ideally be done server-side to protect client_secret
+ * Exchange authorization code for tokens server-side.
  */
-export async function exchangeCodeForTokens(code: string): Promise<TokenResponse> {
-  const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID
-  const clientSecret = import.meta.env.VITE_LINKEDIN_CLIENT_SECRET
-  const redirectUri = import.meta.env.VITE_LINKEDIN_REDIRECT_URI
-
-  if (!clientId || !clientSecret || !redirectUri) {
-    throw new Error('LinkedIn OAuth configuration missing.')
-  }
-
-  const params = new URLSearchParams({
-    grant_type: 'authorization_code',
-    code,
-    client_id: clientId,
-    client_secret: clientSecret,
-    redirect_uri: redirectUri,
-  })
-
-  const response = await fetch(LINKEDIN_TOKEN_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
+export async function exchangeCodeForTokens(code: string): Promise<LinkedInConnectionSafe> {
+  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+    body: {
+      action: 'exchange_code',
+      code,
     },
-    body: params.toString(),
   })
 
-  if (!response.ok) {
-    const error = await response.text()
-    throw new Error(`Failed to exchange code for tokens: ${error}`)
+  if (error) {
+    throw new Error(`Failed to exchange authorization code: ${error.message}`)
+  }
+  if (!data?.success || !data.connection) {
+    throw new Error(data?.error || 'LinkedIn authorization failed.')
   }
 
-  return response.json()
+  return data.connection
 }
 
 /**
- * Refresh an expired access token
+ * Refresh an expired access token server-side.
  */
-export async function refreshAccessToken(refreshToken: string): Promise<TokenResponse> {
-  const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID
-  const clientSecret = import.meta.env.VITE_LINKEDIN_CLIENT_SECRET
-
-  if (!clientId || !clientSecret) {
-    throw new Error('LinkedIn OAuth configuration missing.')
-  }
-
-  const params = new URLSearchParams({
-    grant_type: 'refresh_token',
-    refresh_token: refreshToken,
-    client_id: clientId,
-    client_secret: clientSecret,
-  })
-
-  const response = await fetch(LINKEDIN_TOKEN_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
+export async function refreshAccessToken(): Promise<LinkedInConnectionSafe> {
+  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+    body: {
+      action: 'refresh_token',
     },
-    body: params.toString(),
   })
 
-  if (!response.ok) {
-    const error = await response.text()
-    throw new Error(`Failed to refresh token: ${error}`)
+  if (error) {
+    throw new Error(`Failed to refresh token: ${error.message}`)
+  }
+  if (!data?.success || !data.connection) {
+    throw new Error(data?.error || 'LinkedIn token refresh failed.')
   }
 
-  return response.json()
+  return data.connection
 }
 
 /**
- * Get the LinkedIn member profile using OpenID Connect
+ * Disconnect LinkedIn account server-side.
  */
-export async function getMemberProfile(accessToken: string): Promise<LinkedInProfile> {
-  const response = await fetch('https://api.linkedin.com/v2/userinfo', {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
+export async function disconnectLinkedInConnection(): Promise<void> {
+  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+    body: {
+      action: 'disconnect',
     },
   })
 
-  if (!response.ok) {
-    const error = await response.text()
-    throw new Error(`Failed to get member profile: ${error}`)
+  if (error) {
+    throw new Error(`Failed to disconnect LinkedIn account: ${error.message}`)
   }
-
-  return response.json()
+  if (!data?.success) {
+    throw new Error(data?.error || 'Failed to disconnect LinkedIn account.')
+  }
 }
 
 /**
@@ -170,5 +140,10 @@ export function isTokenExpired(expiresAt: Date | string): boolean {
  * Returns false when the app is running without credentials (e.g. during development/demo).
  */
 export function isOAuthConfigured(): boolean {
-  return !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
+  return !LINKEDIN_MAINTENANCE_MODE
+    && !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
+}
+
+export function isLinkedInMaintenanceMode(): boolean {
+  return LINKEDIN_MAINTENANCE_MODE
 }

@@ -1,7 +1,7 @@
 import { Linkedin, CheckCircle, AlertCircle, Loader2, Settings } from 'lucide-react'
 import { cn, cardBase } from '@/lib/utils'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
-import { isOAuthConfigured } from '@/services/linkedin'
+import { isOAuthConfigured, isLinkedInMaintenanceMode } from '@/services/linkedin'
 import { formatDistanceToNow } from 'date-fns'
 
 interface LinkedInConnectCardProps {
@@ -20,6 +20,8 @@ export function LinkedInConnectCard({ className }: LinkedInConnectCardProps) {
   } = useLinkedInConnection()
 
   if (!isOAuthConfigured()) {
+    const maintenance = isLinkedInMaintenanceMode()
+
     return (
       <div className={cn('p-6', cardBase, 'bg-gray-50', className)}>
         <div className="flex items-start gap-4">
@@ -32,10 +34,12 @@ export function LinkedInConnectCard({ className }: LinkedInConnectCardProps) {
               <Settings className="h-4 w-4 text-gray-400" />
             </div>
             <p className="mt-1 text-sm text-gray-500">
-              Connecting a LinkedIn account requires OAuth app credentials. An admin will need to configure this before the integration can be activated.
+              {maintenance
+                ? 'LinkedIn features are temporarily in maintenance mode while secure server-side auth is being verified.'
+                : 'Connecting a LinkedIn account requires OAuth app credentials. An admin will need to configure this before the integration can be activated.'}
             </p>
             <p className="mt-2 text-xs text-gray-400 font-mono">
-              Set VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_CLIENT_SECRET in .env
+              Set VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_REDIRECT_URI in .env
             </p>
           </div>
         </div>

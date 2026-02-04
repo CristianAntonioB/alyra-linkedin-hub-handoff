@@ -2,7 +2,7 @@ import { useState, useCallback, useEffect } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from './useLinkedInConnection'
 import {
-  LinkedInApiClient,
+  isOAuthConfigured,
   syncAllPostAnalytics,
   getLastSyncTime,
   type SyncResult,
@@ -23,6 +23,7 @@ interface UseAnalyticsSyncReturn {
 export function useAnalyticsSync(): UseAnalyticsSyncReturn {
   const { user } = useAuth()
   const { connection, isConnected, isExpired } = useLinkedInConnection()
+  const oauthConfigured = isOAuthConfigured()
 
   const [lastSync, setLastSync] = useState<Date | null>(null)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
@@ -43,6 +44,11 @@ export function useAnalyticsSync(): UseAnalyticsSyncReturn {
 
   // Trigger a full sync
   const triggerSync = useCallback(async () => {
+    if (!oauthConfigured) {
+      setError('LinkedIn integration is currently unavailable')
+      return
+    }
+
     if (!user || !connection || !isConnected || isExpired) {
       setError('LinkedIn connection required for sync')
       return
@@ -53,12 +59,7 @@ export function useAnalyticsSync(): UseAnalyticsSyncReturn {
     setSyncResult(null)
 
     try {
-      const client = new LinkedInApiClient(
-        connection.access_token,
-        connection.linkedin_member_id
-      )
-
-      const result = await syncAllPostAnalytics(client, user.id)
+      const result = await syncAllPostAnalytics()
 
       setSyncResult(result)
       setSyncStatus(result.success ? 'completed' : 'failed')
@@ -73,9 +74,9 @@ export function useAnalyticsSync(): UseAnalyticsSyncReturn {
       setError(message)
       setSyncStatus('failed')
     }
-  }, [user, connection, isConnected, isExpired])
+  }, [oauthConfigured, user, connection, isConnected, isExpired])
 
-  const canSync = isConnected && !isExpired && syncStatus !== 'syncing'
+  const canSync = oauthConfigured && isConnected && !isExpired && syncStatus !== 'syncing'
   const isSyncing = syncStatus === 'syncing'
 
   return {

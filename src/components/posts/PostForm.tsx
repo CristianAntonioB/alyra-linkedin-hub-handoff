@@ -102,12 +102,6 @@ export function PostForm({ post, mode }: PostFormProps) {
     )
   }
 
-  const sectionIcon = (icon: React.ElementType, color: string) => (
-    <div className={`inline-flex items-center justify-center h-8 w-8 rounded-lg bg-${color}-50`}>
-      <icon className={`h-4 w-4 text-${color}-600`} />
-    </div>
-  )
-
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {error && (

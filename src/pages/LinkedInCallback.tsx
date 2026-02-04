@@ -2,11 +2,8 @@ import { useEffect, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
-import { supabase } from '@/lib/supabase'
 import {
   exchangeCodeForTokens,
-  getMemberProfile,
-  calculateExpiresAt,
 } from '@/services/linkedin'
 
 type CallbackState = 'loading' | 'success' | 'error'
@@ -54,28 +51,8 @@ export function LinkedInCallback() {
       }
 
       try {
-        // Exchange code for tokens
-        const tokens = await exchangeCodeForTokens(code)
-
-        // Fetch LinkedIn member profile to get the member ID
-        const profile = await getMemberProfile(tokens.access_token)
-
-        // Save connection to Supabase
-        const { error: insertError } = await supabase
-          .from('linkedin_connections')
-          .insert({
-            profile_id: user.id,
-            linkedin_member_id: profile.sub,
-            access_token: tokens.access_token,
-            refresh_token: tokens.refresh_token || null,
-            token_expires_at: calculateExpiresAt(tokens.expires_in).toISOString(),
-            scopes: tokens.scope.split(' '),
-            is_active: true,
-          })
-
-        if (insertError) {
-          throw new Error(`Failed to save connection: ${insertError.message}`)
-        }
+        // Exchange code for tokens and store connection server-side
+        await exchangeCodeForTokens(code)
 
         // Clear the stored state
         sessionStorage.removeItem('linkedin_oauth_state')

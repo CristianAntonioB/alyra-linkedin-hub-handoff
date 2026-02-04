@@ -139,7 +139,7 @@ DROP POLICY IF EXISTS "Users can view post_analytics" ON post_analytics;
 DROP POLICY IF EXISTS "Content leads can manage post_analytics" ON post_analytics;
 
 CREATE POLICY "Users can view post_analytics" ON post_analytics
-  FOR SELECT USING (true);
+  FOR SELECT USING (auth.uid() IS NOT NULL);
 
 CREATE POLICY "Content leads can manage post_analytics" ON post_analytics
   FOR ALL USING (
@@ -155,7 +155,7 @@ DROP POLICY IF EXISTS "Users can view analytics_history" ON analytics_history;
 DROP POLICY IF EXISTS "Content leads can manage analytics_history" ON analytics_history;
 
 CREATE POLICY "Users can view analytics_history" ON analytics_history
-  FOR SELECT USING (true);
+  FOR SELECT USING (auth.uid() IS NOT NULL);
 
 CREATE POLICY "Content leads can manage analytics_history" ON analytics_history
   FOR ALL USING (

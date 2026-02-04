@@ -174,6 +174,9 @@ ALTER TABLE post_types ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Anyone can view growth_loop_stages" ON growth_loop_stages;
 DROP POLICY IF EXISTS "Anyone can view content_pillars" ON content_pillars;
 DROP POLICY IF EXISTS "Anyone can view post_types" ON post_types;
+DROP POLICY IF EXISTS "Authenticated users can view growth_loop_stages" ON growth_loop_stages;
+DROP POLICY IF EXISTS "Authenticated users can view content_pillars" ON content_pillars;
+DROP POLICY IF EXISTS "Authenticated users can view post_types" ON post_types;
 DROP POLICY IF EXISTS "Users can view all profiles" ON profiles;
 DROP POLICY IF EXISTS "Users can update own profile" ON profiles;
 DROP POLICY IF EXISTS "Users can insert own profile" ON profiles;
@@ -185,18 +188,18 @@ DROP POLICY IF EXISTS "Authenticated users can insert status history" ON status_
 DROP POLICY IF EXISTS "Users can view lead magnets" ON lead_magnets;
 DROP POLICY IF EXISTS "Content leads manage lead magnets" ON lead_magnets;
 
--- Reference tables: Everyone can read
-CREATE POLICY "Anyone can view growth_loop_stages" ON growth_loop_stages FOR SELECT USING (true);
-CREATE POLICY "Anyone can view content_pillars" ON content_pillars FOR SELECT USING (true);
-CREATE POLICY "Anyone can view post_types" ON post_types FOR SELECT USING (true);
+-- Reference tables: Authenticated users can read
+CREATE POLICY "Authenticated users can view growth_loop_stages" ON growth_loop_stages FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated users can view content_pillars" ON content_pillars FOR SELECT USING (auth.uid() IS NOT NULL);
+CREATE POLICY "Authenticated users can view post_types" ON post_types FOR SELECT USING (auth.uid() IS NOT NULL);
 
--- Profiles: Users can view all, update own, insert own
-CREATE POLICY "Users can view all profiles" ON profiles FOR SELECT USING (true);
+-- Profiles: Authenticated users can view all, update own, insert own
+CREATE POLICY "Users can view all profiles" ON profiles FOR SELECT USING (auth.uid() IS NOT NULL);
 CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = id);
 CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
 
--- Posts: Everyone can read
-CREATE POLICY "Users can view all posts" ON posts FOR SELECT USING (true);
+-- Posts: Authenticated users can read
+CREATE POLICY "Users can view all posts" ON posts FOR SELECT USING (auth.uid() IS NOT NULL);
 
 -- Posts: Content leads and admins can do everything
 CREATE POLICY "Content leads full CRUD on posts" ON posts
@@ -218,13 +221,13 @@ CREATE POLICY "Founders can update post status" ON posts
     )
   );
 
--- Status history: Everyone can read, authenticated can insert
-CREATE POLICY "Users can view status history" ON status_history FOR SELECT USING (true);
+-- Status history: Authenticated users can read/insert
+CREATE POLICY "Users can view status history" ON status_history FOR SELECT USING (auth.uid() IS NOT NULL);
 CREATE POLICY "Authenticated users can insert status history" ON status_history
   FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
 
 -- Lead magnets: Same as posts
-CREATE POLICY "Users can view lead magnets" ON lead_magnets FOR SELECT USING (true);
+CREATE POLICY "Users can view lead magnets" ON lead_magnets FOR SELECT USING (auth.uid() IS NOT NULL);
 CREATE POLICY "Content leads manage lead magnets" ON lead_magnets
   FOR ALL USING (
     EXISTS (
@@ -268,7 +271,7 @@ BEGIN
     NEW.id,
     NEW.email,
     COALESCE(NEW.raw_user_meta_data->>'name', split_part(NEW.email, '@', 1)),
-    COALESCE(NEW.raw_user_meta_data->>'role', 'content_lead')
+    'content_lead'
   );
   RETURN NEW;
 END;

@@ -49,6 +49,10 @@ export type Database = {
           experiment_tag?: string | null
           linkedin_post_urn?: string | null
           posted_at?: string | null
+          // Phase 5 fields
+          auto_schedule_enabled?: boolean
+          linkedin_post_content?: string | null
+          post_failure_reason?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -73,6 +77,10 @@ export type Database = {
           experiment_tag?: string | null
           linkedin_post_urn?: string | null
           posted_at?: string | null
+          // Phase 5 fields
+          auto_schedule_enabled?: boolean
+          linkedin_post_content?: string | null
+          post_failure_reason?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -357,6 +365,275 @@ export type Database = {
           },
         ]
       }
+      // Phase 5 Tables
+      conversations: {
+        Row: Conversation
+        Insert: {
+          id?: string
+          profile_id: string
+          contact_name: string
+          contact_linkedin_url?: string | null
+          contact_company?: string | null
+          source_post_id?: string | null
+          source_type?: ConversationSource | null
+          stage?: ConversationStage
+          notes?: string | null
+          next_action?: string | null
+          next_action_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          profile_id?: string
+          contact_name?: string
+          contact_linkedin_url?: string | null
+          contact_company?: string | null
+          source_post_id?: string | null
+          source_type?: ConversationSource | null
+          stage?: ConversationStage
+          notes?: string | null
+          next_action?: string | null
+          next_action_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'conversations_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'conversations_source_post_id_fkey'
+            columns: ['source_post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      direct_messages: {
+        Row: DirectMessage
+        Insert: {
+          id?: string
+          conversation_id: string
+          direction: MessageDirection
+          message_text?: string | null
+          sent_at: string
+          logged_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          conversation_id?: string
+          direction?: MessageDirection
+          message_text?: string | null
+          sent_at?: string
+          logged_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'direct_messages_conversation_id_fkey'
+            columns: ['conversation_id']
+            isOneToOne: false
+            referencedRelation: 'conversations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'direct_messages_logged_by_fkey'
+            columns: ['logged_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      calls: {
+        Row: Call
+        Insert: {
+          id?: string
+          conversation_id: string
+          call_type?: CallType | null
+          scheduled_at?: string | null
+          completed_at?: string | null
+          duration_minutes?: number | null
+          outcome?: string | null
+          notes?: string | null
+          logged_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          conversation_id?: string
+          call_type?: CallType | null
+          scheduled_at?: string | null
+          completed_at?: string | null
+          duration_minutes?: number | null
+          outcome?: string | null
+          notes?: string | null
+          logged_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'calls_conversation_id_fkey'
+            columns: ['conversation_id']
+            isOneToOne: false
+            referencedRelation: 'conversations'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'calls_logged_by_fkey'
+            columns: ['logged_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      hook_templates: {
+        Row: HookTemplate
+        Insert: {
+          id?: string
+          category: string
+          template_text: string
+          example_usage?: string | null
+          performance_score?: number | null
+          times_used?: number
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          category?: string
+          template_text?: string
+          example_usage?: string | null
+          performance_score?: number | null
+          times_used?: number
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'hook_templates_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      prompt_templates: {
+        Row: PromptTemplate
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          prompt_text: string
+          category?: string | null
+          variables?: string[]
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          description?: string | null
+          prompt_text?: string
+          category?: string | null
+          variables?: string[]
+          is_active?: boolean
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'prompt_templates_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      ai_generation_config: {
+        Row: AIGenerationConfig
+        Insert: {
+          id?: string
+          profile_id: string
+          provider?: AIProvider
+          api_key_encrypted?: string | null
+          model_preference?: string
+          is_enabled?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          profile_id?: string
+          provider?: AIProvider
+          api_key_encrypted?: string | null
+          model_preference?: string
+          is_enabled?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_generation_config_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      repurpose_suggestions: {
+        Row: RepurposeSuggestion
+        Insert: {
+          id?: string
+          source_post_id: string
+          suggested_format: RepurposeFormat
+          suggested_angle?: string | null
+          ai_generated_outline?: string | null
+          status?: RepurposeStatus
+          result_post_id?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          source_post_id?: string
+          suggested_format?: RepurposeFormat
+          suggested_angle?: string | null
+          ai_generated_outline?: string | null
+          status?: RepurposeStatus
+          result_post_id?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'repurpose_suggestions_source_post_id_fkey'
+            columns: ['source_post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'repurpose_suggestions_result_post_id_fkey'
+            columns: ['result_post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: EmptySchema
@@ -450,6 +727,10 @@ export type Post = {
   experiment_tag: string | null
   linkedin_post_urn: string | null  // LinkedIn URN for syncing analytics
   posted_at: string | null          // Actual posting timestamp
+  // Phase 5 fields
+  auto_schedule_enabled: boolean
+  linkedin_post_content: string | null
+  post_failure_reason: string | null
   created_at: string
   updated_at: string
 }
@@ -512,6 +793,9 @@ export type LinkedInConnection = {
   created_at: string
   updated_at: string
 }
+
+// Client-safe LinkedIn connection (tokens excluded from frontend runtime)
+export type LinkedInConnectionSafe = Omit<LinkedInConnection, 'access_token' | 'refresh_token'>
 
 // Reaction types breakdown
 export type ReactionsBreakdown = {
@@ -610,4 +894,198 @@ export type SyncLog = {
   error_message: string | null
   started_at: string
   completed_at: string | null
+}
+
+// ============================================
+// Lead Tracking Types (Phase 5)
+// ============================================
+
+export type ConversationStage = 'new' | 'engaged' | 'qualified' | 'proposal' | 'closed_won' | 'closed_lost'
+export type ConversationSource = 'dm' | 'comment' | 'external' | 'referral'
+export type MessageDirection = 'inbound' | 'outbound'
+export type CallType = 'discovery' | 'demo' | 'follow_up' | 'co_build' | 'other'
+
+export type Conversation = {
+  id: string
+  profile_id: string
+  contact_name: string
+  contact_linkedin_url: string | null
+  contact_company: string | null
+  source_post_id: string | null
+  source_type: ConversationSource | null
+  stage: ConversationStage
+  notes: string | null
+  next_action: string | null
+  next_action_date: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type ConversationInsert = Omit<Conversation, 'id' | 'created_at' | 'updated_at'>
+
+export type ConversationUpdate = Partial<Omit<Conversation, 'id' | 'created_at' | 'updated_at'>>
+
+export type DirectMessage = {
+  id: string
+  conversation_id: string
+  direction: MessageDirection
+  message_text: string | null
+  sent_at: string
+  logged_by: string | null
+  created_at: string
+}
+
+export type DirectMessageInsert = Omit<DirectMessage, 'id' | 'created_at'>
+
+export type Call = {
+  id: string
+  conversation_id: string
+  call_type: CallType | null
+  scheduled_at: string | null
+  completed_at: string | null
+  duration_minutes: number | null
+  outcome: string | null
+  notes: string | null
+  logged_by: string | null
+  created_at: string
+}
+
+export type CallInsert = Omit<Call, 'id' | 'created_at'>
+
+export type ConversationWithDetails = Conversation & {
+  source_post?: Pick<Post, 'id' | 'topic' | 'hook' | 'status'> | null
+  messages?: DirectMessage[]
+  calls?: Call[]
+  profile?: Pick<Profile, 'id' | 'name' | 'email'> | null
+}
+
+export type ConversationFilters = {
+  stage?: ConversationStage | null
+  source_type?: ConversationSource | null
+  dateFrom?: string | null
+  dateTo?: string | null
+}
+
+// Pipeline stats for leads dashboard
+export type LeadPipelineStats = {
+  new: number
+  engaged: number
+  qualified: number
+  proposal: number
+  closed_won: number
+  closed_lost: number
+  total: number
+}
+
+// ============================================
+// AI Content Infrastructure Types (Phase 5)
+// ============================================
+
+export type AIProvider = 'openai' | 'anthropic' | 'none'
+
+export type HookTemplate = {
+  id: string
+  category: string
+  template_text: string
+  example_usage: string | null
+  performance_score: number | null
+  times_used: number
+  is_active: boolean
+  created_by: string | null
+  created_at: string
+}
+
+export type HookTemplateInsert = Omit<HookTemplate, 'id' | 'created_at' | 'times_used'> & {
+  times_used?: number
+}
+
+export type PromptTemplate = {
+  id: string
+  name: string
+  description: string | null
+  prompt_text: string
+  category: string | null
+  variables: string[]
+  is_active: boolean
+  created_by: string | null
+  created_at: string
+}
+
+export type PromptTemplateInsert = Omit<PromptTemplate, 'id' | 'created_at'>
+
+export type AIGenerationConfig = {
+  id: string
+  profile_id: string
+  provider: AIProvider
+  api_key_encrypted: string | null
+  model_preference: string
+  is_enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export type AIGenerationConfigInsert = Omit<AIGenerationConfig, 'id' | 'created_at' | 'updated_at'>
+
+export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
+
+// Hook template filters
+export type HookTemplateFilters = {
+  category?: string | null
+  isActive?: boolean | null
+}
+
+// Prompt template filters
+export type PromptTemplateFilters = {
+  category?: string | null
+  isActive?: boolean | null
+}
+
+// ============================================
+// Repurpose Engine Types (Phase 5)
+// ============================================
+
+export type RepurposeFormat = 'carousel' | 'video_script' | 'thread' | 'newsletter' | 'blog'
+export type RepurposeStatus = 'pending' | 'accepted' | 'dismissed' | 'completed'
+
+export type RepurposeSuggestion = {
+  id: string
+  source_post_id: string
+  suggested_format: RepurposeFormat
+  suggested_angle: string | null
+  ai_generated_outline: string | null
+  status: RepurposeStatus
+  result_post_id: string | null
+  created_at: string
+}
+
+export type RepurposeSuggestionInsert = Omit<RepurposeSuggestion, 'id' | 'created_at'>
+
+export type RepurposeSuggestionUpdate = Partial<Omit<RepurposeSuggestion, 'id' | 'source_post_id' | 'created_at'>>
+
+export type RepurposeSuggestionWithPost = RepurposeSuggestion & {
+  source_post?: PostWithAnalytics | null
+  result_post?: Post | null
+}
+
+export type RepurposeSuggestionFilters = {
+  status?: RepurposeStatus | null
+  format?: RepurposeFormat | null
+}
+
+// Top performer criteria for repurpose engine
+export type TopPerformerCriteria = {
+  minImpressions?: number
+  minEngagementRate?: number
+  topPercentile?: number
+}
+
+// ============================================
+// Extended Post Type (Phase 5)
+// ============================================
+
+// Post with new Phase 5 fields
+export type PostExtended = Post & {
+  auto_schedule_enabled: boolean
+  linkedin_post_content: string | null
+  post_failure_reason: string | null
 }

@@ -1,0 +1,576 @@
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled'
+
+interface LinkedInConnectionRow {
+  id: string
+  profile_id: string
+  linkedin_member_id: string
+  access_token: string
+  refresh_token: string | null
+  token_expires_at: string
+  is_active: boolean
+}
+
+interface SocialMetadata {
+  totalShareStatistics?: {
+    shareCount?: number
+    clickCount?: number
+    commentCount?: number
+    likeCount?: number
+    impressionCount?: number
+  }
+  reactionSummaries?: Array<{
+    reactionType: string
+    count: number
+  }>
+}
+
+interface SyncResult {
+  success: boolean
+  postsProcessed: number
+  postsUpdated: number
+  errors: string[]
+}
+
+interface ScheduledPostResult {
+  postId: string
+  success: boolean
+  linkedInUrn?: string
+  error?: string
+}
+
+interface ProcessScheduledPostsResult {
+  processed: number
+  succeeded: number
+  failed: number
+  results: ScheduledPostResult[]
+}
+
+function jsonResponse(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+function isTokenExpired(expiresAt: string): boolean {
+  const expiryMs = new Date(expiresAt).getTime()
+  const bufferMs = 5 * 60 * 1000
+  return Number.isNaN(expiryMs) || Date.now() > (expiryMs - bufferMs)
+}
+
+function getLinkedInConfig() {
+  const clientId = Deno.env.get('LINKEDIN_CLIENT_ID')
+  const clientSecret = Deno.env.get('LINKEDIN_CLIENT_SECRET')
+  const redirectUri = Deno.env.get('LINKEDIN_REDIRECT_URI')
+
+  if (!clientId || !clientSecret || !redirectUri) {
+    throw new Error('LinkedIn OAuth server configuration is incomplete.')
+  }
+
+  return { clientId, clientSecret }
+}
+
+async function refreshLinkedInToken(
+  connection: LinkedInConnectionRow,
+  supabaseAdmin: ReturnType<typeof createClient>
+): Promise<LinkedInConnectionRow> {
+  if (!connection.refresh_token) {
+    throw new Error('LinkedIn token expired and no refresh token exists. Please reconnect.')
+  }
+
+  const { clientId, clientSecret } = getLinkedInConfig()
+  const params = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: connection.refresh_token,
+    client_id: clientId,
+    client_secret: clientSecret,
+  })
+
+  const response = await fetch('https://www.linkedin.com/oauth/v2/accessToken', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: params.toString(),
+  })
+
+  const tokenPayload = await response.json().catch(async () => ({ error: await response.text() }))
+  if (!response.ok) {
+    throw new Error(`Failed to refresh LinkedIn token: ${JSON.stringify(tokenPayload)}`)
+  }
+
+  const accessToken = (tokenPayload as { access_token: string }).access_token
+  const expiresIn = (tokenPayload as { expires_in: number }).expires_in
+  const refreshToken = (tokenPayload as { refresh_token?: string }).refresh_token ?? connection.refresh_token
+  const expiresAt = new Date(Date.now() + expiresIn * 1000).toISOString()
+
+  const { data: updatedConnection, error } = await supabaseAdmin
+    .from('linkedin_connections')
+    .update({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      token_expires_at: expiresAt,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', connection.id)
+    .select('id, profile_id, linkedin_member_id, access_token, refresh_token, token_expires_at, is_active')
+    .single()
+
+  if (error || !updatedConnection) {
+    throw new Error(error?.message || 'Failed to persist refreshed LinkedIn token.')
+  }
+
+  return updatedConnection as LinkedInConnectionRow
+}
+
+async function ensureConnection(
+  profileId: string,
+  supabaseAdmin: ReturnType<typeof createClient>
+): Promise<LinkedInConnectionRow> {
+  const { data: connection, error } = await supabaseAdmin
+    .from('linkedin_connections')
+    .select('id, profile_id, linkedin_member_id, access_token, refresh_token, token_expires_at, is_active')
+    .eq('profile_id', profileId)
+    .eq('is_active', true)
+    .single()
+
+  if (error || !connection) {
+    throw new Error('No active LinkedIn connection found. Please connect your LinkedIn account.')
+  }
+
+  const typedConnection = connection as LinkedInConnectionRow
+  if (!isTokenExpired(typedConnection.token_expires_at)) {
+    return typedConnection
+  }
+
+  return refreshLinkedInToken(typedConnection, supabaseAdmin)
+}
+
+function mapReactionsBreakdown(reactionsByType: Record<string, number>): Record<string, number> {
+  return {
+    like: reactionsByType.like || reactionsByType.LIKE || 0,
+    celebrate: reactionsByType.praise || reactionsByType.PRAISE || 0,
+    support: reactionsByType.empathy || reactionsByType.EMPATHY || 0,
+    love: reactionsByType.appreciation || reactionsByType.APPRECIATION || 0,
+    insightful: reactionsByType.interest || reactionsByType.INTEREST || 0,
+    funny: reactionsByType.entertainment || reactionsByType.ENTERTAINMENT || 0,
+  }
+}
+
+async function getSocialMetadata(accessToken: string, postUrn: string): Promise<SocialMetadata> {
+  const encodedUrn = encodeURIComponent(postUrn)
+  const response = await fetch(`https://api.linkedin.com/rest/socialMetadata/${encodedUrn}`, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202401',
+    },
+  })
+
+  const payload = await response.json().catch(async () => ({ error: await response.text() }))
+  if (!response.ok) {
+    throw new Error(`Failed to fetch social metadata: ${JSON.stringify(payload)}`)
+  }
+
+  return payload as SocialMetadata
+}
+
+async function createLinkedInPost(
+  accessToken: string,
+  memberId: string,
+  text: string
+): Promise<string> {
+  const authorUrn = `urn:li:person:${memberId}`
+  const payload = {
+    author: authorUrn,
+    lifecycleState: 'PUBLISHED',
+    specificContent: {
+      'com.linkedin.ugc.ShareContent': {
+        shareCommentary: { text },
+        shareMediaCategory: 'NONE',
+      },
+    },
+    visibility: {
+      'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC',
+    },
+  }
+
+  const response = await fetch('https://api.linkedin.com/v2/ugcPosts', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+      'X-Restli-Protocol-Version': '2.0.0',
+      'LinkedIn-Version': '202401',
+    },
+    body: JSON.stringify(payload),
+  })
+
+  const payloadBody = await response.json().catch(async () => ({ raw: await response.text() }))
+  if (!response.ok) {
+    throw new Error(`Failed to publish LinkedIn post: ${JSON.stringify(payloadBody)}`)
+  }
+
+  const idFromBody = (payloadBody as { id?: string }).id
+  const idFromHeader = response.headers.get('x-restli-id')
+  const linkedInUrn = idFromBody || idFromHeader
+
+  if (!linkedInUrn) {
+    throw new Error('LinkedIn response did not include a post URN.')
+  }
+
+  return linkedInUrn
+}
+
+async function publishSinglePost(
+  profileId: string,
+  post: { id: string; status: string; linkedin_post_content: string | null },
+  connection: LinkedInConnectionRow,
+  supabaseAdmin: ReturnType<typeof createClient>
+): Promise<ScheduledPostResult> {
+  if (!post.linkedin_post_content) {
+    return {
+      postId: post.id,
+      success: false,
+      error: 'Post has no LinkedIn content',
+    }
+  }
+
+  try {
+    const linkedInUrn = await createLinkedInPost(
+      connection.access_token,
+      connection.linkedin_member_id,
+      post.linkedin_post_content
+    )
+
+    const { error: updateError } = await supabaseAdmin
+      .from('posts')
+      .update({
+        linkedin_post_urn: linkedInUrn,
+        posted_at: new Date().toISOString(),
+        status: 'Posted',
+        post_failure_reason: null,
+      })
+      .eq('id', post.id)
+      .eq('owner_id', profileId)
+
+    if (updateError) {
+      throw new Error(updateError.message)
+    }
+
+    const { error: historyError } = await supabaseAdmin
+      .from('status_history')
+      .insert({
+        post_id: post.id,
+        previous_status: post.status,
+        new_status: 'Posted',
+        notes: `Published to LinkedIn: ${linkedInUrn}`,
+      })
+
+    if (historyError) {
+      throw new Error(historyError.message)
+    }
+
+    return {
+      postId: post.id,
+      success: true,
+      linkedInUrn,
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown publish error'
+
+    await supabaseAdmin
+      .from('posts')
+      .update({
+        post_failure_reason: message,
+      })
+      .eq('id', post.id)
+      .eq('owner_id', profileId)
+
+    return {
+      postId: post.id,
+      success: false,
+      error: message,
+    }
+  }
+}
+
+async function syncAnalytics(
+  profileId: string,
+  connection: LinkedInConnectionRow,
+  supabaseAdmin: ReturnType<typeof createClient>
+): Promise<SyncResult> {
+  const result: SyncResult = {
+    success: false,
+    postsProcessed: 0,
+    postsUpdated: 0,
+    errors: [],
+  }
+
+  const { data: syncLog, error: syncLogError } = await supabaseAdmin
+    .from('sync_logs')
+    .insert({
+      profile_id: profileId,
+      sync_type: 'full',
+      status: 'running',
+    })
+    .select('id')
+    .single()
+
+  if (syncLogError || !syncLog) {
+    return {
+      ...result,
+      errors: [syncLogError?.message || 'Failed to create sync log entry'],
+    }
+  }
+
+  const finishSync = async (status: 'completed' | 'failed', postsSynced: number, errorMessage?: string) => {
+    await supabaseAdmin
+      .from('sync_logs')
+      .update({
+        status,
+        posts_synced: postsSynced,
+        error_message: errorMessage || null,
+        completed_at: new Date().toISOString(),
+      })
+      .eq('id', syncLog.id)
+  }
+
+  try {
+    const { data: posts, error: postsError } = await supabaseAdmin
+      .from('posts')
+      .select('id, linkedin_post_urn')
+      .eq('owner_id', profileId)
+      .eq('status', 'Posted')
+      .not('linkedin_post_urn', 'is', null)
+
+    if (postsError) {
+      throw new Error(postsError.message)
+    }
+
+    if (!posts || posts.length === 0) {
+      result.success = true
+      await finishSync('completed', 0)
+      return result
+    }
+
+    result.postsProcessed = posts.length
+
+    for (const post of posts) {
+      if (!post.linkedin_post_urn) continue
+
+      try {
+        const metadata = await getSocialMetadata(connection.access_token, post.linkedin_post_urn)
+        const stats = metadata.totalShareStatistics || {}
+        const reactionsByType: Record<string, number> = {}
+
+        for (const reaction of metadata.reactionSummaries || []) {
+          reactionsByType[reaction.reactionType.toLowerCase()] = reaction.count
+        }
+
+        const reactionsBreakdown = mapReactionsBreakdown(reactionsByType)
+        const reactionsTotal = Object.values(reactionsBreakdown).reduce((acc, value) => acc + (value || 0), 0)
+        const impressions = stats.impressionCount || 0
+        const commentsCount = stats.commentCount || 0
+        const repostsCount = stats.shareCount || 0
+        const clicksTotal = stats.clickCount || 0
+        const engagementRate = impressions === 0
+          ? 0
+          : (reactionsTotal + commentsCount + repostsCount + clicksTotal) / impressions
+
+        const analyticsData = {
+          post_id: post.id,
+          linkedin_post_urn: post.linkedin_post_urn,
+          impressions,
+          reach: impressions,
+          reactions_total: reactionsTotal || (stats.likeCount || 0),
+          comments_count: commentsCount,
+          reposts_count: repostsCount,
+          clicks_total: clicksTotal,
+          reactions_breakdown: reactionsBreakdown,
+          engagement_rate: engagementRate,
+          synced_at: new Date().toISOString(),
+          sync_source: 'linkedin_api',
+        }
+
+        const { error: analyticsError } = await supabaseAdmin
+          .from('post_analytics')
+          .upsert(analyticsData, { onConflict: 'post_id' })
+
+        if (analyticsError) {
+          throw new Error(analyticsError.message)
+        }
+
+        const snapshotDate = new Date().toISOString().split('T')[0]
+        const { error: historyError } = await supabaseAdmin
+          .from('analytics_history')
+          .upsert(
+            {
+              post_id: post.id,
+              snapshot_date: snapshotDate,
+              impressions: analyticsData.impressions,
+              reach: analyticsData.reach,
+              reactions_total: analyticsData.reactions_total,
+              comments_count: analyticsData.comments_count,
+              reposts_count: analyticsData.reposts_count,
+              engagement_rate: analyticsData.engagement_rate,
+            },
+            { onConflict: 'post_id,snapshot_date' }
+          )
+
+        if (historyError) {
+          throw new Error(historyError.message)
+        }
+
+        result.postsUpdated += 1
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Failed to sync post analytics'
+        result.errors.push(`Post ${post.id}: ${message}`)
+      }
+    }
+
+    result.success = result.errors.length === 0
+    await finishSync(result.success ? 'completed' : 'failed', result.postsUpdated, result.errors[0])
+    return result
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Analytics sync failed'
+    result.errors.push(message)
+    await finishSync('failed', result.postsUpdated, message)
+    return result
+  }
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const authHeader = req.headers.get('Authorization')
+
+    if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' })
+    }
+    if (!authHeader) {
+      return jsonResponse(401, { success: false, error: 'Missing authorization header.' })
+    }
+
+    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
+      global: {
+        headers: {
+          Authorization: authHeader,
+        },
+      },
+    })
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+
+    const { data: userData, error: userError } = await supabaseUser.auth.getUser()
+    if (userError || !userData.user) {
+      return jsonResponse(401, { success: false, error: 'Unauthorized request.' })
+    }
+
+    const body = await req.json().catch(() => ({}))
+    const action = body.action as Action | undefined
+    const profileId = userData.user.id
+
+    if (!action) {
+      return jsonResponse(400, { success: false, error: 'Missing action.' })
+    }
+
+    let connection = await ensureConnection(profileId, supabaseAdmin)
+
+    if (action === 'sync_analytics') {
+      const result = await syncAnalytics(profileId, connection, supabaseAdmin)
+      return jsonResponse(200, { success: result.success, result })
+    }
+
+    if (action === 'publish_now') {
+      const postId = typeof body.postId === 'string' ? body.postId : ''
+      if (!postId) {
+        return jsonResponse(400, { success: false, error: 'Missing postId.' })
+      }
+
+      const { data: post, error: postError } = await supabaseAdmin
+        .from('posts')
+        .select('id, owner_id, status, linkedin_post_content')
+        .eq('id', postId)
+        .eq('owner_id', profileId)
+        .single()
+
+      if (postError || !post) {
+        return jsonResponse(404, { success: false, error: 'Post not found or access denied.' })
+      }
+
+      if (isTokenExpired(connection.token_expires_at)) {
+        connection = await refreshLinkedInToken(connection, supabaseAdmin)
+      }
+
+      const result = await publishSinglePost(profileId, post, connection, supabaseAdmin)
+      return jsonResponse(result.success ? 200 : 400, { success: result.success, result, error: result.error })
+    }
+
+    if (action === 'process_scheduled') {
+      if (isTokenExpired(connection.token_expires_at)) {
+        connection = await refreshLinkedInToken(connection, supabaseAdmin)
+      }
+
+      const { data: posts, error: postsError } = await supabaseAdmin
+        .from('posts')
+        .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time')
+        .eq('owner_id', profileId)
+        .eq('status', 'Scheduled')
+        .eq('auto_schedule_enabled', true)
+        .not('linkedin_post_content', 'is', null)
+
+      if (postsError) {
+        return jsonResponse(500, { success: false, error: postsError.message })
+      }
+
+      const now = new Date()
+      const readyPosts = (posts || []).filter((post) => {
+        if (!post.post_date || !post.scheduled_time) return false
+        const scheduledAt = new Date(`${post.post_date}T${post.scheduled_time}`)
+        return scheduledAt.getTime() <= now.getTime()
+      })
+
+      const result: ProcessScheduledPostsResult = {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        results: [],
+      }
+
+      for (const post of readyPosts) {
+        result.processed += 1
+        const publishResult = await publishSinglePost(profileId, post, connection, supabaseAdmin)
+        result.results.push(publishResult)
+        if (publishResult.success) {
+          result.succeeded += 1
+        } else {
+          result.failed += 1
+        }
+      }
+
+      return jsonResponse(200, { success: true, result })
+    }
+
+    return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unhandled server error.'
+    return jsonResponse(500, { success: false, error: message })
+  }
+})

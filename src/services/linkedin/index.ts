@@ -2,26 +2,25 @@ export {
   getAuthorizationUrl,
   exchangeCodeForTokens,
   refreshAccessToken,
-  getMemberProfile,
+  disconnectLinkedInConnection,
   generateState,
   calculateExpiresAt,
   isTokenExpired,
   isOAuthConfigured,
-  type TokenResponse,
-  type LinkedInProfile,
+  isLinkedInMaintenanceMode,
 } from './linkedinAuth'
 
 export {
-  LinkedInApiClient,
-  mapReactionsBreakdown,
-  type LinkedInPostAnalytics,
-  type LinkedInShare,
-  type SocialMetadata,
-} from './linkedinApi'
-
-export {
   syncAllPostAnalytics,
-  syncSinglePostAnalytics,
   getLastSyncTime,
   type SyncResult,
 } from './analyticsSync'
+
+export {
+  processScheduledPosts,
+  publishPostNow,
+  enableAutoSchedule,
+  disableAutoSchedule,
+  type ScheduledPostResult,
+  type ProcessScheduledPostsResult,
+} from './schedulingService'

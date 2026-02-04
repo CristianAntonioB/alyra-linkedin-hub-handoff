@@ -26,7 +26,11 @@ A visual content management system for LinkedIn posts, built for Alyra Ventures.
 
 1. Create a new project at [supabase.com](https://supabase.com)
 2. Go to SQL Editor and run the schema from `supabase/schema.sql`
-3. (Optional) Run `supabase/seed.sql` to add sample data
+3. Run feature migrations as needed:
+   - `supabase/phase4-analytics.sql`
+   - `supabase/phase5-features.sql`
+   - `supabase/phase6-security-hardening.sql`
+4. (Optional) Run `supabase/seed.sql` to add sample data
 
 ### 2. Configure Environment
 
@@ -34,6 +38,20 @@ A visual content management system for LinkedIn posts, built for Alyra Ventures.
 2. Fill in your Supabase credentials:
    - `VITE_SUPABASE_URL`: Your Supabase project URL
    - `VITE_SUPABASE_ANON_KEY`: Your Supabase anon/public key
+3. (Optional) Add LinkedIn client values for browser redirect setup:
+   - `VITE_LINKEDIN_CLIENT_ID`
+   - `VITE_LINKEDIN_REDIRECT_URI`
+
+### 2b. Configure Edge Function Secrets (LinkedIn)
+
+If using LinkedIn integration, set these secrets in Supabase Edge Functions:
+- `LINKEDIN_CLIENT_ID`
+- `LINKEDIN_CLIENT_SECRET`
+- `LINKEDIN_REDIRECT_URI`
+
+Deploy edge functions:
+- `supabase/functions/linkedin-auth`
+- `supabase/functions/linkedin-actions`
 
 ### 3. Install Dependencies
 

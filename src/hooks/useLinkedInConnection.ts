@@ -1,26 +1,28 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
-import type { LinkedInConnection } from '@/lib/types'
+import type { LinkedInConnectionSafe } from '@/lib/types'
 import {
   getAuthorizationUrl,
   generateState,
   isTokenExpired,
+  disconnectLinkedInConnection,
 } from '@/services/linkedin'
 
 interface UseLinkedInConnectionReturn {
-  connection: LinkedInConnection | null
+  connection: LinkedInConnectionSafe | null
   isConnected: boolean
   isExpired: boolean
   isLoading: boolean
   error: string | null
   connect: () => void
   disconnect: () => Promise<void>
+  refetch: () => Promise<void>
 }
 
 export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   const { user } = useAuth()
-  const [connection, setConnection] = useState<LinkedInConnection | null>(null)
+  const [connection, setConnection] = useState<LinkedInConnectionSafe | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -38,7 +40,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
 
       const { data, error: fetchError } = await supabase
         .from('linkedin_connections')
-        .select('*')
+        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, created_at, updated_at')
         .eq('profile_id', user.id)
         .eq('is_active', true)
         .maybeSingle()
@@ -47,7 +49,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
         throw fetchError
       }
 
-      setConnection(data as LinkedInConnection | null)
+      setConnection(data as LinkedInConnectionSafe | null)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch connection'
       setError(message)
@@ -84,14 +86,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
       setIsLoading(true)
       setError(null)
 
-      const { error: deleteError } = await supabase
-        .from('linkedin_connections')
-        .delete()
-        .eq('id', connection.id)
-
-      if (deleteError) {
-        throw deleteError
-      }
+      await disconnectLinkedInConnection()
 
       setConnection(null)
     } catch (err) {
@@ -113,5 +108,6 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     error,
     connect,
     disconnect,
+    refetch: fetchConnection,
   }
 }

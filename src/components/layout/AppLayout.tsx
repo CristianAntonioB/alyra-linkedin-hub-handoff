@@ -1,11 +1,14 @@
 import { ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
+import { useTokenRefresh } from '@/hooks/useTokenRefresh'
 
 interface AppLayoutProps {
   children: ReactNode
 }
 
 export function AppLayout({ children }: AppLayoutProps) {
+  useTokenRefresh()
+
   return (
     <div className="flex h-screen bg-[#fcfcfd]">
       <Sidebar />
