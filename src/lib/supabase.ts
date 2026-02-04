@@ -4,11 +4,13 @@ import type { Database } from './types'
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
-// Debug: Always log what we have (visible in browser console)
-console.log('🔧 Supabase Config:', {
-  url: supabaseUrl ? supabaseUrl.substring(0, 30) + '...' : 'MISSING',
-  keySet: !!supabaseAnonKey
-})
+// Debug: Log in development only
+if (import.meta.env.DEV) {
+  console.log('🔧 Supabase Config:', {
+    url: supabaseUrl ? supabaseUrl.substring(0, 30) + '...' : 'MISSING',
+    keySet: !!supabaseAnonKey
+  })
+}
 
 // Check for missing env vars and provide helpful error in console
 export const isMissingEnvVars = !supabaseUrl || !supabaseAnonKey

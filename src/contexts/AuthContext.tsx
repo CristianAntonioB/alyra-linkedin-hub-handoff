@@ -62,12 +62,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true
     let initialSessionHandled = false
 
-    console.log('🔐 Setting up auth listener...')
+    if (import.meta.env.DEV) console.log('🔐 Setting up auth listener...')
 
     // Use onAuthStateChange as primary - it fires INITIAL_SESSION immediately
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        console.log('🔔 Auth event:', event, session ? 'has session' : 'no session')
+        if (import.meta.env.DEV) console.log('🔔 Auth event:', event, session ? 'has session' : 'no session')
 
         if (!isMounted) return
 
@@ -94,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Fallback timeout - if INITIAL_SESSION doesn't fire, assume no session
     const timeout = setTimeout(() => {
       if (isMounted && !initialSessionHandled) {
-        console.warn('⚠️ Auth timeout - assuming no session')
+        if (import.meta.env.DEV) console.warn('⚠️ Auth timeout - assuming no session')
         setLoading(false)
         // Don't set error - just redirect to login
       }

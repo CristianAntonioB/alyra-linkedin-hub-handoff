@@ -52,7 +52,11 @@ export async function updatePostStatus({
     changed_by: userId,
     notes: notes || null,
   }
-  await supabase.from('status_history').insert(statusEntry)
+
+  const { error: historyError } = await supabase.from('status_history').insert(statusEntry)
+  if (historyError) {
+    console.error('Failed to log status history:', historyError)
+  }
 
   return data
 }

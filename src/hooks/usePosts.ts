@@ -80,6 +80,8 @@ export function usePost(postId: string | undefined) {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let isMounted = true
+
     if (!postId) {
       setPost(null)
       setLoading(false)
@@ -88,6 +90,8 @@ export function usePost(postId: string | undefined) {
 
     const fetchPost = async () => {
       setLoading(true)
+      setError(null)
+
       const { data, error: fetchError } = await supabase
         .from('posts')
         .select(`
@@ -101,6 +105,8 @@ export function usePost(postId: string | undefined) {
         .eq('id', postId)
         .single()
 
+      if (!isMounted) return
+
       if (fetchError) {
         setError(fetchError.message)
         setPost(null)
@@ -111,6 +117,10 @@ export function usePost(postId: string | undefined) {
     }
 
     fetchPost()
+
+    return () => {
+      isMounted = false
+    }
   }, [postId])
 
   return { post, loading, error }
@@ -133,8 +143,11 @@ export function useAwaitingApprovalPosts() {
 export function useDashboardStats() {
   const [stats, setStats] = useState<DashboardStats>({ next7DaysCount: 0, awaitingApprovalCount: 0, atRiskCount: 0 })
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let isMounted = true
+
     const fetchStats = async () => {
       const today = startOfDay(new Date())
       const next7Days = addDays(today, 7)
@@ -142,30 +155,40 @@ export function useDashboardStats() {
       const next7DaysStr = format(next7Days, 'yyyy-MM-dd')
 
       // Fetch all relevant posts in one query
-      const { data: posts } = await supabase
+      const { data: posts, error: fetchError } = await supabase
         .from('posts')
         .select('post_date, status')
         .gte('post_date', todayStr)
         .lte('post_date', next7DaysStr)
 
+      if (!isMounted) return
+
+      if (fetchError) {
+        setError(fetchError.message)
+        setLoading(false)
+        return
+      }
+
       const dashboardPosts = posts ?? []
 
-      if (dashboardPosts.length > 0) {
-        const next7DaysCount = dashboardPosts.length
-        const awaitingApprovalCount = dashboardPosts.filter((p) => p.status === 'Review').length
-        const atRiskCount = dashboardPosts.filter((p) =>
-          !['Approved', 'Scheduled', 'Posted'].includes(p.status)
-        ).length
+      const next7DaysCount = dashboardPosts.length
+      const awaitingApprovalCount = dashboardPosts.filter((p) => p.status === 'Review').length
+      const atRiskCount = dashboardPosts.filter((p) =>
+        !['Approved', 'Scheduled', 'Posted'].includes(p.status)
+      ).length
 
-        setStats({ next7DaysCount, awaitingApprovalCount, atRiskCount })
-      }
+      setStats({ next7DaysCount, awaitingApprovalCount, atRiskCount })
       setLoading(false)
     }
 
     fetchStats()
+
+    return () => {
+      isMounted = false
+    }
   }, [])
 
-  return { stats, loading }
+  return { stats, loading, error }
 }
 
 export function useReferenceData() {
@@ -211,7 +234,11 @@ export async function createPost(post: PostInsertPayload) {
     new_status: 'Planned',
     changed_by: post.owner_id ?? null,
   }
-  await supabase.from('status_history').insert(statusEntry)
+
+  const { error: historyError } = await supabase.from('status_history').insert(statusEntry)
+  if (historyError) {
+    console.error('Failed to log status history:', historyError)
+  }
 
   return data
 }

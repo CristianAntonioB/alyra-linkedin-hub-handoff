@@ -41,11 +41,21 @@ export function getDayOfWeek(dateString: string): string {
   return format(parseISO(dateString), 'EEEE')
 }
 
-// Format time for display
+// Format time for display (expects HH:MM or HH:MM:SS format)
 export function formatTime(timeString: string | null): string {
   if (!timeString) return '9:00 AM'
-  const [hours, minutes] = timeString.split(':')
-  const hour = parseInt(hours, 10)
+
+  // Validate format: should match HH:MM or HH:MM:SS
+  const timeRegex = /^(\d{1,2}):(\d{2})(?::\d{2})?$/
+  const match = timeString.match(timeRegex)
+
+  if (!match) return '9:00 AM'
+
+  const hour = parseInt(match[1], 10)
+  const minutes = match[2]
+
+  if (hour < 0 || hour > 23) return '9:00 AM'
+
   const ampm = hour >= 12 ? 'PM' : 'AM'
   const hour12 = hour % 12 || 12
   return `${hour12}:${minutes} ${ampm}`

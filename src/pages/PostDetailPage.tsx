@@ -10,7 +10,7 @@ export function PostDetailPage() {
 
   const handleUpdate = () => {
     // Refresh the page to get updated data
-    navigate(0)
+    window.location.reload()
   }
 
   if (loading) {
