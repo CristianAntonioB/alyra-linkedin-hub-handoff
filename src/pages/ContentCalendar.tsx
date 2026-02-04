@@ -10,6 +10,7 @@ import {
   WeekCalendarView,
   DayCalendarView,
   AgendaView,
+  KanbanView,
 } from '@/components/calendar'
 import type { CalendarView } from '@/components/calendar'
 import { usePosts, useReferenceData } from '@/hooks/usePosts'
@@ -27,7 +28,7 @@ export function ContentCalendar() {
 
   // View state from URL params
   const viewParam = searchParams.get('view') as CalendarView | null
-  const view: CalendarView = viewParam && ['table', 'month', 'week', 'day', 'agenda'].includes(viewParam)
+  const view: CalendarView = viewParam && ['table', 'month', 'week', 'day', 'agenda', 'kanban'].includes(viewParam)
     ? viewParam
     : 'table'
 
@@ -215,6 +216,8 @@ export function ContentCalendar() {
         )}
 
         {view === 'agenda' && <AgendaView posts={posts} />}
+
+        {view === 'kanban' && <KanbanView posts={posts} />}
       </div>
     </PageContainer>
   )

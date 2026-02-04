@@ -1,6 +1,6 @@
-import { Table2, CalendarDays, CalendarRange, Calendar, List } from 'lucide-react'
+import { Table2, CalendarDays, CalendarRange, Calendar, List, Kanban } from 'lucide-react'
 
-export type CalendarView = 'table' | 'month' | 'week' | 'day' | 'agenda'
+export type CalendarView = 'table' | 'month' | 'week' | 'day' | 'agenda' | 'kanban'
 
 interface CalendarViewToggleProps {
   view: CalendarView
@@ -9,6 +9,7 @@ interface CalendarViewToggleProps {
 
 const views: { id: CalendarView; label: string; icon: typeof Table2 }[] = [
   { id: 'table', label: 'Table', icon: Table2 },
+  { id: 'kanban', label: 'Kanban', icon: Kanban },
   { id: 'month', label: 'Month', icon: CalendarDays },
   { id: 'week', label: 'Week', icon: CalendarRange },
   { id: 'day', label: 'Day', icon: Calendar },
