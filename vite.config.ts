@@ -1,9 +1,21 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
+import { visualizer } from 'rollup-plugin-visualizer'
 
-export default defineConfig({
-  plugins: [react()],
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    react(),
+    // Enable with `npm run build:analyze` to generate dist/bundle-stats.html.
+    (mode === 'analyze' || process.env.ANALYZE === 'true') &&
+      visualizer({
+        filename: 'dist/bundle-stats.html',
+        template: 'treemap',
+        gzipSize: true,
+        brotliSize: true,
+        open: false,
+      }),
+  ],
   build: {
     // Recharts is intentionally isolated in its own async vendor chunk; avoid noisy CI warnings.
     chunkSizeWarningLimit: 650,
@@ -34,4 +46,4 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-})
+}))
