@@ -1,8 +1,17 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Plus, Filter } from 'lucide-react'
+import { format, parseISO } from 'date-fns'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostTable } from '@/components/posts/PostTable'
+import {
+  CalendarViewToggle,
+  MonthCalendarView,
+  WeekCalendarView,
+  DayCalendarView,
+  AgendaView,
+} from '@/components/calendar'
+import type { CalendarView } from '@/components/calendar'
 import { usePosts, useReferenceData } from '@/hooks/usePosts'
 import { useAuth } from '@/hooks/useAuth'
 import type { PostStatus, PostFilters } from '@/lib/types'
@@ -16,6 +25,16 @@ export function ContentCalendar() {
 
   const [showFilters, setShowFilters] = useState(false)
 
+  // View state from URL params
+  const viewParam = searchParams.get('view') as CalendarView | null
+  const view: CalendarView = viewParam && ['table', 'month', 'week', 'day', 'agenda'].includes(viewParam)
+    ? viewParam
+    : 'table'
+
+  // Selected date for calendar views
+  const dateParam = searchParams.get('date')
+  const selectedDate = dateParam ? parseISO(dateParam) : new Date()
+
   // Get filters from URL
   const filters: PostFilters = {
     status: (searchParams.get('status') as PostStatus) || null,
@@ -25,7 +44,7 @@ export function ContentCalendar() {
 
   const { posts, loading } = usePosts(filters)
 
-  const updateFilter = (key: string, value: string | null) => {
+  const updateParam = (key: string, value: string | null) => {
     const newParams = new URLSearchParams(searchParams)
     if (value) {
       newParams.set(key, value)
@@ -35,8 +54,27 @@ export function ContentCalendar() {
     setSearchParams(newParams)
   }
 
+  const handleViewChange = (newView: CalendarView) => {
+    updateParam('view', newView === 'table' ? null : newView)
+  }
+
+  const handleDateChange = (date: Date) => {
+    updateParam('date', format(date, 'yyyy-MM-dd'))
+  }
+
+  const handleViewDay = (date: Date) => {
+    const newParams = new URLSearchParams(searchParams)
+    newParams.set('view', 'day')
+    newParams.set('date', format(date, 'yyyy-MM-dd'))
+    setSearchParams(newParams)
+  }
+
   const clearFilters = () => {
-    setSearchParams({})
+    const newParams = new URLSearchParams()
+    // Preserve view and date params
+    if (searchParams.get('view')) newParams.set('view', searchParams.get('view')!)
+    if (searchParams.get('date')) newParams.set('date', searchParams.get('date')!)
+    setSearchParams(newParams)
   }
 
   const hasActiveFilters = filters.status || filters.contentPillarId || filters.growthLoopStage
@@ -46,20 +84,23 @@ export function ContentCalendar() {
       title="Content Calendar"
       subtitle={`${posts.length} posts total`}
       actions={
-        canCreatePost && (
-          <Link
-            to="/posts/new"
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700"
-          >
-            <Plus className="h-4 w-4" />
-            Create Post
-          </Link>
-        )
+        <div className="flex items-center gap-3">
+          <CalendarViewToggle view={view} onViewChange={handleViewChange} />
+          {canCreatePost && (
+            <Link
+              to="/posts/new"
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-xl hover:bg-primary-700 transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              Create Post
+            </Link>
+          )}
+        </div>
       }
     >
       <div className="space-y-4">
         {/* Filter Bar */}
-        <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
           <div className="flex items-center justify-between">
             <button
               onClick={() => setShowFilters(!showFilters)}
@@ -92,8 +133,8 @@ export function ContentCalendar() {
                 </label>
                 <select
                   value={filters.status || ''}
-                  onChange={(e) => updateFilter('status', e.target.value || null)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                  onChange={(e) => updateParam('status', e.target.value || null)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                 >
                   <option value="">All statuses</option>
                   {STATUS_OPTIONS.map((status) => (
@@ -111,8 +152,8 @@ export function ContentCalendar() {
                 </label>
                 <select
                   value={filters.contentPillarId || ''}
-                  onChange={(e) => updateFilter('pillar', e.target.value || null)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                  onChange={(e) => updateParam('pillar', e.target.value || null)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                 >
                   <option value="">All pillars</option>
                   {contentPillars.map((pillar) => (
@@ -130,8 +171,8 @@ export function ContentCalendar() {
                 </label>
                 <select
                   value={filters.growthLoopStage || ''}
-                  onChange={(e) => updateFilter('stage', e.target.value || null)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                  onChange={(e) => updateParam('stage', e.target.value || null)}
+                  className="w-full px-3 py-2 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                 >
                   <option value="">All stages</option>
                   {growthLoopStages.map((stage) => (
@@ -145,8 +186,35 @@ export function ContentCalendar() {
           )}
         </div>
 
-        {/* Posts Table */}
-        <PostTable posts={posts} loading={loading} />
+        {/* Calendar Views */}
+        {view === 'table' && <PostTable posts={posts} loading={loading} />}
+
+        {view === 'month' && (
+          <MonthCalendarView
+            posts={posts}
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+            onViewDay={handleViewDay}
+          />
+        )}
+
+        {view === 'week' && (
+          <WeekCalendarView
+            posts={posts}
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+          />
+        )}
+
+        {view === 'day' && (
+          <DayCalendarView
+            posts={posts}
+            selectedDate={selectedDate}
+            onDateChange={handleDateChange}
+          />
+        )}
+
+        {view === 'agenda' && <AgendaView posts={posts} />}
       </div>
     </PageContainer>
   )
