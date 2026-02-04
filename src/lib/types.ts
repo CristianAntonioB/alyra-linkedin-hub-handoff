@@ -1,43 +1,214 @@
+type NoWrite = Record<string, never>
+type EmptySchema = Record<never, never>
 // Database types for Supabase
 export type Database = {
   public: {
     Tables: {
       profiles: {
         Row: Profile
-        Insert: Omit<Profile, 'created_at' | 'updated_at'>
-        Update: Partial<Omit<Profile, 'id'>>
+        Insert: {
+          id: string
+          email: string
+          name: string
+          role?: UserRole
+          avatar_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          email?: string
+          name?: string
+          role?: UserRole
+          avatar_url?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       posts: {
         Row: Post
-        Insert: PostInsert
-        Update: Partial<PostInsert>
+        Insert: {
+          id?: string
+          post_date: string
+          scheduled_time?: string | null
+          topic: string
+          hook?: string | null
+          content_pillar_id?: number | null
+          post_type_id?: number | null
+          growth_loop_stage?: number | null
+          cta_type?: CTAType | null
+          cta_link?: string | null
+          lead_magnet_id?: string | null
+          draft_link?: string | null
+          status?: PostStatus
+          owner_id?: string | null
+          notes?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          experiment_tag?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          post_date?: string
+          scheduled_time?: string | null
+          topic?: string
+          hook?: string | null
+          content_pillar_id?: number | null
+          post_type_id?: number | null
+          growth_loop_stage?: number | null
+          cta_type?: CTAType | null
+          cta_link?: string | null
+          lead_magnet_id?: string | null
+          draft_link?: string | null
+          status?: PostStatus
+          owner_id?: string | null
+          notes?: string | null
+          approved_by?: string | null
+          approved_at?: string | null
+          experiment_tag?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'posts_content_pillar_id_fkey'
+            columns: ['content_pillar_id']
+            isOneToOne: false
+            referencedRelation: 'content_pillars'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'posts_post_type_id_fkey'
+            columns: ['post_type_id']
+            isOneToOne: false
+            referencedRelation: 'post_types'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'posts_growth_loop_stage_fkey'
+            columns: ['growth_loop_stage']
+            isOneToOne: false
+            referencedRelation: 'growth_loop_stages'
+            referencedColumns: ['stage_number']
+          },
+          {
+            foreignKeyName: 'posts_lead_magnet_id_fkey'
+            columns: ['lead_magnet_id']
+            isOneToOne: false
+            referencedRelation: 'lead_magnets'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'posts_owner_id_fkey'
+            columns: ['owner_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'posts_approved_by_fkey'
+            columns: ['approved_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
       }
       status_history: {
         Row: StatusHistoryEntry
-        Insert: Omit<StatusHistoryEntry, 'id' | 'changed_at'>
-        Update: never
+        Insert: {
+          id?: string
+          post_id?: string | null
+          previous_status?: PostStatus | null
+          new_status: PostStatus
+          changed_by?: string | null
+          notes?: string | null
+          changed_at?: string
+        }
+        Update: NoWrite
+        Relationships: [
+          {
+            foreignKeyName: 'status_history_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'status_history_changed_by_fkey'
+            columns: ['changed_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
       }
       growth_loop_stages: {
         Row: GrowthLoopStage
-        Insert: never
-        Update: never
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: []
       }
       content_pillars: {
         Row: ContentPillar
-        Insert: never
-        Update: never
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: []
       }
       post_types: {
         Row: PostType
-        Insert: never
-        Update: never
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: []
       }
       lead_magnets: {
         Row: LeadMagnet
-        Insert: Omit<LeadMagnet, 'id' | 'created_at' | 'total_optins'>
-        Update: Partial<Omit<LeadMagnet, 'id' | 'created_at'>>
+        Insert: {
+          id?: string
+          magnet_id: string
+          name: string
+          target_persona?: string | null
+          promise?: string | null
+          format?: 'PDF' | 'Video' | 'Template' | 'Checklist' | 'Other' | null
+          cta_copy?: string | null
+          landing_page_url?: string | null
+          owner_id?: string | null
+          status?: 'Drafting' | 'Ready' | 'Active' | 'Retired'
+          launch_date?: string | null
+          total_optins?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          magnet_id?: string
+          name?: string
+          target_persona?: string | null
+          promise?: string | null
+          format?: 'PDF' | 'Video' | 'Template' | 'Checklist' | 'Other' | null
+          cta_copy?: string | null
+          landing_page_url?: string | null
+          owner_id?: string | null
+          status?: 'Drafting' | 'Ready' | 'Active' | 'Retired'
+          launch_date?: string | null
+          total_optins?: number
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'lead_magnets_owner_id_fkey'
+            columns: ['owner_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
       }
     }
+    Views: EmptySchema
+    Functions: EmptySchema
   }
 }
 
@@ -45,7 +216,7 @@ export type Database = {
 export type UserRole = 'founder' | 'content_lead' | 'admin'
 
 // Profile (extends auth.users)
-export interface Profile {
+export type Profile = {
   id: string
   email: string
   name: string
@@ -62,7 +233,7 @@ export type PostStatus = 'Planned' | 'Drafting' | 'Review' | 'Approved' | 'Sched
 export type CTAType = 'Question' | 'DM' | 'Comment' | 'Link' | 'Poll' | 'None'
 
 // Content pillar
-export interface ContentPillar {
+export type ContentPillar = {
   id: number
   name: string
   description: string | null
@@ -70,7 +241,7 @@ export interface ContentPillar {
 }
 
 // Post type
-export interface PostType {
+export type PostType = {
   id: number
   name: string
   description: string | null
@@ -78,7 +249,7 @@ export interface PostType {
 }
 
 // Growth loop stage
-export interface GrowthLoopStage {
+export type GrowthLoopStage = {
   id: number
   stage_number: number
   stage_name: string
@@ -90,7 +261,7 @@ export interface GrowthLoopStage {
 }
 
 // Lead magnet
-export interface LeadMagnet {
+export type LeadMagnet = {
   id: string
   magnet_id: string
   name: string
@@ -107,7 +278,7 @@ export interface LeadMagnet {
 }
 
 // Post
-export interface Post {
+export type Post = {
   id: string
   post_date: string
   scheduled_time: string | null
@@ -134,7 +305,7 @@ export interface Post {
 export type PostInsert = Omit<Post, 'id' | 'created_at' | 'updated_at'>
 
 // Post with joined data
-export interface PostWithRelations extends Post {
+export type PostWithRelations = Post & {
   content_pillar?: ContentPillar | null
   post_type?: PostType | null
   growth_loop?: GrowthLoopStage | null
@@ -143,7 +314,7 @@ export interface PostWithRelations extends Post {
 }
 
 // Status history entry
-export interface StatusHistoryEntry {
+export type StatusHistoryEntry = {
   id: string
   post_id: string
   previous_status: PostStatus | null
@@ -155,14 +326,14 @@ export interface StatusHistoryEntry {
 }
 
 // Dashboard stats
-export interface DashboardStats {
+export type DashboardStats = {
   next7DaysCount: number
   awaitingApprovalCount: number
   atRiskCount: number
 }
 
 // Filter options for posts
-export interface PostFilters {
+export type PostFilters = {
   status?: PostStatus | null
   contentPillarId?: number | null
   growthLoopStage?: number | null

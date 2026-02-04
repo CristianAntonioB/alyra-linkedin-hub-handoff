@@ -1,7 +1,19 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { Post, PostWithRelations, PostFilters, ContentPillar, PostType, GrowthLoopStage, DashboardStats } from '@/lib/types'
+import type {
+  Database,
+  PostWithRelations,
+  PostFilters,
+  ContentPillar,
+  PostType,
+  GrowthLoopStage,
+  DashboardStats,
+} from '@/lib/types'
 import { addDays, format, startOfDay } from 'date-fns'
+
+type PostInsertPayload = Database['public']['Tables']['posts']['Insert']
+type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
+type StatusHistoryInsertPayload = Database['public']['Tables']['status_history']['Insert']
 
 export function usePosts(filters?: PostFilters) {
   const [posts, setPosts] = useState<PostWithRelations[]>([])
@@ -136,10 +148,12 @@ export function useDashboardStats() {
         .gte('post_date', todayStr)
         .lte('post_date', next7DaysStr)
 
-      if (posts && posts.length > 0) {
-        const next7DaysCount = posts.length
-        const awaitingApprovalCount = posts.filter((p: any) => p.status === 'Review').length
-        const atRiskCount = posts.filter((p: any) =>
+      const dashboardPosts = posts ?? []
+
+      if (dashboardPosts.length > 0) {
+        const next7DaysCount = dashboardPosts.length
+        const awaitingApprovalCount = dashboardPosts.filter((p) => p.status === 'Review').length
+        const atRiskCount = dashboardPosts.filter((p) =>
           !['Approved', 'Scheduled', 'Posted'].includes(p.status)
         ).length
 
@@ -181,30 +195,31 @@ export function useReferenceData() {
 }
 
 // Post mutations
-export async function createPost(post: Partial<Post>) {
+export async function createPost(post: PostInsertPayload) {
   const { data, error } = await supabase
     .from('posts')
-    .insert([post as any])
+    .insert([post])
     .select()
     .single()
 
   if (error) throw error
 
   // Log status history
-  await supabase.from('status_history').insert({
+  const statusEntry: StatusHistoryInsertPayload = {
     post_id: data.id,
     previous_status: null,
     new_status: 'Planned',
-    changed_by: post.owner_id,
-  } as any)
+    changed_by: post.owner_id ?? null,
+  }
+  await supabase.from('status_history').insert(statusEntry)
 
   return data
 }
 
-export async function updatePost(postId: string, updates: Partial<Post>) {
+export async function updatePost(postId: string, updates: PostUpdatePayload) {
   const { data, error } = await supabase
     .from('posts')
-    .update(updates as any)
+    .update(updates)
     .eq('id', postId)
     .select()
     .single()

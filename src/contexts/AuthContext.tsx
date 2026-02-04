@@ -1,19 +1,8 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { User, Session } from '@supabase/supabase-js'
-import type { Profile } from '@/lib/types'
-
-interface AuthContextType {
-  user: User | null
-  profile: Profile | null
-  session: Session | null
-  loading: boolean
-  error: string | null
-  signOut: () => Promise<void>
-  refreshProfile: () => Promise<void>
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+import type { Database, Profile } from '@/lib/types'
+import { AuthContext } from '@/contexts/auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -23,35 +12,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null)
 
   const fetchProfile = async (userId: string, userEmail?: string) => {
-    const { data, error } = await supabase
+    const { data, error: fetchError } = await supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .single()
 
-    if (error) {
+    if (fetchError) {
       // If profile doesn't exist, create it (fallback for failed trigger)
-      if (error.code === 'PGRST116' && userEmail) {
+      if (fetchError.code === 'PGRST116' && userEmail) {
+        const profileInsert: Database['public']['Tables']['profiles']['Insert'] = {
+          id: userId,
+          email: userEmail,
+          name: userEmail.split('@')[0],
+          role: 'content_lead',
+        }
+
         const { data: newProfile, error: insertError } = await supabase
           .from('profiles')
-          .insert({
-            id: userId,
-            email: userEmail,
-            name: userEmail.split('@')[0],
-            role: 'content_lead'
-          })
+          .insert(profileInsert)
           .select()
           .single()
 
         if (insertError) {
           console.error('Error creating profile:', insertError)
+          setError(`Could not create profile: ${insertError.message}`)
           return null
         }
+        setError(null)
         return newProfile as Profile
       }
-      console.error('Error fetching profile:', error)
+      console.error('Error fetching profile:', fetchError)
+      setError(`Could not load profile: ${fetchError.message}`)
       return null
     }
+
+    setError(null)
     return data as Profile
   }
 
@@ -88,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setProfile(profileData)
         } else {
           setProfile(null)
+          setError(null)
         }
 
         setLoading(false)
@@ -96,7 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Fallback timeout - if INITIAL_SESSION doesn't fire, assume no session
     const timeout = setTimeout(() => {
-      if (isMounted && loading && !initialSessionHandled) {
+      if (isMounted && !initialSessionHandled) {
         console.warn('⚠️ Auth timeout - assuming no session')
         setLoading(false)
         // Don't set error - just redirect to login
@@ -115,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null)
     setProfile(null)
     setSession(null)
+    setError(null)
   }
 
   return (
@@ -122,12 +120,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider')
-  }
-  return context
 }

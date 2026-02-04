@@ -1,8 +1,13 @@
-import { useAuth as useAuthContext } from '@/contexts/AuthContext'
+import { useContext } from 'react'
+import { AuthContext } from '@/contexts/auth-context'
 import { permissions } from '@/lib/utils'
 
 export function useAuth() {
-  const auth = useAuthContext()
+  const auth = useContext(AuthContext)
+
+  if (auth === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider')
+  }
 
   const role = auth.profile?.role ?? 'content_lead'
 

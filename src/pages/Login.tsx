@@ -9,6 +9,12 @@ export function Login() {
   const navigate = useNavigate()
   const { user, loading } = useAuth()
 
+  useEffect(() => {
+    if (user && !loading) {
+      navigate('/')
+    }
+  }, [user, loading, navigate])
+
   // Show error if Supabase env vars are missing
   if (isMissingEnvVars) {
     return (
@@ -28,12 +34,6 @@ export function Login() {
       </div>
     )
   }
-
-  useEffect(() => {
-    if (user && !loading) {
-      navigate('/')
-    }
-  }, [user, loading, navigate])
 
   if (loading) {
     return (

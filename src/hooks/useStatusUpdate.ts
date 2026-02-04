@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import type { PostStatus } from '@/lib/types'
+import type { Database, PostStatus } from '@/lib/types'
 
 interface StatusUpdateOptions {
   postId: string
@@ -9,6 +9,9 @@ interface StatusUpdateOptions {
   notes?: string
 }
 
+type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
+type StatusHistoryInsertPayload = Database['public']['Tables']['status_history']['Insert']
+
 export async function updatePostStatus({
   postId,
   currentStatus,
@@ -17,7 +20,7 @@ export async function updatePostStatus({
   notes,
 }: StatusUpdateOptions) {
   // Update the post status
-  const updateData: Record<string, unknown> = {
+  const updateData: PostUpdatePayload = {
     status: newStatus,
   }
 
@@ -34,7 +37,7 @@ export async function updatePostStatus({
 
   const { data, error } = await supabase
     .from('posts')
-    .update(updateData as any)
+    .update(updateData)
     .eq('id', postId)
     .select()
     .single()
@@ -42,13 +45,14 @@ export async function updatePostStatus({
   if (error) throw error
 
   // Log the status change in history
-  await supabase.from('status_history').insert({
+  const statusEntry: StatusHistoryInsertPayload = {
     post_id: postId,
     previous_status: currentStatus,
     new_status: newStatus,
     changed_by: userId,
     notes: notes || null,
-  } as any)
+  }
+  await supabase.from('status_history').insert(statusEntry)
 
   return data
 }
