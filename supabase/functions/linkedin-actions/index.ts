@@ -541,7 +541,13 @@ serve(async (req) => {
       }
 
       const now = new Date()
-      const readyPosts = (posts || []).filter((post) => {
+      const readyPosts = (posts || []).filter((post: {
+        id: string
+        status: string
+        linkedin_post_content: string | null
+        post_date: string
+        scheduled_time: string | null
+      }) => {
         if (!post.post_date || !post.scheduled_time) return false
         const scheduledAt = new Date(`${post.post_date}T${post.scheduled_time}`)
         return scheduledAt.getTime() <= now.getTime()
