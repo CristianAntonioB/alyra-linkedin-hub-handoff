@@ -1,0 +1,90 @@
+import { useState, useCallback, useEffect } from 'react'
+import { useAuth } from '@/hooks/useAuth'
+import { useLinkedInConnection } from './useLinkedInConnection'
+import {
+  LinkedInApiClient,
+  syncAllPostAnalytics,
+  getLastSyncTime,
+  type SyncResult,
+} from '@/services/linkedin'
+
+type SyncStatus = 'idle' | 'syncing' | 'completed' | 'failed'
+
+interface UseAnalyticsSyncReturn {
+  lastSync: Date | null
+  isSyncing: boolean
+  syncStatus: SyncStatus
+  syncResult: SyncResult | null
+  error: string | null
+  triggerSync: () => Promise<void>
+  canSync: boolean
+}
+
+export function useAnalyticsSync(): UseAnalyticsSyncReturn {
+  const { user } = useAuth()
+  const { connection, isConnected, isExpired } = useLinkedInConnection()
+
+  const [lastSync, setLastSync] = useState<Date | null>(null)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle')
+  const [syncResult, setSyncResult] = useState<SyncResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  // Fetch last sync time on mount
+  useEffect(() => {
+    const fetchLastSync = async () => {
+      if (!user) return
+
+      const lastSyncTime = await getLastSyncTime(user.id)
+      setLastSync(lastSyncTime)
+    }
+
+    fetchLastSync()
+  }, [user])
+
+  // Trigger a full sync
+  const triggerSync = useCallback(async () => {
+    if (!user || !connection || !isConnected || isExpired) {
+      setError('LinkedIn connection required for sync')
+      return
+    }
+
+    setSyncStatus('syncing')
+    setError(null)
+    setSyncResult(null)
+
+    try {
+      const client = new LinkedInApiClient(
+        connection.access_token,
+        connection.linkedin_member_id
+      )
+
+      const result = await syncAllPostAnalytics(client, user.id)
+
+      setSyncResult(result)
+      setSyncStatus(result.success ? 'completed' : 'failed')
+
+      if (result.success) {
+        setLastSync(new Date())
+      } else if (result.errors.length > 0) {
+        setError(result.errors[0])
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Sync failed'
+      setError(message)
+      setSyncStatus('failed')
+    }
+  }, [user, connection, isConnected, isExpired])
+
+  const canSync = isConnected && !isExpired && syncStatus !== 'syncing'
+  const isSyncing = syncStatus === 'syncing'
+
+  return {
+    lastSync,
+    isSyncing,
+    syncStatus,
+    syncResult,
+    error,
+    triggerSync,
+    canSync,
+  }
+}

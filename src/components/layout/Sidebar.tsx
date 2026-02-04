@@ -5,6 +5,7 @@ import {
   Calendar,
   Clock,
   Repeat,
+  BarChart3,
   Plus,
   LogOut,
 } from 'lucide-react'
@@ -15,6 +16,7 @@ const navigation = [
   { name: 'Content Calendar', href: '/calendar', icon: Calendar },
   { name: 'Next 7 Days', href: '/next-7-days', icon: Clock },
   { name: 'Growth Loop', href: '/growth-loop', icon: Repeat },
+  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
 ]
 
 export function Sidebar() {

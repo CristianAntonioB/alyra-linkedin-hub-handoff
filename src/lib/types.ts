@@ -47,6 +47,8 @@ export type Database = {
           approved_by?: string | null
           approved_at?: string | null
           experiment_tag?: string | null
+          linkedin_post_urn?: string | null
+          posted_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -69,6 +71,8 @@ export type Database = {
           approved_by?: string | null
           approved_at?: string | null
           experiment_tag?: string | null
+          linkedin_post_urn?: string | null
+          posted_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -206,6 +210,153 @@ export type Database = {
           },
         ]
       }
+      // Analytics tables (Phase 4)
+      linkedin_connections: {
+        Row: LinkedInConnection
+        Insert: {
+          id?: string
+          profile_id: string
+          linkedin_member_id: string
+          access_token: string
+          refresh_token?: string | null
+          token_expires_at: string
+          scopes: string[]
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          profile_id?: string
+          linkedin_member_id?: string
+          access_token?: string
+          refresh_token?: string | null
+          token_expires_at?: string
+          scopes?: string[]
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'linkedin_connections_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      post_analytics: {
+        Row: PostAnalytics
+        Insert: {
+          id?: string
+          post_id: string
+          linkedin_post_urn?: string | null
+          impressions?: number
+          reach?: number
+          reactions_total?: number
+          comments_count?: number
+          reposts_count?: number
+          clicks_total?: number
+          reactions_breakdown?: ReactionsBreakdown
+          engagement_rate?: number | null
+          synced_at?: string
+          sync_source?: 'linkedin_api' | 'manual'
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          linkedin_post_urn?: string | null
+          impressions?: number
+          reach?: number
+          reactions_total?: number
+          comments_count?: number
+          reposts_count?: number
+          clicks_total?: number
+          reactions_breakdown?: ReactionsBreakdown
+          engagement_rate?: number | null
+          synced_at?: string
+          sync_source?: 'linkedin_api' | 'manual'
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'post_analytics_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: true
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      analytics_history: {
+        Row: AnalyticsHistoryEntry
+        Insert: {
+          id?: string
+          post_id: string
+          snapshot_date: string
+          impressions?: number
+          reactions_total?: number
+          comments_count?: number
+          engagement_rate?: number | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          snapshot_date?: string
+          impressions?: number
+          reactions_total?: number
+          comments_count?: number
+          engagement_rate?: number | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'analytics_history_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      sync_logs: {
+        Row: SyncLog
+        Insert: {
+          id?: string
+          profile_id?: string | null
+          sync_type: 'full' | 'incremental' | 'single_post'
+          status: 'pending' | 'running' | 'completed' | 'failed'
+          posts_synced?: number
+          error_message?: string | null
+          started_at?: string
+          completed_at?: string | null
+        }
+        Update: {
+          id?: string
+          profile_id?: string | null
+          sync_type?: 'full' | 'incremental' | 'single_post'
+          status?: 'pending' | 'running' | 'completed' | 'failed'
+          posts_synced?: number
+          error_message?: string | null
+          started_at?: string
+          completed_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'sync_logs_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: EmptySchema
@@ -297,6 +448,8 @@ export type Post = {
   approved_by: string | null
   approved_at: string | null
   experiment_tag: string | null
+  linkedin_post_urn: string | null  // LinkedIn URN for syncing analytics
+  posted_at: string | null          // Actual posting timestamp
   created_at: string
   updated_at: string
 }
@@ -340,4 +493,121 @@ export type PostFilters = {
   ownerId?: string | null
   dateFrom?: string | null
   dateTo?: string | null
+}
+
+// ============================================
+// Analytics Types (Phase 4)
+// ============================================
+
+// LinkedIn OAuth connection
+export type LinkedInConnection = {
+  id: string
+  profile_id: string
+  linkedin_member_id: string
+  access_token: string
+  refresh_token: string | null
+  token_expires_at: string
+  scopes: string[]
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+// Reaction types breakdown
+export type ReactionsBreakdown = {
+  like?: number
+  celebrate?: number
+  support?: number
+  love?: number
+  insightful?: number
+  funny?: number
+}
+
+// Post analytics data
+export type PostAnalytics = {
+  id: string
+  post_id: string
+  linkedin_post_urn: string | null
+  impressions: number
+  reach: number
+  reactions_total: number
+  comments_count: number
+  reposts_count: number
+  clicks_total: number
+  reactions_breakdown: ReactionsBreakdown
+  engagement_rate: number | null
+  synced_at: string
+  sync_source: 'linkedin_api' | 'manual'
+  created_at: string
+  updated_at: string
+}
+
+// Analytics history entry (daily snapshots)
+export type AnalyticsHistoryEntry = {
+  id: string
+  post_id: string
+  snapshot_date: string
+  impressions: number
+  reactions_total: number
+  comments_count: number
+  engagement_rate: number | null
+  created_at: string
+}
+
+// Aggregated analytics for dashboard
+export type AggregatedAnalytics = {
+  totalImpressions: number
+  totalReach: number
+  totalReactions: number
+  totalComments: number
+  totalReposts: number
+  totalClicks: number
+  avgEngagementRate: number
+  postCount: number
+}
+
+// Analytics filters
+export type AnalyticsFilters = {
+  dateFrom?: string | null
+  dateTo?: string | null
+  contentPillarId?: number | null
+  growthLoopStage?: number | null
+  postTypeId?: number | null
+}
+
+// Post with analytics joined
+export type PostWithAnalytics = PostWithRelations & {
+  analytics?: PostAnalytics | null
+}
+
+// Pillar analytics aggregation
+export type PillarAnalytics = {
+  pillar: ContentPillar
+  impressions: number
+  reactions: number
+  comments: number
+  engagement_rate: number
+  post_count: number
+}
+
+// Growth stage analytics aggregation
+export type GrowthStageAnalytics = {
+  stage: GrowthLoopStage
+  impressions: number
+  reactions: number
+  comments: number
+  engagement_rate: number
+  post_count: number
+}
+
+// Sync log entry
+export type SyncLog = {
+  id: string
+  profile_id: string | null
+  sync_type: 'full' | 'incremental' | 'single_post'
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  posts_synced: number
+  error_message: string | null
+  started_at: string
+  completed_at: string | null
 }
