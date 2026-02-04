@@ -14,34 +14,29 @@ export function StatusHistory({ history }: StatusHistoryProps) {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {history.map((entry) => (
-        <div key={entry.id} className="flex items-start gap-3">
-          <div className="mt-0.5">
+        <div key={entry.id} className="bg-gray-50 rounded-lg p-2.5">
+          <div className="flex items-center gap-2">
+            {entry.previous_status && (
+              <>
+                <StatusBadge status={entry.previous_status as PostStatus} size="sm" />
+                <span className="text-gray-300">→</span>
+              </>
+            )}
             <StatusBadge status={entry.new_status as PostStatus} size="sm" />
           </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm text-gray-600">
-              {entry.previous_status && (
-                <>
-                  <span className="text-gray-400">{entry.previous_status}</span>
-                  <span className="mx-1 text-gray-400">→</span>
-                </>
-              )}
-              <span className="font-medium">{entry.new_status}</span>
-            </p>
-            <p className="text-xs text-gray-400">
-              {getRelativeTime(entry.changed_at)}
-              {entry.changed_by_profile && (
-                <> by {entry.changed_by_profile.name}</>
-              )}
-            </p>
-            {entry.notes && (
-              <p className="mt-1 text-xs text-gray-500 italic">
-                "{entry.notes}"
-              </p>
+          <p className="text-xs text-gray-400 mt-1">
+            {getRelativeTime(entry.changed_at)}
+            {entry.changed_by_profile && (
+              <> by {entry.changed_by_profile.name}</>
             )}
-          </div>
+          </p>
+          {entry.notes && (
+            <p className="mt-1 text-xs text-gray-500 italic">
+              "{entry.notes}"
+            </p>
+          )}
         </div>
       ))}
     </div>

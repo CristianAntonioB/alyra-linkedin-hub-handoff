@@ -9,7 +9,7 @@ export function AtRiskAlert({ count }: AtRiskAlertProps) {
   if (count === 0) return null
 
   return (
-    <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+    <div className="bg-amber-50 border border-amber-200 rounded-xl shadow-sm p-4">
       <div className="flex items-start gap-3">
         <div className="rounded-full bg-amber-100 p-2">
           <AlertTriangle className="h-5 w-5 text-amber-600" />

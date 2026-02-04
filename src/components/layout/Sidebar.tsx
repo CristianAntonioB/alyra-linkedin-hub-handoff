@@ -21,10 +21,10 @@ export function Sidebar() {
   const { profile, signOut, canCreatePost } = useAuth()
 
   return (
-    <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-200">
+    <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-100 shadow-sm">
       {/* Logo */}
-      <div className="flex h-16 items-center px-6 border-b border-gray-200">
-        <span className="text-xl font-bold text-primary-600">Alyra</span>
+      <div className="flex h-16 items-center px-6 border-b border-gray-100">
+        <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">Alyra</span>
         <span className="ml-2 text-sm text-gray-500">LinkedIn Hub</span>
       </div>
 
@@ -36,9 +36,9 @@ export function Sidebar() {
             to={item.href}
             className={({ isActive }) =>
               cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors',
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200',
                 isActive
-                  ? 'bg-primary-50 text-primary-700'
+                  ? 'bg-primary-50 text-primary-700 shadow-sm'
                   : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
               )
             }
@@ -51,7 +51,7 @@ export function Sidebar() {
         {canCreatePost && (
           <NavLink
             to="/posts/new"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 transition-colors mt-4"
+            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-200 mt-4"
           >
             <Plus className="h-5 w-5" />
             Create Post
@@ -60,7 +60,7 @@ export function Sidebar() {
       </nav>
 
       {/* User section */}
-      <div className="border-t border-gray-200 p-4">
+      <div className="border-t border-gray-100 p-4">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
             <span className="text-sm font-medium text-primary-700">
@@ -77,7 +77,7 @@ export function Sidebar() {
           </div>
           <button
             onClick={signOut}
-            className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+            className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors duration-200"
             title="Sign out"
           >
             <LogOut className="h-5 w-5" />

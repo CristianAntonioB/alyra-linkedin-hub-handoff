@@ -1,18 +1,19 @@
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useReferenceData } from '@/hooks/usePosts'
 import { Users, Clock, Target } from 'lucide-react'
+import { cardBase } from '@/lib/utils'
 
 const stageColors = [
-  'bg-purple-100 border-purple-300',
-  'bg-blue-100 border-blue-300',
-  'bg-green-100 border-green-300',
-  'bg-yellow-100 border-yellow-300',
-  'bg-orange-100 border-orange-300',
-  'bg-red-100 border-red-300',
-  'bg-pink-100 border-pink-300',
-  'bg-indigo-100 border-indigo-300',
-  'bg-teal-100 border-teal-300',
-  'bg-cyan-100 border-cyan-300',
+  'bg-purple-100 border-purple-200',
+  'bg-blue-100 border-blue-200',
+  'bg-green-100 border-green-200',
+  'bg-yellow-100 border-yellow-200',
+  'bg-orange-100 border-orange-200',
+  'bg-red-100 border-red-200',
+  'bg-pink-100 border-pink-200',
+  'bg-indigo-100 border-indigo-200',
+  'bg-teal-100 border-teal-200',
+  'bg-cyan-100 border-cyan-200',
 ]
 
 export function GrowthLoop() {
@@ -24,13 +25,24 @@ export function GrowthLoop() {
       subtitle="Alyra's 10-stage LinkedIn lead generation system"
     >
       {loading ? (
-        <div className="flex items-center justify-center p-12">
-          <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+        <div className="space-y-6">
+          <div className="animate-pulse bg-white rounded-xl border border-gray-100 shadow-card p-6">
+            <div className="h-5 bg-gray-100 rounded-lg w-32 mb-3" />
+            <div className="h-4 bg-gray-100 rounded-lg w-3/4" />
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="animate-pulse bg-gray-100 rounded-xl p-6">
+                <div className="h-4 bg-gray-200 rounded-lg w-1/3 mb-3" />
+                <div className="h-3 bg-gray-200 rounded-lg w-3/4" />
+              </div>
+            ))}
+          </div>
         </div>
       ) : (
         <div className="space-y-6">
           {/* Overview */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
+          <div className={`${cardBase} p-6`}>
             <h3 className="text-lg font-medium text-gray-900 mb-2">How It Works</h3>
             <p className="text-gray-600">
               The Growth Loop is Alyra's 10-stage framework for LinkedIn lead generation. Each stage serves a specific purpose in the funnel, from reaching new audiences to converting engaged followers into partners. Assign a stage to each post to ensure balanced content distribution.
@@ -42,11 +54,11 @@ export function GrowthLoop() {
             {growthLoopStages.map((stage, index) => (
               <div
                 key={stage.stage_number}
-                className={`rounded-lg border-2 p-6 ${stageColors[index % stageColors.length]}`}
+                className={`rounded-xl border shadow-card border-opacity-60 p-6 ${stageColors[index % stageColors.length]}`}
               >
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-3">
-                    <span className="flex items-center justify-center w-8 h-8 rounded-full bg-white text-gray-900 font-bold text-sm">
+                    <span className="flex items-center justify-center w-8 h-8 rounded-full bg-white text-gray-900 font-bold text-sm shadow-sm">
                       {stage.stage_number}
                     </span>
                     <h4 className="font-semibold text-gray-900">{stage.stage_name}</h4>
@@ -78,7 +90,7 @@ export function GrowthLoop() {
           </div>
 
           {/* Stage Distribution Guide */}
-          <div className="bg-white rounded-lg border border-gray-200 p-6">
+          <div className={`${cardBase} p-6`}>
             <h3 className="text-lg font-medium text-gray-900 mb-4">Recommended Weekly Distribution</h3>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               <div className="text-center">

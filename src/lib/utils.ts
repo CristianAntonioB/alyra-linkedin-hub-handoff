@@ -128,3 +128,16 @@ export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text
   return text.slice(0, maxLength - 3) + '...'
 }
+
+// Reusable card base classes
+export const cardBase = 'bg-white rounded-xl border border-gray-100 shadow-card transition-shadow duration-200 hover:shadow-card-hover'
+
+// Status accent colors for left-border use
+export const statusAccentColors: Record<PostStatus, string> = {
+  Planned: '#9ca3af',
+  Drafting: '#3b82f6',
+  Review: '#eab308',
+  Approved: '#22c55e',
+  Scheduled: '#a855f7',
+  Posted: '#6366f1',
+}

@@ -11,7 +11,7 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
   const { profile } = useAuth()
 
   return (
-    <header className="bg-white border-b border-gray-200 px-6 py-4">
+    <header className="bg-white border-b border-gray-100 shadow-sm px-6 py-4">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>

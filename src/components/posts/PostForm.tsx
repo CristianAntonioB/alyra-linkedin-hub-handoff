@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
+import { FileText, Calendar, Target } from 'lucide-react'
 import type { Post, PostStatus, CTAType } from '@/lib/types'
 
 interface PostFormProps {
@@ -80,58 +81,51 @@ export function PostForm({ post, mode }: PostFormProps) {
     }
   }
 
+  // Find selected post type for structure template
+  const selectedPostType = formData.post_type_id
+    ? postTypes.find((t) => t.id === Number(formData.post_type_id))
+    : null
+
   if (refLoading) {
     return (
-      <div className="flex items-center justify-center p-8">
-        <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+      <div className="space-y-6">
+        {[1, 2].map((i) => (
+          <div key={i} className="animate-pulse bg-white rounded-xl border border-gray-100 shadow-card p-6">
+            <div className="h-5 bg-gray-100 rounded-lg w-32 mb-4" />
+            <div className="grid grid-cols-2 gap-6">
+              <div className="h-10 bg-gray-100 rounded-lg" />
+              <div className="h-10 bg-gray-100 rounded-lg" />
+            </div>
+          </div>
+        ))}
       </div>
     )
   }
 
+  const sectionIcon = (icon: React.ElementType, color: string) => (
+    <div className={`inline-flex items-center justify-center h-8 w-8 rounded-lg bg-${color}-50`}>
+      <icon className={`h-4 w-4 text-${color}-600`} />
+    </div>
+  )
+
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl">
           {error}
         </div>
       )}
 
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <h3 className="text-lg font-medium text-gray-900 mb-4">Post Details</h3>
+      {/* Content Section */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-blue-50">
+            <FileText className="h-4 w-4 text-blue-600" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900">Content</h3>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Post Date */}
-          <div>
-            <label htmlFor="post_date" className="block text-sm font-medium text-gray-700 mb-1">
-              Post Date *
-            </label>
-            <input
-              type="date"
-              id="post_date"
-              name="post_date"
-              value={formData.post_date}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-
-          {/* Scheduled Time */}
-          <div>
-            <label htmlFor="scheduled_time" className="block text-sm font-medium text-gray-700 mb-1">
-              Scheduled Time
-            </label>
-            <input
-              type="time"
-              id="scheduled_time"
-              name="scheduled_time"
-              value={formData.scheduled_time || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            />
-          </div>
-
-          {/* Topic */}
           <div className="md:col-span-2">
             <label htmlFor="topic" className="block text-sm font-medium text-gray-700 mb-1">
               Topic *
@@ -145,11 +139,10 @@ export function PostForm({ post, mode }: PostFormProps) {
               required
               maxLength={100}
               placeholder="Enter post topic"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
 
-          {/* Hook */}
           <div className="md:col-span-2">
             <label htmlFor="hook" className="block text-sm font-medium text-gray-700 mb-1">
               Hook (First Line)
@@ -161,11 +154,10 @@ export function PostForm({ post, mode }: PostFormProps) {
               onChange={handleChange}
               rows={2}
               placeholder="The attention-grabbing first line of your post"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
 
-          {/* Content Pillar */}
           <div>
             <label htmlFor="content_pillar_id" className="block text-sm font-medium text-gray-700 mb-1">
               Content Pillar
@@ -175,7 +167,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               name="content_pillar_id"
               value={formData.content_pillar_id || ''}
               onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             >
               <option value="">Select pillar</option>
               {contentPillars.map((pillar) => (
@@ -186,7 +178,6 @@ export function PostForm({ post, mode }: PostFormProps) {
             </select>
           </div>
 
-          {/* Post Type */}
           <div>
             <label htmlFor="post_type_id" className="block text-sm font-medium text-gray-700 mb-1">
               Post Type
@@ -196,7 +187,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               name="post_type_id"
               value={formData.post_type_id || ''}
               onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             >
               <option value="">Select type</option>
               {postTypes.map((type) => (
@@ -205,50 +196,13 @@ export function PostForm({ post, mode }: PostFormProps) {
                 </option>
               ))}
             </select>
+            {selectedPostType?.structure_template && (
+              <div className="mt-2 bg-gray-50 rounded-lg p-3">
+                <p className="text-xs text-gray-600">{selectedPostType.structure_template}</p>
+              </div>
+            )}
           </div>
 
-          {/* Growth Loop Stage */}
-          <div>
-            <label htmlFor="growth_loop_stage" className="block text-sm font-medium text-gray-700 mb-1">
-              Growth Loop Stage
-            </label>
-            <select
-              id="growth_loop_stage"
-              name="growth_loop_stage"
-              value={formData.growth_loop_stage || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              <option value="">Select stage</option>
-              {growthLoopStages.map((stage) => (
-                <option key={stage.stage_number} value={stage.stage_number}>
-                  {stage.stage_number}. {stage.stage_name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* CTA Type */}
-          <div>
-            <label htmlFor="cta_type" className="block text-sm font-medium text-gray-700 mb-1">
-              CTA Type
-            </label>
-            <select
-              id="cta_type"
-              name="cta_type"
-              value={formData.cta_type || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-            >
-              {CTA_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Draft Link */}
           <div className="md:col-span-2">
             <label htmlFor="draft_link" className="block text-sm font-medium text-gray-700 mb-1">
               Draft Link (Google Doc)
@@ -260,11 +214,102 @@ export function PostForm({ post, mode }: PostFormProps) {
               value={formData.draft_link || ''}
               onChange={handleChange}
               placeholder="https://docs.google.com/document/d/..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Scheduling Section */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-accent-50">
+            <Calendar className="h-4 w-4 text-accent-600" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900">Scheduling</h3>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label htmlFor="post_date" className="block text-sm font-medium text-gray-700 mb-1">
+              Post Date *
+            </label>
+            <input
+              type="date"
+              id="post_date"
+              name="post_date"
+              value={formData.post_date}
+              onChange={handleChange}
+              required
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
 
-          {/* Experiment Tag */}
+          <div>
+            <label htmlFor="scheduled_time" className="block text-sm font-medium text-gray-700 mb-1">
+              Scheduled Time
+            </label>
+            <input
+              type="time"
+              id="scheduled_time"
+              name="scheduled_time"
+              value={formData.scheduled_time || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Strategy Section */}
+      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+        <div className="flex items-center gap-3 mb-4">
+          <div className="inline-flex items-center justify-center h-8 w-8 rounded-lg bg-purple-50">
+            <Target className="h-4 w-4 text-purple-600" />
+          </div>
+          <h3 className="text-lg font-medium text-gray-900">Strategy</h3>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label htmlFor="growth_loop_stage" className="block text-sm font-medium text-gray-700 mb-1">
+              Growth Loop Stage
+            </label>
+            <select
+              id="growth_loop_stage"
+              name="growth_loop_stage"
+              value={formData.growth_loop_stage || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            >
+              <option value="">Select stage</option>
+              {growthLoopStages.map((stage) => (
+                <option key={stage.stage_number} value={stage.stage_number}>
+                  {stage.stage_number}. {stage.stage_name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label htmlFor="cta_type" className="block text-sm font-medium text-gray-700 mb-1">
+              CTA Type
+            </label>
+            <select
+              id="cta_type"
+              name="cta_type"
+              value={formData.cta_type || ''}
+              onChange={handleChange}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+            >
+              {CTA_TYPES.map((type) => (
+                <option key={type} value={type}>
+                  {type}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="md:col-span-2">
             <label htmlFor="experiment_tag" className="block text-sm font-medium text-gray-700 mb-1">
               Experiment Tag
@@ -276,7 +321,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               value={formData.experiment_tag || ''}
               onChange={handleChange}
               placeholder="e.g., Hook:Contrarian, Angle:AuditReadiness"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>
         </div>
@@ -287,14 +332,14 @@ export function PostForm({ post, mode }: PostFormProps) {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
+          className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors duration-200"
         >
           Cancel
         </button>
         <button
           type="submit"
           disabled={saving}
-          className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
         >
           {saving ? 'Saving...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
         </button>

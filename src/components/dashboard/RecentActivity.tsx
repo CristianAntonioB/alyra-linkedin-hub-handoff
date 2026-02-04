@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { StatusBadge } from '@/components/posts/StatusBadge'
-import { getRelativeTime, truncate } from '@/lib/utils'
+import { getRelativeTime, truncate, cardBase, statusAccentColors } from '@/lib/utils'
 import type { PostStatus } from '@/lib/types'
 
 interface RecentPost {
@@ -35,11 +35,17 @@ export function RecentActivity() {
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <div className={`${cardBase} p-6`}>
         <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
-        <div className="animate-pulse space-y-3">
+        <div className="animate-pulse space-y-4">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-12 bg-gray-100 rounded" />
+            <div key={i} className="flex items-center gap-3">
+              <div className="w-3 h-3 rounded-full bg-gray-200 flex-shrink-0" />
+              <div className="flex-1">
+                <div className="h-3.5 bg-gray-100 rounded-lg w-3/4" />
+                <div className="h-2.5 bg-gray-100 rounded-lg w-1/3 mt-1.5" />
+              </div>
+            </div>
           ))}
         </div>
       </div>
@@ -48,7 +54,7 @@ export function RecentActivity() {
 
   if (recentPosts.length === 0) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
+      <div className={`${cardBase} p-6`}>
         <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
         <p className="text-sm text-gray-500">No recent activity</p>
       </div>
@@ -56,26 +62,33 @@ export function RecentActivity() {
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-6">
+    <div className={`${cardBase} p-6`}>
       <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
-      <div className="space-y-3">
-        {recentPosts.map((post) => (
-          <Link
-            key={post.id}
-            to={`/posts/${post.id}`}
-            className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50"
-          >
-            <div className="flex-1 min-w-0 mr-4">
-              <p className="text-sm font-medium text-gray-900 truncate">
-                {truncate(post.topic, 40)}
-              </p>
-              <p className="text-xs text-gray-500">
-                {getRelativeTime(post.updated_at)}
-              </p>
-            </div>
-            <StatusBadge status={post.status} size="sm" />
-          </Link>
-        ))}
+      <div className="relative">
+        <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gray-200" />
+        <div className="space-y-4">
+          {recentPosts.map((post) => (
+            <Link
+              key={post.id}
+              to={`/posts/${post.id}`}
+              className="relative flex items-start gap-3 hover:bg-gray-50 rounded-lg p-2 -mx-2 transition-colors duration-200"
+            >
+              <div
+                className="relative z-10 mt-1.5 w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-white"
+                style={{ backgroundColor: statusAccentColors[post.status] }}
+              />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-900 truncate">
+                  {truncate(post.topic, 40)}
+                </p>
+                <p className="text-xs text-gray-400">
+                  {getRelativeTime(post.updated_at)}
+                </p>
+              </div>
+              <StatusBadge status={post.status} size="sm" />
+            </Link>
+          ))}
+        </div>
       </div>
     </div>
   )

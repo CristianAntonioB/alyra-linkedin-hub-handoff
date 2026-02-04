@@ -1,9 +1,13 @@
-import { useNavigate } from 'react-router-dom'
-import { ExternalLink, MoreHorizontal } from 'lucide-react'
+import { useState, useMemo } from 'react'
+import { useNavigate, Link } from 'react-router-dom'
+import { ExternalLink, MoreHorizontal, Calendar, ChevronUp, ChevronDown } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { formatDate, getDayOfWeek, truncate, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
+
+type SortField = 'post_date' | 'topic' | 'status' | 'owner'
+type SortDirection = 'asc' | 'desc'
 
 interface PostTableProps {
   posts: PostWithRelations[]
@@ -12,12 +16,74 @@ interface PostTableProps {
 
 export function PostTable({ posts, loading }: PostTableProps) {
   const navigate = useNavigate()
+  const [sortField, setSortField] = useState<SortField>('post_date')
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
+    } else {
+      setSortField(field)
+      setSortDirection('asc')
+    }
+  }
+
+  const sortedPosts = useMemo(() => {
+    return [...posts].sort((a, b) => {
+      let comparison = 0
+      switch (sortField) {
+        case 'post_date':
+          comparison = a.post_date.localeCompare(b.post_date)
+          break
+        case 'topic':
+          comparison = a.topic.localeCompare(b.topic)
+          break
+        case 'status':
+          comparison = a.status.localeCompare(b.status)
+          break
+        case 'owner':
+          comparison = (a.owner?.name || '').localeCompare(b.owner?.name || '')
+          break
+      }
+      return sortDirection === 'asc' ? comparison : -comparison
+    })
+  }, [posts, sortField, sortDirection])
+
+  const SortIcon = ({ field }: { field: SortField }) => {
+    if (sortField !== field) return null
+    return sortDirection === 'asc'
+      ? <ChevronUp className="h-3.5 w-3.5 inline ml-0.5" />
+      : <ChevronDown className="h-3.5 w-3.5 inline ml-0.5" />
+  }
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-8">
-        <div className="flex items-center justify-center">
-          <div className="animate-spin h-8 w-8 border-4 border-primary-500 border-t-transparent rounded-full"></div>
+      <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="min-w-full">
+            <thead className="bg-gray-50">
+              <tr>
+                {['Date', 'Day', 'Topic', 'Hook', 'Pillar', 'Stage', 'Status', 'Owner', 'Actions'].map((h) => (
+                  <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="bg-white divide-y divide-gray-100">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <tr key={i} className="animate-pulse">
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-24" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-20" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-40" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-48" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-28" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-16" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-20" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-24" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-12" /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     )
@@ -25,26 +91,43 @@ export function PostTable({ posts, loading }: PostTableProps) {
 
   if (posts.length === 0) {
     return (
-      <div className="bg-white rounded-lg border border-gray-200 p-8 text-center">
-        <p className="text-gray-500">No posts found</p>
+      <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden bg-white p-8 text-center">
+        <Calendar className="h-12 w-12 text-gray-200 mx-auto mb-3" />
+        <p className="text-gray-500 mb-2">No posts found</p>
+        <Link to="/posts/new" className="text-sm text-primary-600 font-medium hover:text-primary-700">
+          Create your first post
+        </Link>
       </div>
     )
   }
 
+  const sortableHeaders: { label: string; field: SortField }[] = [
+    { label: 'Date', field: 'post_date' },
+    { label: 'Topic', field: 'topic' },
+    { label: 'Status', field: 'status' },
+    { label: 'Owner', field: 'owner' },
+  ]
+
   return (
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+    <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
-            <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Date
+        <table className="min-w-full divide-y divide-gray-100">
+          <thead className="bg-gray-50 sticky top-0 z-10">
+            <tr className="border-b-2 border-gray-200">
+              <th
+                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
+                onClick={() => handleSort('post_date')}
+              >
+                Date <SortIcon field="post_date" />
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Day
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Topic
+              <th
+                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
+                onClick={() => handleSort('topic')}
+              >
+                Topic <SortIcon field="topic" />
               </th>
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Hook
@@ -55,25 +138,31 @@ export function PostTable({ posts, loading }: PostTableProps) {
               <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Stage
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Status
+              <th
+                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
+                onClick={() => handleSort('status')}
+              >
+                Status <SortIcon field="status" />
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Owner
+              <th
+                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
+                onClick={() => handleSort('owner')}
+              >
+                Owner <SortIcon field="owner" />
               </th>
               <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                 Actions
               </th>
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
-            {posts.map((post) => {
+          <tbody className="bg-white divide-y divide-gray-100">
+            {sortedPosts.map((post) => {
               const atRisk = isAtRisk(post.post_date, post.status)
               return (
                 <tr
                   key={post.id}
                   onClick={() => navigate(`/posts/${post.id}`)}
-                  className={`hover:bg-gray-50 cursor-pointer ${atRisk ? 'bg-amber-50' : ''}`}
+                  className={`cursor-pointer transition-colors duration-200 ${atRisk ? 'bg-amber-50/50 hover:bg-amber-50' : 'hover:bg-gray-50'}`}
                 >
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                     {formatDate(post.post_date)}
@@ -116,7 +205,7 @@ export function PostTable({ posts, loading }: PostTableProps) {
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="p-1 text-gray-400 hover:text-primary-600 rounded"
+                          className="p-1 text-gray-400 hover:text-primary-600 rounded transition-colors duration-200"
                           title="Open draft"
                         >
                           <ExternalLink className="h-4 w-4" />
@@ -127,7 +216,7 @@ export function PostTable({ posts, loading }: PostTableProps) {
                           e.stopPropagation()
                           navigate(`/posts/${post.id}`)
                         }}
-                        className="p-1 text-gray-400 hover:text-gray-600 rounded"
+                        className="p-1 text-gray-400 hover:text-gray-600 rounded transition-colors duration-200"
                       >
                         <MoreHorizontal className="h-4 w-4" />
                       </button>

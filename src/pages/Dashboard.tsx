@@ -4,13 +4,19 @@ import { StatsCard } from '@/components/dashboard/StatsCard'
 import { AtRiskAlert } from '@/components/dashboard/AtRiskAlert'
 import { QuickActions } from '@/components/dashboard/QuickActions'
 import { RecentActivity } from '@/components/dashboard/RecentActivity'
-import { useDashboardStats } from '@/hooks/usePosts'
+import { useDashboardStats, usePosts } from '@/hooks/usePosts'
 import { useAuth } from '@/hooks/useAuth'
 import { getWeekRangeString } from '@/lib/utils'
+import { StatusBadge } from '@/components/posts/StatusBadge'
+import { format } from 'date-fns'
 
 export function Dashboard() {
   const { profile } = useAuth()
   const { stats, loading } = useDashboardStats()
+  const { posts } = usePosts({})
+
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const todaysPosts = posts.filter((p) => p.post_date === today)
 
   return (
     <PageContainer
@@ -22,6 +28,28 @@ export function Dashboard() {
         {!loading && stats.atRiskCount > 0 && (
           <AtRiskAlert count={stats.atRiskCount} />
         )}
+
+        {/* Today's Focus */}
+        <div className="flex items-center justify-between bg-white rounded-xl border border-gray-100 shadow-card px-5 py-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-lg font-semibold text-gray-900">
+              {format(new Date(), 'EEEE, MMM d')}
+            </span>
+            <span className="text-gray-300">•</span>
+            {todaysPosts.length === 0 ? (
+              <span className="text-sm text-gray-400">Nothing scheduled today</span>
+            ) : (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-500">{todaysPosts.length} post{todaysPosts.length > 1 ? 's' : ''} today</span>
+                <div className="flex gap-1">
+                  {todaysPosts.map((p) => (
+                    <StatusBadge key={p.id} status={p.status} size="sm" />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Stats Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -48,7 +76,7 @@ export function Dashboard() {
         </div>
 
         {/* Quick Actions */}
-        <div className="bg-white rounded-lg border border-gray-200 p-6">
+        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Quick Actions</h3>
           <QuickActions />
         </div>
