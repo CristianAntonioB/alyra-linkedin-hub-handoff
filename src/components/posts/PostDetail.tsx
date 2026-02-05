@@ -4,6 +4,7 @@ import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft } f
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { StatusHistory } from './StatusHistory'
+import { PostComments } from './PostComments'
 import { useAuth } from '@/hooks/useAuth'
 import { approvePost, requestChanges, moveToReview, moveToScheduled, markAsPosted, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { formatDate, formatTime, isAtRisk } from '@/lib/utils'
@@ -186,6 +187,9 @@ export function PostDetail({ post, onUpdate }: PostDetailProps) {
             </div>
           )}
         </div>
+
+        {/* Comments */}
+        <PostComments postId={post.id} />
       </div>
 
       {/* Actions & History - Right Column */}

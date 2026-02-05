@@ -634,6 +634,97 @@ export type Database = {
           },
         ]
       }
+      // Phase 7 Tables
+      post_comments: {
+        Row: PostComment
+        Insert: {
+          id?: string
+          post_id: string
+          author_id: string
+          parent_comment_id?: string | null
+          body: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          author_id?: string
+          parent_comment_id?: string | null
+          body?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'post_comments_post_id_fkey'
+            columns: ['post_id']
+            isOneToOne: false
+            referencedRelation: 'posts'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'post_comments_author_id_fkey'
+            columns: ['author_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'post_comments_parent_comment_id_fkey'
+            columns: ['parent_comment_id']
+            isOneToOne: false
+            referencedRelation: 'post_comments'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      notifications: {
+        Row: Notification
+        Insert: {
+          id?: string
+          recipient_id: string
+          type: NotificationType
+          entity_type: NotificationEntityType
+          entity_id: string
+          message: string
+          is_read?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          recipient_id?: string
+          type?: NotificationType
+          entity_type?: NotificationEntityType
+          entity_id?: string
+          message?: string
+          is_read?: boolean
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'notifications_recipient_id_fkey'
+            columns: ['recipient_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      audit_log: {
+        Row: AuditLogEntry
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: [
+          {
+            foreignKeyName: 'audit_log_actor_id_fkey'
+            columns: ['actor_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: EmptySchema
@@ -1088,4 +1179,71 @@ export type PostExtended = Post & {
   auto_schedule_enabled: boolean
   linkedin_post_content: string | null
   post_failure_reason: string | null
+}
+
+// ============================================
+// Comments & Notifications Types (Phase 7)
+// ============================================
+
+export type PostComment = {
+  id: string
+  post_id: string
+  author_id: string
+  parent_comment_id: string | null
+  body: string
+  created_at: string
+  updated_at: string
+}
+
+export type PostCommentWithAuthor = PostComment & {
+  author: Profile
+}
+
+export type NotificationType =
+  | 'comment_on_post'
+  | 'comment_reply'
+  | 'approval_pending'
+  | 'approval_done'
+  | 'changes_requested'
+
+export type NotificationEntityType = 'post' | 'comment'
+
+export type Notification = {
+  id: string
+  recipient_id: string
+  type: NotificationType
+  entity_type: NotificationEntityType
+  entity_id: string
+  message: string
+  is_read: boolean
+  created_at: string
+}
+
+// ============================================
+// Audit Log Types (Phase 7)
+// ============================================
+
+export type AuditAction = 'INSERT' | 'UPDATE' | 'DELETE'
+
+export type AuditLogEntry = {
+  id: string
+  actor_id: string | null
+  action: AuditAction
+  table_name: string
+  entity_id: string
+  old_data: Record<string, unknown> | null
+  new_data: Record<string, unknown> | null
+  created_at: string
+}
+
+export type AuditLogEntryWithActor = AuditLogEntry & {
+  actor: Profile | null
+}
+
+export type AuditLogFilters = {
+  tableName?: string | null
+  action?: AuditAction | null
+  actorId?: string | null
+  dateFrom?: string | null
+  dateTo?: string | null
 }

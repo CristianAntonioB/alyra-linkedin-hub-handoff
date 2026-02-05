@@ -47,6 +47,11 @@ const ContentTools = lazy(() =>
   import('@/pages/ContentTools').then((module) => ({ default: module.ContentTools }))
 )
 
+// Phase 7 pages
+const AuditLog = lazy(() =>
+  import('@/pages/AuditLog').then((module) => ({ default: module.AuditLog }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -204,6 +209,16 @@ function App() {
           element={
             <ProtectedRoute>
               <ContentTools />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Phase 7 routes */}
+        <Route
+          path="/audit"
+          element={
+            <ProtectedRoute>
+              <AuditLog />
             </ProtectedRoute>
           }
         />

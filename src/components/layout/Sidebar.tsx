@@ -9,6 +9,7 @@ import {
   Users,
   Recycle,
   Sparkles,
+  Shield,
   Plus,
   LogOut,
 } from 'lucide-react'
@@ -26,7 +27,7 @@ const navigation = [
 ]
 
 export function Sidebar() {
-  const { profile, signOut, canCreatePost } = useAuth()
+  const { profile, signOut, canCreatePost, isAdmin } = useAuth()
 
   return (
     <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-100 shadow-sm">
@@ -55,6 +56,23 @@ export function Sidebar() {
             {item.name}
           </NavLink>
         ))}
+
+        {isAdmin && (
+          <NavLink
+            to="/audit"
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 mt-2',
+                isActive
+                  ? 'bg-primary-50 text-primary-700 shadow-sm'
+                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+              )
+            }
+          >
+            <Shield className="h-5 w-5" />
+            Audit Log
+          </NavLink>
+        )}
 
         {canCreatePost && (
           <NavLink

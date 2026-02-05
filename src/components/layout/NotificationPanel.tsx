@@ -1,0 +1,123 @@
+import { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X } from 'lucide-react'
+import { useNotifications } from '@/hooks/useNotifications'
+import type { Notification, NotificationType } from '@/lib/types'
+import { formatDistanceToNow } from 'date-fns'
+
+const ICON_MAP: Record<NotificationType, { Icon: typeof Bell; color: string; bg: string }> = {
+  comment_on_post: { Icon: MessageCircle, color: 'text-blue-600', bg: 'bg-blue-50' },
+  comment_reply: { Icon: MessageCircle, color: 'text-primary-600', bg: 'bg-primary-50' },
+  approval_pending: { Icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
+  approval_done: { Icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
+  changes_requested: { Icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
+}
+
+export function NotificationPanel() {
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
+  const [open, setOpen] = useState(false)
+  const navigate = useNavigate()
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  // Close on outside click
+  useEffect(() => {
+    const handleClick = (e: MouseEvent) => {
+      if (panelRef.current && !panelRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    if (open) document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [open])
+
+  const handleNotificationClick = (notification: Notification) => {
+    if (!notification.is_read) markAsRead(notification.id)
+    if (notification.entity_type === 'post') {
+      navigate(`/posts/${notification.entity_id}`)
+    }
+    setOpen(false)
+  }
+
+  return (
+    <div ref={panelRef} className="relative">
+      <button
+        onClick={() => setOpen(!open)}
+        className="relative p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+      >
+        <Bell className="h-5 w-5" />
+        {unreadCount > 0 && (
+          <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full" />
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-lg z-50">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+            <h3 className="text-sm font-semibold text-gray-900">
+              Notifications
+              {unreadCount > 0 && (
+                <span className="ml-2 text-xs font-normal text-primary-600">
+                  {unreadCount} unread
+                </span>
+              )}
+            </h3>
+            <div className="flex items-center gap-2">
+              {unreadCount > 0 && (
+                <button
+                  onClick={markAllAsRead}
+                  className="text-xs text-primary-600 hover:text-primary-700 font-medium"
+                >
+                  Mark all read
+                </button>
+              )}
+              <button
+                onClick={() => setOpen(false)}
+                className="text-gray-400 hover:text-gray-600"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Notification list */}
+          <div className="max-h-80 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <p className="px-4 py-6 text-sm text-gray-500 text-center">
+                No notifications yet.
+              </p>
+            ) : (
+              notifications.map((notification) => {
+                const { Icon, color, bg } = ICON_MAP[notification.type]
+                return (
+                  <button
+                    key={notification.id}
+                    onClick={() => handleNotificationClick(notification)}
+                    className={`w-full text-left flex gap-3 px-4 py-3 hover:bg-gray-50 transition-colors ${
+                      !notification.is_read ? 'bg-primary-50/40' : ''
+                    }`}
+                  >
+                    <div className={`flex-shrink-0 h-8 w-8 rounded-full ${bg} flex items-center justify-center`}>
+                      <Icon className={`h-4 w-4 ${color}`} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm ${!notification.is_read ? 'font-medium text-gray-900' : 'text-gray-700'}`}>
+                        {notification.message}
+                      </p>
+                      <p className="text-xs text-gray-400 mt-0.5">
+                        {formatDistanceToNow(new Date(notification.created_at), { addSuffix: true })}
+                      </p>
+                    </div>
+                    {!notification.is_read && (
+                      <div className="flex-shrink-0 h-2 w-2 mt-1 bg-primary-500 rounded-full" />
+                    )}
+                  </button>
+                )
+              })
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

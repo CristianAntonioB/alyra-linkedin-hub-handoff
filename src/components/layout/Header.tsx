@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/useAuth'
-import { Bell } from 'lucide-react'
+import { NotificationPanel } from './NotificationPanel'
 
 interface HeaderProps {
   title: string
@@ -23,10 +23,7 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
         <div className="flex items-center gap-4">
           {actions}
 
-          <button className="relative p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full"></span>
-          </button>
+          <NotificationPanel />
 
           <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
             <span className="text-sm text-gray-500">

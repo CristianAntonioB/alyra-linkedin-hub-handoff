@@ -10,6 +10,7 @@ import {
   MousePointerClick,
   RefreshCw,
   Loader2,
+  Download,
 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import {
@@ -120,12 +121,45 @@ export function Analytics() {
     return result
   }, [postAnalytics])
 
+  const handleExportCSV = () => {
+    const headers = ['Post Topic','Post Date','Impressions','Reach','Reactions','Comments','Reposts','Clicks','Engagement Rate (%)']
+    const rows = postAnalytics.map((p) => [
+      `"${(p.topic ?? '').replace(/"/g, '""')}"`,
+      p.post_date ?? '',
+      p.analytics?.impressions ?? 0,
+      p.analytics?.reach ?? 0,
+      p.analytics?.reactions_total ?? 0,
+      p.analytics?.comments_count ?? 0,
+      p.analytics?.reposts_count ?? 0,
+      p.analytics?.clicks_total ?? 0,
+      p.analytics?.engagement_rate != null ? p.analytics.engagement_rate.toFixed(2) : '',
+    ])
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `alyra-analytics-${format(dateRange.from, 'yyyy-MM-dd')}-to-${format(dateRange.to, 'yyyy-MM-dd')}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
   return (
     <PageContainer
       title="Analytics"
       subtitle="Track your LinkedIn content performance"
       actions={
         <div className="flex items-center gap-3">
+          {postAnalytics.length > 0 && (
+            <button
+              type="button"
+              onClick={handleExportCSV}
+              className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+            >
+              <Download className="h-4 w-4" />
+              Export CSV
+            </button>
+          )}
           {lastSync && (
             <span className="text-xs text-gray-500">
               Last synced {format(lastSync, 'MMM d, h:mm a')}
