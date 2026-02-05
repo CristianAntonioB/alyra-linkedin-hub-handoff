@@ -33,6 +33,20 @@ const LinkedInCallback = lazy(() =>
   import('@/pages/LinkedInCallback').then((module) => ({ default: module.LinkedInCallback }))
 )
 
+// Phase 5 pages
+const Leads = lazy(() =>
+  import('@/pages/Leads').then((module) => ({ default: module.Leads }))
+)
+const LeadDetail = lazy(() =>
+  import('@/pages/LeadDetail').then((module) => ({ default: module.LeadDetail }))
+)
+const Repurpose = lazy(() =>
+  import('@/pages/Repurpose').then((module) => ({ default: module.Repurpose }))
+)
+const ContentTools = lazy(() =>
+  import('@/pages/ContentTools').then((module) => ({ default: module.ContentTools }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -156,6 +170,40 @@ function App() {
           element={
             <ProtectedRoute>
               <LinkedInCallback />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Phase 5 routes */}
+        <Route
+          path="/leads"
+          element={
+            <ProtectedRoute>
+              <Leads />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/leads/:id"
+          element={
+            <ProtectedRoute>
+              <LeadDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/repurpose"
+          element={
+            <ProtectedRoute>
+              <Repurpose />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/content-tools"
+          element={
+            <ProtectedRoute>
+              <ContentTools />
             </ProtectedRoute>
           }
         />

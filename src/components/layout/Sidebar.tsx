@@ -6,6 +6,9 @@ import {
   Clock,
   Repeat,
   BarChart3,
+  Users,
+  Recycle,
+  Sparkles,
   Plus,
   LogOut,
 } from 'lucide-react'
@@ -17,6 +20,9 @@ const navigation = [
   { name: 'Next 7 Days', href: '/next-7-days', icon: Clock },
   { name: 'Growth Loop', href: '/growth-loop', icon: Repeat },
   { name: 'Analytics', href: '/analytics', icon: BarChart3 },
+  { name: 'Leads', href: '/leads', icon: Users },
+  { name: 'Repurpose', href: '/repurpose', icon: Recycle },
+  { name: 'Content Tools', href: '/content-tools', icon: Sparkles },
 ]
 
 export function Sidebar() {
