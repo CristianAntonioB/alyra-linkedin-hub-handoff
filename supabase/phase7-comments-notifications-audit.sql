@@ -236,3 +236,13 @@ CREATE TRIGGER audit_conversations
   AFTER INSERT OR UPDATE OR DELETE ON public.conversations
   FOR EACH ROW
   EXECUTE FUNCTION public.audit_log_trigger();
+
+-- ============================================
+-- 7. ADMIN USER MANAGEMENT: RLS policy
+-- ============================================
+
+-- Allow admins to update other users' profiles (role changes)
+CREATE POLICY "Admins can update all profiles" ON public.profiles
+  FOR UPDATE USING (
+    EXISTS (SELECT 1 FROM public.profiles WHERE id = auth.uid() AND role = 'admin')
+  );

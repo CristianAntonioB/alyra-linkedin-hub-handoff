@@ -21,6 +21,7 @@ export function useAuth() {
     canApprovePost: permissions.canApprovePost(role),
     canMoveToReview: permissions.canMoveToReview(role),
     canViewAllUsers: permissions.canViewAllUsers(role),
+    canManageUsers: permissions.canManageUsers(role),
     // Phase 8: AI & Settings permissions
     canConfigureAI: permissions.canConfigureAI(role),
     canUseAIGeneration: permissions.canUseAIGeneration(role),

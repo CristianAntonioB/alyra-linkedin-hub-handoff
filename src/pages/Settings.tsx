@@ -1,16 +1,24 @@
 /**
  * Settings Page (Phase 8)
  *
- * AI configuration and account settings for admins and founders.
+ * AI configuration, user management, and account settings for admins and founders.
  */
 
 import { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2 } from 'lucide-react'
+import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
+import { useUserManagement } from '@/hooks/useUserManagement'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
-import type { AIProvider } from '@/lib/types'
+import { formatDate } from '@/lib/utils'
+import type { AIProvider, UserRole } from '@/lib/types'
+
+const ROLES: { value: UserRole; label: string }[] = [
+  { value: 'founder', label: 'Founder' },
+  { value: 'content_lead', label: 'Content Lead' },
+  { value: 'admin', label: 'Admin' },
+]
 
 const PROVIDERS: { value: AIProvider; label: string; description: string }[] = [
   { value: 'openai', label: 'OpenAI', description: 'GPT-4o, GPT-4o-mini, GPT-3.5' },
@@ -35,7 +43,8 @@ const MODELS: Record<AIProvider, { value: string; label: string }[]> = {
 }
 
 export function Settings() {
-  const { user, canAccessSettings, canConfigureAI } = useAuth()
+  const { user, canAccessSettings, canConfigureAI, canManageUsers } = useAuth()
+  const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
 
   const [provider, setProvider] = useState<AIProvider>('none')
   const [apiKey, setApiKey] = useState('')
@@ -45,6 +54,7 @@ export function Settings() {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [hasExistingKey, setHasExistingKey] = useState(false)
+  const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
     async function loadConfig() {
@@ -116,6 +126,16 @@ export function Settings() {
       setMessage({ type: 'error', text: 'An error occurred while saving.' })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const handleRoleChange = async (userId: string, newRole: UserRole) => {
+    setUserMessage(null)
+    const result = await updateUserRole(userId, newRole)
+    if (result.success) {
+      setUserMessage({ type: 'success', text: 'User role updated successfully!' })
+    } else {
+      setUserMessage({ type: 'error', text: result.error || 'Failed to update user role.' })
     }
   }
 
@@ -288,6 +308,110 @@ export function Settings() {
             </div>
           </div>
         </section>
+
+        {/* User Management Section (Admin Only) */}
+        {canManageUsers && (
+          <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-primary/10 rounded-lg">
+                <Users className="h-5 w-5 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">User Management</h2>
+                <p className="text-sm text-gray-500">Manage user roles and permissions</p>
+              </div>
+            </div>
+
+            {/* User Message */}
+            {userMessage && (
+              <div className={`flex items-center gap-2 p-3 rounded-lg mb-6 ${
+                userMessage.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+              }`}>
+                {userMessage.type === 'success' ? (
+                  <CheckCircle2 className="h-5 w-5" />
+                ) : (
+                  <AlertCircle className="h-5 w-5" />
+                )}
+                {userMessage.text}
+              </div>
+            )}
+
+            {usersLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b border-gray-200">
+                      <th className="text-left py-3 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
+                      <th className="text-left py-3 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
+                      <th className="text-left py-3 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                      <th className="text-left py-3 px-2 text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {users.map((u) => {
+                      const isCurrentUser = u.id === user?.id
+                      const isUpdating = updating === u.id
+                      return (
+                        <tr key={u.id} className="hover:bg-gray-50">
+                          <td className="py-3 px-2">
+                            <div className="flex items-center gap-3">
+                              {u.avatar_url ? (
+                                <img
+                                  src={u.avatar_url}
+                                  alt={u.name}
+                                  className="h-8 w-8 rounded-full object-cover"
+                                />
+                              ) : (
+                                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center">
+                                  <span className="text-sm font-medium text-primary">
+                                    {u.name.charAt(0).toUpperCase()}
+                                  </span>
+                                </div>
+                              )}
+                              <span className="font-medium text-gray-900">{u.name}</span>
+                              {isCurrentUser && (
+                                <span className="text-xs text-gray-400">(you)</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2 text-sm text-gray-600">{u.email}</td>
+                          <td className="py-3 px-2">
+                            <div className="relative">
+                              <select
+                                value={u.role}
+                                onChange={(e) => handleRoleChange(u.id, e.target.value as UserRole)}
+                                disabled={isCurrentUser || isUpdating}
+                                className={`text-sm px-3 py-1.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary ${
+                                  isCurrentUser ? 'bg-gray-50 cursor-not-allowed opacity-60' : ''
+                                } ${isUpdating ? 'opacity-50' : ''}`}
+                              >
+                                {ROLES.map((r) => (
+                                  <option key={r.value} value={r.value}>
+                                    {r.label}
+                                  </option>
+                                ))}
+                              </select>
+                              {isUpdating && (
+                                <Loader2 className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-primary" />
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-2 text-sm text-gray-500">
+                            {formatDate(u.created_at)}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
       </div>
     </PageContainer>
   )
