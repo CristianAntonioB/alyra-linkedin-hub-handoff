@@ -13,6 +13,11 @@ export function PostDetailPage() {
     window.location.reload()
   }
 
+  const handleDeleted = () => {
+    // Navigate back to calendar after deletion
+    navigate('/calendar')
+  }
+
   if (loading) {
     return (
       <PageContainer title="Loading...">
@@ -43,7 +48,7 @@ export function PostDetailPage() {
 
   return (
     <PageContainer title="Post Details">
-      <PostDetail post={post} onUpdate={handleUpdate} />
+      <PostDetail post={post} onUpdate={handleUpdate} onDeleted={handleDeleted} />
     </PageContainer>
   )
 }

@@ -43,7 +43,7 @@ export function ContentCalendar() {
     growthLoopStage: searchParams.get('stage') ? Number(searchParams.get('stage')) : null,
   }
 
-  const { posts, loading } = usePosts(filters)
+  const { posts, loading, refetch } = usePosts(filters)
 
   const updateParam = (key: string, value: string | null) => {
     const newParams = new URLSearchParams(searchParams)
@@ -217,7 +217,7 @@ export function ContentCalendar() {
 
         {view === 'agenda' && <AgendaView posts={posts} />}
 
-        {view === 'kanban' && <KanbanView posts={posts} />}
+        {view === 'kanban' && <KanbanView posts={posts} onPostsChange={refetch} />}
       </div>
     </PageContainer>
   )

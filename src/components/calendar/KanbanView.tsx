@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { KanbanCard } from './KanbanCard'
+import { PostDetailModal } from './PostDetailModal'
 import { statusAccentColors } from '@/lib/utils'
 import type { PostWithRelations, PostStatus } from '@/lib/types'
 
 interface KanbanViewProps {
   posts: PostWithRelations[]
+  onPostsChange: () => void
 }
 
 const STATUSES: PostStatus[] = ['Planned', 'Drafting', 'Review', 'Approved', 'Scheduled', 'Posted']
@@ -18,7 +20,9 @@ const statusDescriptions: Record<PostStatus, string> = {
   Posted: 'Published on LinkedIn',
 }
 
-export function KanbanView({ posts }: KanbanViewProps) {
+export function KanbanView({ posts, onPostsChange }: KanbanViewProps) {
+  const [selectedPost, setSelectedPost] = useState<PostWithRelations | null>(null)
+
   // Group posts by status
   const postsByStatus = useMemo(() => {
     const grouped: Record<PostStatus, PostWithRelations[]> = {
@@ -83,7 +87,11 @@ export function KanbanView({ posts }: KanbanViewProps) {
                   </div>
                 ) : (
                   statusPosts.map((post) => (
-                    <KanbanCard key={post.id} post={post} />
+                    <KanbanCard
+                      key={post.id}
+                      post={post}
+                      onClick={setSelectedPost}
+                    />
                   ))
                 )}
               </div>
@@ -91,6 +99,17 @@ export function KanbanView({ posts }: KanbanViewProps) {
           )
         })}
       </div>
+
+      {/* Post Detail Modal */}
+      <PostDetailModal
+        post={selectedPost}
+        isOpen={!!selectedPost}
+        onClose={() => setSelectedPost(null)}
+        onDeleted={() => {
+          setSelectedPost(null)
+          onPostsChange()
+        }}
+      />
     </div>
   )
 }

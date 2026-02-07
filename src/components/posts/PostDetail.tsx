@@ -1,25 +1,31 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft } from 'lucide-react'
+import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2 } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { StatusHistory } from './StatusHistory'
 import { PostComments } from './PostComments'
+import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { approvePost, requestChanges, moveToReview, moveToScheduled, markAsPosted, getStatusHistory } from '@/hooks/useStatusUpdate'
+import { deletePost } from '@/hooks/usePosts'
 import { formatDate, formatTime, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry } from '@/lib/types'
 
 interface PostDetailProps {
   post: PostWithRelations
   onUpdate: () => void
+  onDeleted?: () => void
 }
 
-export function PostDetail({ post, onUpdate }: PostDetailProps) {
-  const { profile, canApprovePost, canEditPost, canMoveToReview, isFounder } = useAuth()
+export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
+  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, isFounder } = useAuth()
   const [feedback, setFeedback] = useState('')
   const [loading, setLoading] = useState(false)
   const [statusHistory, setStatusHistory] = useState<StatusHistoryEntry[]>([])
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const atRisk = isAtRisk(post.post_date, post.status)
 
@@ -97,6 +103,22 @@ export function PostDetail({ post, onUpdate }: PostDetailProps) {
       console.error('Failed to mark as posted:', err)
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    try {
+      await deletePost(post.id)
+      setShowDeleteConfirm(false)
+      if (onDeleted) {
+        onDeleted()
+      }
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete post')
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -274,6 +296,25 @@ export function PostDetail({ post, onUpdate }: PostDetailProps) {
               Edit Post
             </Link>
           )}
+
+          {/* Delete Button */}
+          {canDeletePost && (
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              disabled={deleting}
+              className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              Delete Post
+            </button>
+          )}
+
+          {/* Delete Error */}
+          {deleteError && (
+            <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-sm text-red-700">{deleteError}</p>
+            </div>
+          )}
         </div>
 
         {/* Status History */}
@@ -282,6 +323,16 @@ export function PostDetail({ post, onUpdate }: PostDetailProps) {
           <StatusHistory history={statusHistory} />
         </div>
       </div>
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteConfirmDialog
+        isOpen={showDeleteConfirm}
+        title="Delete Post?"
+        message="Are you sure you want to delete this post? This action cannot be undone."
+        loading={deleting}
+        onConfirm={handleDelete}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
     </div>
   )
 }

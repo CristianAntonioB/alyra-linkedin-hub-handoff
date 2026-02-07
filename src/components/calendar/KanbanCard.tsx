@@ -1,20 +1,27 @@
-import { Link } from 'react-router-dom'
-import { Calendar, User, AlertTriangle } from 'lucide-react'
+import { Calendar, AlertTriangle, CheckCircle } from 'lucide-react'
 import { PillarBadge } from '@/components/posts/PillarBadge'
+import { UserAvatar } from '@/components/common/UserAvatar'
+import { RoleBadge } from '@/components/common/RoleBadge'
 import { formatDate, isAtRisk, truncate, statusAccentColors } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface KanbanCardProps {
   post: PostWithRelations
+  onClick?: (post: PostWithRelations) => void
 }
 
-export function KanbanCard({ post }: KanbanCardProps) {
+export function KanbanCard({ post, onClick }: KanbanCardProps) {
   const atRisk = isAtRisk(post.post_date, post.status)
+  const isApproved = ['Approved', 'Scheduled', 'Posted'].includes(post.status)
+
+  const handleClick = () => {
+    onClick?.(post)
+  }
 
   return (
-    <Link
-      to={`/posts/${post.id}`}
-      className="block bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 hover:border-gray-200 group"
+    <div
+      onClick={handleClick}
+      className="block bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 hover:border-gray-200 group cursor-pointer"
     >
       <div className="flex">
         <div
@@ -47,21 +54,46 @@ export function KanbanCard({ post }: KanbanCardProps) {
             </p>
           )}
 
-          {/* Footer: Date + Owner */}
-          <div className="flex items-center gap-3 text-xs text-gray-400">
-            <span className="flex items-center gap-1">
+          {/* Footer: Date */}
+          <div className="mb-2">
+            <span className="flex items-center gap-1 text-xs text-gray-400">
               <Calendar className="h-3 w-3" />
               {formatDate(post.post_date)}
             </span>
-            {post.owner && (
-              <span className="flex items-center gap-1">
-                <User className="h-3 w-3" />
-                {post.owner.name.split(' ')[0]}
-              </span>
+          </div>
+
+          {/* Owner Section */}
+          <div className="mb-2">
+            {post.owner ? (
+              <div className="flex items-center gap-2">
+                <UserAvatar profile={post.owner} size="sm" />
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <span className="text-xs font-medium text-gray-700 truncate">
+                    {post.owner.name}
+                  </span>
+                  <RoleBadge role={post.owner.role} size="xs" />
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 text-amber-600">
+                <AlertTriangle className="h-4 w-4 flex-shrink-0" />
+                <span className="text-xs font-medium">No owner assigned</span>
+              </div>
             )}
           </div>
+
+          {/* Approver Section - Only show for approved posts */}
+          {isApproved && post.approver && (
+            <div className="flex items-center gap-1.5 pt-2 border-t border-gray-100">
+              <CheckCircle className="h-3 w-3 text-green-600 flex-shrink-0" />
+              <UserAvatar profile={post.approver} size="xs" />
+              <span className="text-xs text-gray-500 truncate">
+                Approved by {post.approver.name}
+              </span>
+            </div>
+          )}
         </div>
       </div>
-    </Link>
+    </div>
   )
 }
