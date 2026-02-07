@@ -25,6 +25,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     scheduled_time: post?.scheduled_time || '09:00',
     topic: post?.topic || '',
     hook: post?.hook || '',
+    content_body: post?.content_body || '',
     content_pillar_id: post?.content_pillar_id || null,
     post_type_id: post?.post_type_id || null,
     growth_loop_stage: post?.growth_loop_stage || null,
@@ -35,6 +36,15 @@ export function PostForm({ post, mode }: PostFormProps) {
     status: (post?.status || 'Planned') as PostStatus,
     owner_id: post?.owner_id || profile?.id || null,
   })
+
+  // Character count for content body
+  const contentBodyLength = formData.content_body?.length || 0
+  const maxContentLength = 3000
+  const getCharCountColor = () => {
+    if (contentBodyLength > maxContentLength) return 'text-red-600'
+    if (contentBodyLength > maxContentLength * 0.9) return 'text-orange-500'
+    return 'text-gray-400'
+  }
 
   useEffect(() => {
     if (!formData.owner_id && profile?.id) {
@@ -152,6 +162,27 @@ export function PostForm({ post, mode }: PostFormProps) {
             />
           </div>
 
+          <div className="md:col-span-2">
+            <div className="flex items-center justify-between mb-1">
+              <label htmlFor="content_body" className="block text-sm font-medium text-gray-700">
+                Post Content
+              </label>
+              <span className={`text-xs ${getCharCountColor()}`}>
+                {contentBodyLength.toLocaleString()} / {maxContentLength.toLocaleString()}
+              </span>
+            </div>
+            <textarea
+              id="content_body"
+              name="content_body"
+              value={formData.content_body || ''}
+              onChange={handleChange}
+              rows={8}
+              maxLength={maxContentLength}
+              placeholder="Write the full content of your LinkedIn post here..."
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500 resize-y"
+            />
+          </div>
+
           <div>
             <label htmlFor="content_pillar_id" className="block text-sm font-medium text-gray-700 mb-1">
               Content Pillar
@@ -199,7 +230,7 @@ export function PostForm({ post, mode }: PostFormProps) {
 
           <div className="md:col-span-2">
             <label htmlFor="draft_link" className="block text-sm font-medium text-gray-700 mb-1">
-              Draft Link (Google Doc)
+              External Draft Link (Optional)
             </label>
             <input
               type="url"
@@ -207,7 +238,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               name="draft_link"
               value={formData.draft_link || ''}
               onChange={handleChange}
-              placeholder="https://docs.google.com/document/d/..."
+              placeholder="Google Docs, Notion, Confluence, or any URL..."
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             />
           </div>

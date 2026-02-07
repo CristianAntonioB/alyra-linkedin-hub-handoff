@@ -89,7 +89,13 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
             <div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">{post.topic}</h3>
               {post.hook && (
-                <p className="text-base text-gray-600 italic">"{post.hook}"</p>
+                <p className="text-base text-gray-600 italic mb-3">"{post.hook}"</p>
+              )}
+              {post.content_body && (
+                <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+                  <h4 className="text-xs font-medium text-gray-500 mb-2">Post Content</h4>
+                  <p className="text-sm text-gray-700 whitespace-pre-wrap">{post.content_body}</p>
+                </div>
               )}
             </div>
 
@@ -162,7 +168,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100"
               >
                 <ExternalLink className="h-4 w-4" />
-                Open Draft in Google Docs
+                Open External Draft
               </a>
             )}
 

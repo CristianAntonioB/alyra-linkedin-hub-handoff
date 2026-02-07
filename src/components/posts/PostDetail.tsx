@@ -145,7 +145,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           <h1 className="text-2xl font-semibold text-gray-900 mb-2">{post.topic}</h1>
 
           {post.hook && (
-            <p className="text-lg text-gray-600 italic mb-6">"{post.hook}"</p>
+            <p className="text-lg text-gray-600 italic mb-4">"{post.hook}"</p>
+          )}
+
+          {post.content_body && (
+            <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+              <h4 className="text-sm font-medium text-gray-700 mb-2">Post Content</h4>
+              <p className="text-sm text-gray-600 whitespace-pre-wrap">{post.content_body}</p>
+            </div>
           )}
 
           <div className="grid grid-cols-2 gap-4 text-sm">
@@ -191,7 +198,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               className="mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100"
             >
               <ExternalLink className="h-4 w-4" />
-              Open Draft in Google Docs
+              Open External Draft
             </a>
           )}
 

@@ -34,6 +34,7 @@ export type Database = {
           scheduled_time?: string | null
           topic: string
           hook?: string | null
+          content_body?: string | null
           content_pillar_id?: number | null
           post_type_id?: number | null
           growth_loop_stage?: number | null
@@ -62,6 +63,7 @@ export type Database = {
           scheduled_time?: string | null
           topic?: string
           hook?: string | null
+          content_body?: string | null
           content_pillar_id?: number | null
           post_type_id?: number | null
           growth_loop_stage?: number | null
@@ -832,6 +834,7 @@ export type Post = {
   scheduled_time: string | null
   topic: string
   hook: string | null
+  content_body: string | null       // Full post content (Phase 9)
   content_pillar_id: number | null
   post_type_id: number | null
   growth_loop_stage: number | null
