@@ -22,7 +22,7 @@ CREATE INDEX IF NOT EXISTS idx_notifications_recipient_read
 
 -- Status history: lookups by post ordered by time (timeline views)
 CREATE INDEX IF NOT EXISTS idx_status_history_post
-  ON status_history(post_id, created_at DESC);
+  ON status_history(post_id, changed_at DESC);
 
 
 -- ============================================
