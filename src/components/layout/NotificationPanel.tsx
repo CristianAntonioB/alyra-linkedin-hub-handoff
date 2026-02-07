@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X, TrendingUp, AlertTriangle, BarChart3, Zap } from 'lucide-react'
+import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X, TrendingUp, AlertTriangle, BarChart3, Zap, AtSign } from 'lucide-react'
 import { useNotifications } from '@/hooks/useNotifications'
 import type { Notification, NotificationType } from '@/lib/types'
 import { formatDistanceToNow } from 'date-fns'
@@ -18,6 +18,7 @@ const FILTER_TABS: { key: 'all' | 'activity' | 'alerts'; label: string }[] = [
 const ICON_MAP: Record<NotificationType, { Icon: typeof Bell; color: string; bg: string }> = {
   comment_on_post: { Icon: MessageCircle, color: 'text-blue-600', bg: 'bg-blue-50' },
   comment_reply: { Icon: MessageCircle, color: 'text-primary-600', bg: 'bg-primary-50' },
+  mention: { Icon: AtSign, color: 'text-indigo-600', bg: 'bg-indigo-50' },
   approval_pending: { Icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
   approval_done: { Icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
   changes_requested: { Icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },

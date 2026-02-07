@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { MessageCircle, Send, Trash2, Reply, X } from 'lucide-react'
 import { useComments } from '@/hooks/useComments'
 import { useAuth } from '@/hooks/useAuth'
+import { MentionTextarea } from '@/components/common/MentionTextarea'
 import type { PostCommentWithAuthor } from '@/lib/types'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -16,7 +17,7 @@ export function PostComments({ postId }: PostCommentsProps) {
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
-  const topLevel = comments.filter((c) => !c.parent_comment_id)
+  const topLevel = comments.filter((c) => !c.parent_comment_id).reverse()
 
   const handleSubmit = async () => {
     const body = newComment.trim()
@@ -78,13 +79,13 @@ export function PostComments({ postId }: PostCommentsProps) {
           </div>
         )}
         <div className="flex gap-2">
-          <textarea
+          <MentionTextarea
             value={newComment}
-            onChange={(e) => setNewComment(e.target.value)}
+            onChange={setNewComment}
             onKeyDown={handleKeyDown}
             rows={2}
-            placeholder={replyingTo ? 'Write a reply...' : 'Add a comment...'}
-            className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm resize-none"
+            placeholder={replyingTo ? 'Write a reply...' : 'Add a comment... (@ to mention)'}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm resize-none"
           />
           <button
             onClick={handleSubmit}
@@ -151,6 +152,35 @@ function CommentThread({ comment, replies, currentUserId, onReply, onDelete }: C
   )
 }
 
+/** Renders comment body with @mentions styled as highlighted spans */
+function renderCommentBody(body: string): ReactNode {
+  const mentionRegex = /@\[([^\]]+)\]\(([^)]+)\)/g
+  const parts: ReactNode[] = []
+  let lastIndex = 0
+  let match
+
+  while ((match = mentionRegex.exec(body)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(body.slice(lastIndex, match.index))
+    }
+    parts.push(
+      <span
+        key={match.index}
+        className="inline px-1 py-0.5 rounded bg-primary-50 text-primary-700 font-medium"
+      >
+        @{match[1]}
+      </span>,
+    )
+    lastIndex = match.index + match[0].length
+  }
+
+  if (lastIndex < body.length) {
+    parts.push(body.slice(lastIndex))
+  }
+
+  return parts.length > 0 ? parts : body
+}
+
 interface CommentBubbleProps {
   comment: PostCommentWithAuthor
   isOwn: boolean
@@ -175,7 +205,7 @@ function CommentBubble({ comment, isOwn, onReply, onDelete }: CommentBubbleProps
             {formatDistanceToNow(new Date(comment.created_at), { addSuffix: true })}
           </span>
         </div>
-        <p className="text-sm text-gray-700 mt-0.5">{comment.body}</p>
+        <p className="text-sm text-gray-700 mt-0.5">{renderCommentBody(comment.body)}</p>
         <div className="flex items-center gap-3 mt-1">
           {onReply && (
             <button

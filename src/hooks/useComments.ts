@@ -1,14 +1,28 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { PostCommentWithAuthor } from '@/lib/types'
+import type { PostCommentWithAuthor, NotificationPrefs } from '@/lib/types'
+
+/** Parse @[Name](userId) patterns from comment body, return deduplicated user IDs */
+function parseMentions(body: string): string[] {
+  const mentionRegex = /@\[([^\]]+)\]\(([^)]+)\)/g
+  const userIds: string[] = []
+  let match
+  while ((match = mentionRegex.exec(body)) !== null) {
+    userIds.push(match[2])
+  }
+  return [...new Set(userIds)]
+}
 
 export function useComments(postId: string) {
   const [comments, setComments] = useState<PostCommentWithAuthor[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasFetchedRef = useRef(false)
 
   const fetchComments = useCallback(async () => {
-    setLoading(true)
+    if (!hasFetchedRef.current) {
+      setLoading(true)
+    }
     setError(null)
 
     const { data, error: fetchError } = await supabase
@@ -24,6 +38,7 @@ export function useComments(postId: string) {
       setComments(data as PostCommentWithAuthor[])
     }
     setLoading(false)
+    hasFetchedRef.current = true
   }, [postId])
 
   useEffect(() => {
@@ -73,7 +88,43 @@ export function useComments(postId: string) {
       })
 
     if (insertError) throw insertError
-  }, [postId])
+
+    // Send mention notifications (fire-and-forget, don't block the UI)
+    const mentionedUserIds = parseMentions(body)
+    if (mentionedUserIds.length > 0) {
+      const recipientIds = mentionedUserIds.filter((id) => id !== user.id)
+      if (recipientIds.length > 0) {
+        // Fetch author name + post topic + recipient prefs in parallel
+        const [authorResult, postResult, recipientResult] = await Promise.all([
+          supabase.from('profiles').select('name').eq('id', user.id).single(),
+          supabase.from('posts').select('topic').eq('id', postId).single(),
+          supabase.from('profiles').select('id, notification_prefs').in('id', recipientIds),
+        ])
+
+        const authorName = authorResult.data?.name ?? 'Someone'
+        const postTopic = postResult.data?.topic ?? 'a post'
+
+        // Respect notification preferences
+        const eligible = (recipientResult.data ?? []).filter((p) => {
+          const prefs = (p.notification_prefs ?? {}) as NotificationPrefs
+          return !prefs.mute_all && prefs.mention !== false
+        })
+
+        if (eligible.length > 0) {
+          const notifications = eligible.map((recipient) => ({
+            recipient_id: recipient.id,
+            type: 'mention' as const,
+            entity_type: 'post' as const,
+            entity_id: postId,
+            message: `${authorName} mentioned you in a comment on "${postTopic}"`,
+          }))
+          await supabase.from('notifications').insert(notifications)
+        }
+      }
+    }
+
+    await fetchComments()
+  }, [postId, fetchComments])
 
   const deleteComment = useCallback(async (commentId: string) => {
     const { error: deleteError } = await supabase
@@ -82,7 +133,9 @@ export function useComments(postId: string) {
       .eq('id', commentId)
 
     if (deleteError) throw deleteError
-  }, [])
+
+    await fetchComments()
+  }, [fetchComments])
 
   return { comments, loading, error, addComment, deleteComment, refetch: fetchComments }
 }

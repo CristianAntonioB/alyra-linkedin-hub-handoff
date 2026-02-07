@@ -12,6 +12,7 @@ type NotifToggle = {
 const ACTIVITY_TOGGLES: NotifToggle[] = [
   { key: 'comment_on_post', label: 'Comments on my posts', description: 'When someone comments on a post you own' },
   { key: 'comment_reply', label: 'Replies to my comments', description: 'When someone replies to your comment' },
+  { key: 'mention', label: 'Mentions', description: 'When someone @mentions you in a comment' },
   { key: 'approval_pending', label: 'Approval requests', description: 'When a post is submitted for review' },
   { key: 'approval_done', label: 'Approvals', description: 'When your post is approved' },
   { key: 'changes_requested', label: 'Changes requested', description: 'When changes are requested on your post' },

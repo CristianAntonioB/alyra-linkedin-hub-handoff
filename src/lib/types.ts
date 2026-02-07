@@ -773,6 +773,7 @@ export type UserRole = 'founder' | 'content_lead' | 'admin'
 export type NotificationPrefs = {
   comment_on_post?: boolean
   comment_reply?: boolean
+  mention?: boolean
   approval_pending?: boolean
   approval_done?: boolean
   changes_requested?: boolean
@@ -1298,6 +1299,7 @@ export type PostCommentWithAuthor = PostComment & {
 export type NotificationType =
   | 'comment_on_post'
   | 'comment_reply'
+  | 'mention'
   | 'approval_pending'
   | 'approval_done'
   | 'changes_requested'
