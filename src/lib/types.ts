@@ -261,6 +261,44 @@ export type Database = {
           },
         ]
       }
+      linkedin_app_config: {
+        Row: {
+          id: string
+          client_id: string
+          client_secret_encrypted: string
+          redirect_uri: string
+          configured_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          client_id: string
+          client_secret_encrypted: string
+          redirect_uri: string
+          configured_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          client_id?: string
+          client_secret_encrypted?: string
+          redirect_uri?: string
+          configured_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'linkedin_app_config_configured_by_fkey'
+            columns: ['configured_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       post_analytics: {
         Row: PostAnalytics
         Insert: {
@@ -762,7 +800,12 @@ export type Database = {
       }
     }
     Views: EmptySchema
-    Functions: EmptySchema
+    Functions: {
+      get_linkedin_public_config: {
+        Args: Record<string, never>
+        Returns: { client_id: string; redirect_uri: string }[]
+      }
+    }
   }
 }
 

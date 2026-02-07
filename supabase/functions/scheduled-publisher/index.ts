@@ -57,12 +57,29 @@ function isTokenExpired(expiresAt: string): boolean {
   return Number.isNaN(expiryMs) || Date.now() > (expiryMs - bufferMs)
 }
 
-function getLinkedInConfig() {
+async function getLinkedInConfig(supabaseAdmin?: SupabaseEdgeClient) {
+  // Try database-stored credentials first
+  if (supabaseAdmin) {
+    const { data } = await supabaseAdmin
+      .from('linkedin_app_config')
+      .select('client_id, client_secret_encrypted')
+      .limit(1)
+      .maybeSingle()
+
+    if (data?.client_id && data?.client_secret_encrypted) {
+      return {
+        clientId: data.client_id,
+        clientSecret: data.client_secret_encrypted,
+      }
+    }
+  }
+
+  // Fall back to environment variables
   const clientId = Deno.env.get('LINKEDIN_CLIENT_ID')
   const clientSecret = Deno.env.get('LINKEDIN_CLIENT_SECRET')
 
   if (!clientId || !clientSecret) {
-    throw new Error('LinkedIn OAuth server configuration is incomplete.')
+    throw new Error('LinkedIn OAuth server configuration is incomplete. Configure credentials in Settings or set environment variables.')
   }
 
   return { clientId, clientSecret }
@@ -76,7 +93,7 @@ async function refreshLinkedInToken(
     throw new Error('LinkedIn token expired and no refresh token exists.')
   }
 
-  const { clientId, clientSecret } = getLinkedInConfig()
+  const { clientId, clientSecret } = await getLinkedInConfig(supabaseAdmin)
   const params = new URLSearchParams({
     grant_type: 'refresh_token',
     refresh_token: connection.refresh_token,

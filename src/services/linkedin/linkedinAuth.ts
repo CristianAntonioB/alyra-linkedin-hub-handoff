@@ -26,18 +26,23 @@ interface LinkedInAuthResponse {
 }
 
 /**
- * Generate the LinkedIn OAuth authorization URL
+ * Generate the LinkedIn OAuth authorization URL.
+ * Accepts optional overrides for clientId/redirectUri (from DB config).
+ * Falls back to env vars if not provided.
  */
-export function getAuthorizationUrl(state: string): string {
+export function getAuthorizationUrl(
+  state: string,
+  overrides?: { clientId?: string; redirectUri?: string }
+): string {
   if (LINKEDIN_MAINTENANCE_MODE) {
     throw new Error('LinkedIn integration is temporarily in maintenance mode.')
   }
 
-  const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID
-  const redirectUri = import.meta.env.VITE_LINKEDIN_REDIRECT_URI
+  const clientId = overrides?.clientId || import.meta.env.VITE_LINKEDIN_CLIENT_ID
+  const redirectUri = overrides?.redirectUri || import.meta.env.VITE_LINKEDIN_REDIRECT_URI
 
   if (!clientId || !redirectUri) {
-    throw new Error('LinkedIn OAuth configuration missing. Set VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_REDIRECT_URI.')
+    throw new Error('LinkedIn OAuth configuration missing. Configure credentials in Settings or set VITE_LINKEDIN_CLIENT_ID and VITE_LINKEDIN_REDIRECT_URI.')
   }
 
   const params = new URLSearchParams({
@@ -178,10 +183,12 @@ export function isTokenExpired(expiresAt: Date | string): boolean {
 /**
  * Check whether the required LinkedIn OAuth env vars are configured.
  * Returns false when the app is running without credentials (e.g. during development/demo).
+ * Pass `dbConfigured` to also consider DB-stored credentials.
  */
-export function isOAuthConfigured(): boolean {
-  return !LINKEDIN_MAINTENANCE_MODE
-    && !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
+export function isOAuthConfigured(dbConfigured?: boolean): boolean {
+  if (LINKEDIN_MAINTENANCE_MODE) return false
+  if (dbConfigured) return true
+  return !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
 }
 
 export function isLinkedInMaintenanceMode(): boolean {

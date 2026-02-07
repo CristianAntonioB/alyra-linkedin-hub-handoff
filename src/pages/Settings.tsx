@@ -6,16 +6,16 @@
 
 import { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle, User as UserIcon } from 'lucide-react'
+import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle, User as UserIcon, ExternalLink } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserManagement } from '@/hooks/useUserManagement'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
+import { useLinkedInAppConfig } from '@/hooks/useLinkedInAppConfig'
 import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
 import { formatDate } from '@/lib/utils'
-import { isOAuthConfigured } from '@/services/linkedin'
 import type { AIProvider, NotificationPrefs, UserRole } from '@/lib/types'
 
 const ROLES: { value: UserRole; label: string }[] = [
@@ -53,11 +53,25 @@ export function Settings() {
     teamConnection,
     isTeamConnected,
     isTeamExpired,
+    isOAuthReady,
     isLoading: linkedInLoading,
     error: linkedInError,
     connectAsTeam,
     disconnectTeam,
   } = useLinkedInConnection()
+  const {
+    config: linkedInAppConfig,
+    isConfigured: isLinkedInAppConfigured,
+    hasExistingSecret: hasExistingLinkedInSecret,
+    save: saveLinkedInConfig,
+    message: linkedInConfigMessage,
+  } = useLinkedInAppConfig()
+
+  // LinkedIn API config form state
+  const [liClientId, setLiClientId] = useState('')
+  const [liClientSecret, setLiClientSecret] = useState('')
+  const [liRedirectUri, setLiRedirectUri] = useState('')
+  const [savingLinkedIn, setSavingLinkedIn] = useState(false)
 
   // Profile editor state
   const [profileName, setProfileName] = useState('')
@@ -83,6 +97,14 @@ export function Settings() {
       setNotifPrefs(profile.notification_prefs ?? {})
     }
   }, [profile])
+
+  // Sync LinkedIn app config state when it loads
+  useEffect(() => {
+    if (linkedInAppConfig) {
+      setLiClientId(linkedInAppConfig.client_id)
+      setLiRedirectUri(linkedInAppConfig.redirect_uri)
+    }
+  }, [linkedInAppConfig])
 
   useEffect(() => {
     async function loadConfig() {
@@ -183,6 +205,22 @@ export function Settings() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleLinkedInConfigSave = async () => {
+    if (!liClientId.trim() || !liRedirectUri.trim()) return
+    if (!liClientSecret.trim() && !hasExistingLinkedInSecret) return
+
+    setSavingLinkedIn(true)
+    await saveLinkedInConfig({
+      client_id: liClientId.trim(),
+      client_secret: liClientSecret.trim(),
+      redirect_uri: liRedirectUri.trim(),
+    })
+    if (liClientSecret.trim()) {
+      setLiClientSecret('')
+    }
+    setSavingLinkedIn(false)
   }
 
   const handleRoleChange = async (userId: string, newRole: UserRole) => {
@@ -476,8 +514,131 @@ export function Settings() {
           </div>
         </section>
 
+        {/* LinkedIn API Configuration Section */}
+        {canConfigureAI && (
+          <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-[#0a66c2]/10 rounded-lg">
+                <Key className="h-5 w-5 text-[#0a66c2]" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">LinkedIn API Configuration</h2>
+                <p className="text-sm text-gray-500">Configure your LinkedIn Developer App credentials</p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {/* Client ID */}
+              <div>
+                <label htmlFor="li-client-id" className="block text-sm font-medium text-gray-700 mb-1">
+                  Client ID
+                </label>
+                <input
+                  id="li-client-id"
+                  type="text"
+                  value={liClientId}
+                  onChange={e => setLiClientId(e.target.value)}
+                  placeholder="Enter your LinkedIn app Client ID"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]"
+                />
+              </div>
+
+              {/* Client Secret */}
+              <div>
+                <label htmlFor="li-client-secret" className="block text-sm font-medium text-gray-700 mb-1">
+                  Client Secret
+                </label>
+                <div className="relative">
+                  <input
+                    id="li-client-secret"
+                    type="password"
+                    value={liClientSecret}
+                    onChange={e => setLiClientSecret(e.target.value)}
+                    placeholder={hasExistingLinkedInSecret ? '••••••••••••••••' : 'Enter your LinkedIn app Client Secret'}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]"
+                  />
+                  {hasExistingLinkedInSecret && !liClientSecret && (
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                      <CheckCircle2 className="h-5 w-5 text-green-500" />
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Redirect URI */}
+              <div>
+                <label htmlFor="li-redirect-uri" className="block text-sm font-medium text-gray-700 mb-1">
+                  Redirect URI
+                </label>
+                <input
+                  id="li-redirect-uri"
+                  type="text"
+                  value={liRedirectUri}
+                  onChange={e => setLiRedirectUri(e.target.value)}
+                  placeholder={`${window.location.origin}/auth/linkedin/callback`}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]"
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Must match the redirect URI configured in your LinkedIn Developer App.
+                </p>
+              </div>
+            </div>
+
+            {/* Status */}
+            <div className="mt-4 flex items-center gap-2">
+              <span className="text-sm text-gray-500">Status:</span>
+              <span className={`text-sm font-medium ${isLinkedInAppConfigured ? 'text-green-600' : 'text-gray-400'}`}>
+                {isLinkedInAppConfigured ? 'Configured' : 'Not configured'}
+              </span>
+            </div>
+
+            {/* Message */}
+            {linkedInConfigMessage && (
+              <div className={`flex items-center gap-2 p-3 rounded-lg mt-4 ${
+                linkedInConfigMessage.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+              }`}>
+                {linkedInConfigMessage.type === 'success' ? (
+                  <CheckCircle2 className="h-5 w-5" />
+                ) : (
+                  <AlertCircle className="h-5 w-5" />
+                )}
+                {linkedInConfigMessage.text}
+              </div>
+            )}
+
+            <div className="mt-4 flex items-center gap-4">
+              <button
+                onClick={handleLinkedInConfigSave}
+                disabled={savingLinkedIn || !liClientId.trim() || !liRedirectUri.trim() || (!liClientSecret.trim() && !hasExistingLinkedInSecret)}
+                className="flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2 bg-[#0a66c2] text-white rounded-lg font-medium hover:bg-[#004182] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {savingLinkedIn ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Linkedin className="h-4 w-4" />
+                    Save Credentials
+                  </>
+                )}
+              </button>
+              <a
+                href="https://www.linkedin.com/developers/apps"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-sm text-[#0a66c2] hover:underline"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                LinkedIn Developer Portal
+              </a>
+            </div>
+          </section>
+        )}
+
         {/* LinkedIn Integration Section */}
-        {canConfigureAI && isOAuthConfigured() && (
+        {canConfigureAI && isOAuthReady && (
           <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
             <div className="flex items-center gap-3 mb-6">
               <div className="p-2 bg-[#0a66c2]/10 rounded-lg">

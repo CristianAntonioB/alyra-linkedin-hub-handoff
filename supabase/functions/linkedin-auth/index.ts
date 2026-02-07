@@ -39,20 +39,40 @@ function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders
   })
 }
 
-function getLinkedInConfig() {
+type SupabaseAdminClient = ReturnType<typeof createClient>
+
+async function getLinkedInConfig(supabaseAdmin?: SupabaseAdminClient) {
+  // Try database-stored credentials first
+  if (supabaseAdmin) {
+    const { data } = await supabaseAdmin
+      .from('linkedin_app_config')
+      .select('client_id, client_secret_encrypted, redirect_uri')
+      .limit(1)
+      .maybeSingle()
+
+    if (data?.client_id && data?.client_secret_encrypted && data?.redirect_uri) {
+      return {
+        clientId: data.client_id,
+        clientSecret: data.client_secret_encrypted,
+        redirectUri: data.redirect_uri,
+      }
+    }
+  }
+
+  // Fall back to environment variables
   const clientId = Deno.env.get('LINKEDIN_CLIENT_ID')
   const clientSecret = Deno.env.get('LINKEDIN_CLIENT_SECRET')
   const redirectUri = Deno.env.get('LINKEDIN_REDIRECT_URI')
 
   if (!clientId || !clientSecret || !redirectUri) {
-    throw new Error('LinkedIn OAuth server configuration is incomplete.')
+    throw new Error('LinkedIn OAuth server configuration is incomplete. Configure credentials in Settings or set environment variables.')
   }
 
   return { clientId, clientSecret, redirectUri }
 }
 
-async function exchangeCode(code: string): Promise<LinkedInTokenResponse> {
-  const { clientId, clientSecret, redirectUri } = getLinkedInConfig()
+async function exchangeCode(code: string, supabaseAdmin?: SupabaseAdminClient): Promise<LinkedInTokenResponse> {
+  const { clientId, clientSecret, redirectUri } = await getLinkedInConfig(supabaseAdmin)
 
   const params = new URLSearchParams({
     grant_type: 'authorization_code',
@@ -78,8 +98,8 @@ async function exchangeCode(code: string): Promise<LinkedInTokenResponse> {
   return payload as LinkedInTokenResponse
 }
 
-async function refreshToken(refreshTokenValue: string): Promise<LinkedInTokenResponse> {
-  const { clientId, clientSecret } = getLinkedInConfig()
+async function refreshToken(refreshTokenValue: string, supabaseAdmin?: SupabaseAdminClient): Promise<LinkedInTokenResponse> {
+  const { clientId, clientSecret } = await getLinkedInConfig(supabaseAdmin)
 
   const params = new URLSearchParams({
     grant_type: 'refresh_token',
@@ -178,7 +198,7 @@ serve(async (req) => {
         return jsonResponse(400, { success: false, error: 'Missing authorization code.' }, corsHeaders)
       }
 
-      const tokens = await exchangeCode(code)
+      const tokens = await exchangeCode(code, supabaseAdmin)
       const linkedInProfile = await fetchLinkedInProfile(tokens.access_token)
 
       const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString()
@@ -251,7 +271,7 @@ serve(async (req) => {
         return jsonResponse(400, { success: false, error: 'No refresh token available. Please reconnect LinkedIn.' }, corsHeaders)
       }
 
-      const tokens = await refreshToken(existingConnection.refresh_token)
+      const tokens = await refreshToken(existingConnection.refresh_token, supabaseAdmin)
       const expiresAt = new Date(Date.now() + tokens.expires_in * 1000).toISOString()
       const scopes = typeof tokens.scope === 'string'
         ? tokens.scope.split(' ').filter(Boolean)

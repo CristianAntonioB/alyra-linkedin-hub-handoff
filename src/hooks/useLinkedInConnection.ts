@@ -6,10 +6,12 @@ import {
   getAuthorizationUrl,
   generateState,
   isTokenExpired,
+  isOAuthConfigured,
   disconnectLinkedInConnection,
   getTeamLinkedInConnection,
   checkTokenHealth,
 } from '@/services/linkedin'
+import { getLinkedInPublicConfig } from '@/services/linkedin/linkedinAppConfig'
 
 const TOKEN_HEALTH_KEY = 'alyra_token_health_checked'
 
@@ -21,6 +23,7 @@ interface UseLinkedInConnectionReturn {
   isExpired: boolean
   isTeamExpired: boolean
   isTokenInvalid: boolean
+  isOAuthReady: boolean
   isLoading: boolean
   error: string | null
   connect: () => void
@@ -37,6 +40,18 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   const [isTokenInvalid, setIsTokenInvalid] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [dbConfig, setDbConfig] = useState<{ clientId: string; redirectUri: string } | null>(null)
+
+  // Fetch DB-stored LinkedIn app config (public: client_id + redirect_uri)
+  useEffect(() => {
+    let cancelled = false
+    getLinkedInPublicConfig().then((cfg) => {
+      if (!cancelled && cfg) {
+        setDbConfig({ clientId: cfg.client_id, redirectUri: cfg.redirect_uri })
+      }
+    })
+    return () => { cancelled = true }
+  }, [])
 
   // Fetch the current personal connection and team connection
   const fetchConnection = useCallback(async () => {
@@ -118,13 +133,14 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     sessionStorage.removeItem('linkedin_oauth_team') // Clear team flag
 
     try {
-      const authUrl = getAuthorizationUrl(state)
+      const overrides = dbConfig ? { clientId: dbConfig.clientId, redirectUri: dbConfig.redirectUri } : undefined
+      const authUrl = getAuthorizationUrl(state, overrides)
       window.location.href = authUrl
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to initiate OAuth'
       setError(message)
     }
-  }, [])
+  }, [dbConfig])
 
   // Initiate OAuth flow for team connection
   const connectAsTeam = useCallback(() => {
@@ -134,13 +150,14 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     sessionStorage.setItem('linkedin_oauth_team', 'true')
 
     try {
-      const authUrl = getAuthorizationUrl(state)
+      const overrides = dbConfig ? { clientId: dbConfig.clientId, redirectUri: dbConfig.redirectUri } : undefined
+      const authUrl = getAuthorizationUrl(state, overrides)
       window.location.href = authUrl
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to initiate OAuth'
       setError(message)
     }
-  }, [])
+  }, [dbConfig])
 
   // Disconnect personal LinkedIn account
   const disconnect = useCallback(async () => {
@@ -184,6 +201,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   const isTeamConnected = teamConnection !== null && teamConnection.is_active
   const isExpired = connection ? isTokenExpired(connection.token_expires_at) : false
   const isTeamExpired = teamConnection ? isTokenExpired(teamConnection.token_expires_at) : false
+  const isOAuthReady = isOAuthConfigured(!!dbConfig)
 
   return {
     connection,
@@ -193,6 +211,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     isExpired,
     isTeamExpired,
     isTokenInvalid,
+    isOAuthReady,
     isLoading,
     error,
     connect,

@@ -27,3 +27,11 @@ export {
   type ScheduledPostResult,
   type ProcessScheduledPostsResult,
 } from './schedulingService'
+
+export {
+  getLinkedInAppConfig,
+  getLinkedInPublicConfig,
+  saveLinkedInAppConfig,
+  type LinkedInAppConfig,
+  type LinkedInPublicConfig,
+} from './linkedinAppConfig'
