@@ -18,6 +18,7 @@ import {
   DateRangePicker,
   TopPostsTable,
   LinkedInConnectCard,
+  ContentMixCard,
   type DateRange,
 } from '@/components/analytics'
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/hooks/useAnalytics'
 import { useAnalyticsSync } from '@/hooks/useAnalyticsSync'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
+import { LINKEDIN_BENCHMARKS } from '@/lib/utils'
 import type { AnalyticsFilters, ReactionsBreakdown } from '@/lib/types'
 
 const EngagementChart = lazy(() =>
@@ -121,6 +123,8 @@ export function Analytics() {
     return result
   }, [postAnalytics])
 
+  const postCount = aggregatedStats?.postCount || 0
+
   const handleExportCSV = () => {
     const headers = ['Post Topic','Post Date','Impressions','Reach','Reactions','Comments','Reposts','Clicks','Engagement Rate (%)']
     const rows = postAnalytics.map((p) => [
@@ -200,6 +204,8 @@ export function Analytics() {
             value={aggregatedStats?.totalImpressions || 0}
             icon={Eye}
             format="compact"
+            benchmark={postCount > 0 ? LINKEDIN_BENCHMARKS.avgImpressionsPerPost * postCount : undefined}
+            benchmarkLabel="LinkedIn avg"
           />
           <AnalyticsMetricCard
             title="Reach"
@@ -212,24 +218,32 @@ export function Analytics() {
             value={aggregatedStats?.totalReactions || 0}
             icon={Heart}
             format="compact"
+            benchmark={postCount > 0 ? LINKEDIN_BENCHMARKS.avgReactionsPerPost * postCount : undefined}
+            benchmarkLabel="LinkedIn avg"
           />
           <AnalyticsMetricCard
             title="Comments"
             value={aggregatedStats?.totalComments || 0}
             icon={MessageCircle}
             format="number"
+            benchmark={postCount > 0 ? LINKEDIN_BENCHMARKS.avgCommentsPerPost * postCount : undefined}
+            benchmarkLabel="LinkedIn avg"
           />
           <AnalyticsMetricCard
             title="Reposts"
             value={aggregatedStats?.totalReposts || 0}
             icon={Share2}
             format="number"
+            benchmark={postCount > 0 ? LINKEDIN_BENCHMARKS.avgRepostsPerPost * postCount : undefined}
+            benchmarkLabel="LinkedIn avg"
           />
           <AnalyticsMetricCard
             title="Avg. Engagement"
             value={aggregatedStats?.avgEngagementRate || 0}
             icon={MousePointerClick}
             format="percent"
+            benchmark={LINKEDIN_BENCHMARKS.avgEngagementRate}
+            benchmarkLabel="LinkedIn avg"
           />
         </div>
 
@@ -277,6 +291,12 @@ export function Analytics() {
             </p>
           </div>
         )}
+
+        {/* Content Mix */}
+        <ContentMixCard
+          pillarStats={pillarStats}
+          isLoading={pillarLoading}
+        />
 
         {/* Top Posts Table */}
         <TopPostsTable

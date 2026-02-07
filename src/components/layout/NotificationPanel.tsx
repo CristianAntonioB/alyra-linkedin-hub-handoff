@@ -1,9 +1,19 @@
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X } from 'lucide-react'
+import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X, TrendingUp, AlertTriangle, BarChart3, Zap } from 'lucide-react'
 import { useNotifications } from '@/hooks/useNotifications'
 import type { Notification, NotificationType } from '@/lib/types'
 import { formatDistanceToNow } from 'date-fns'
+
+const ALERT_TYPES: NotificationType[] = [
+  'performance_milestone', 'deadline_warning', 'content_gap', 'engagement_spike',
+]
+
+const FILTER_TABS: { key: 'all' | 'activity' | 'alerts'; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'activity', label: 'Activity' },
+  { key: 'alerts', label: 'Alerts' },
+]
 
 const ICON_MAP: Record<NotificationType, { Icon: typeof Bell; color: string; bg: string }> = {
   comment_on_post: { Icon: MessageCircle, color: 'text-blue-600', bg: 'bg-blue-50' },
@@ -11,13 +21,24 @@ const ICON_MAP: Record<NotificationType, { Icon: typeof Bell; color: string; bg:
   approval_pending: { Icon: Clock, color: 'text-amber-600', bg: 'bg-amber-50' },
   approval_done: { Icon: CheckCircle2, color: 'text-green-600', bg: 'bg-green-50' },
   changes_requested: { Icon: AlertCircle, color: 'text-red-600', bg: 'bg-red-50' },
+  performance_milestone: { Icon: TrendingUp, color: 'text-green-600', bg: 'bg-green-50' },
+  deadline_warning: { Icon: AlertTriangle, color: 'text-amber-600', bg: 'bg-amber-50' },
+  content_gap: { Icon: BarChart3, color: 'text-purple-600', bg: 'bg-purple-50' },
+  engagement_spike: { Icon: Zap, color: 'text-yellow-600', bg: 'bg-yellow-50' },
 }
 
 export function NotificationPanel() {
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
   const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState<'all' | 'activity' | 'alerts'>('all')
   const navigate = useNavigate()
   const panelRef = useRef<HTMLDivElement>(null)
+
+  const filteredNotifications = notifications.filter((n) => {
+    if (filter === 'alerts') return ALERT_TYPES.includes(n.type)
+    if (filter === 'activity') return !ALERT_TYPES.includes(n.type)
+    return true
+  })
 
   // Close on outside click
   useEffect(() => {
@@ -32,7 +53,11 @@ export function NotificationPanel() {
 
   const handleNotificationClick = (notification: Notification) => {
     if (!notification.is_read) markAsRead(notification.id)
-    if (notification.entity_type === 'post') {
+    if (notification.entity_type === 'analytics') {
+      navigate('/analytics')
+    } else if (notification.entity_type === 'system') {
+      navigate('/calendar')
+    } else if (notification.entity_type === 'post') {
       navigate(`/posts/${notification.entity_id}`)
     }
     setOpen(false)
@@ -80,14 +105,31 @@ export function NotificationPanel() {
             </div>
           </div>
 
+          {/* Filter tabs */}
+          <div className="flex gap-1 px-4 py-2 border-b border-gray-100">
+            {FILTER_TABS.map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`px-3 py-1 text-xs font-medium rounded-full transition-colors ${
+                  filter === tab.key
+                    ? 'bg-gray-900 text-white'
+                    : 'text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           {/* Notification list */}
           <div className="max-h-80 overflow-y-auto">
-            {notifications.length === 0 ? (
+            {filteredNotifications.length === 0 ? (
               <p className="px-4 py-6 text-sm text-gray-500 text-center">
-                No notifications yet.
+                {filter === 'all' ? 'No notifications yet.' : `No ${filter} notifications.`}
               </p>
             ) : (
-              notifications.map((notification) => {
+              filteredNotifications.map((notification) => {
                 const { Icon, color, bg } = ICON_MAP[notification.type]
                 return (
                   <button

@@ -7,6 +7,7 @@ import type {
   ContentPillar,
   PostType,
   GrowthLoopStage,
+  LeadMagnet,
   DashboardStats,
 } from '@/lib/types'
 import { addDays, format, startOfDay } from 'date-fns'
@@ -187,26 +188,29 @@ export function useReferenceData() {
   const [contentPillars, setContentPillars] = useState<ContentPillar[]>([])
   const [postTypes, setPostTypes] = useState<PostType[]>([])
   const [growthLoopStages, setGrowthLoopStages] = useState<GrowthLoopStage[]>([])
+  const [leadMagnets, setLeadMagnets] = useState<LeadMagnet[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchReferenceData = async () => {
-      const [pillarsRes, typesRes, stagesRes] = await Promise.all([
+      const [pillarsRes, typesRes, stagesRes, magnetsRes] = await Promise.all([
         supabase.from('content_pillars').select('*').order('id'),
         supabase.from('post_types').select('*').order('id'),
         supabase.from('growth_loop_stages').select('*').order('stage_number'),
+        supabase.from('lead_magnets').select('*').eq('status', 'Active').order('name'),
       ])
 
       if (pillarsRes.data) setContentPillars(pillarsRes.data)
       if (typesRes.data) setPostTypes(typesRes.data)
       if (stagesRes.data) setGrowthLoopStages(stagesRes.data)
+      if (magnetsRes.data) setLeadMagnets(magnetsRes.data as LeadMagnet[])
       setLoading(false)
     }
 
     fetchReferenceData()
   }, [])
 
-  return { contentPillars, postTypes, growthLoopStages, loading }
+  return { contentPillars, postTypes, growthLoopStages, leadMagnets, loading }
 }
 
 // Post mutations

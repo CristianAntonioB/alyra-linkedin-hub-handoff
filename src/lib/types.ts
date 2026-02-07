@@ -1283,8 +1283,12 @@ export type NotificationType =
   | 'approval_pending'
   | 'approval_done'
   | 'changes_requested'
+  | 'performance_milestone'
+  | 'deadline_warning'
+  | 'content_gap'
+  | 'engagement_spike'
 
-export type NotificationEntityType = 'post' | 'comment'
+export type NotificationEntityType = 'post' | 'comment' | 'analytics' | 'system'
 
 export type Notification = {
   id: string
@@ -1324,4 +1328,43 @@ export type AuditLogFilters = {
   actorId?: string | null
   dateFrom?: string | null
   dateTo?: string | null
+}
+
+// ============================================
+// Analytics Intelligence Types (Phase 12)
+// ============================================
+
+export type PerformanceTier = 'excellent' | 'good' | 'average' | 'poor'
+
+export type PostSortField = 'impressions' | 'reactions_total' | 'comments_count' | 'reposts_count' | 'engagement_rate'
+export type SortDirection = 'asc' | 'desc'
+
+// ============================================
+// Content Creation Intelligence Types (Phase 13)
+// ============================================
+
+export type ContentQualityScore = {
+  overall: number
+  hookStrength: number
+  readability: number
+  ctaClarity: number
+  lengthOptimality: number
+  wordCount: number
+  readTimeMinutes: number
+  issues: ContentQualityIssue[]
+  suggestions: string[]
+}
+
+export type ContentQualityIssue = {
+  type: 'warning' | 'info' | 'success'
+  category: 'hook' | 'length' | 'readability' | 'cta' | 'structure'
+  message: string
+}
+
+export type CTATypeInfo = {
+  type: CTAType
+  label: string
+  description: string
+  exampleCopy: string
+  bestFor: string
 }

@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { format, parseISO, addDays, isWithinInterval, startOfDay } from 'date-fns'
-import type { PostStatus, UserRole } from './types'
+import type { PostStatus, UserRole, PerformanceTier } from './types'
 
 // Tailwind class merging utility
 export function cn(...inputs: ClassValue[]) {
@@ -147,4 +147,31 @@ export const statusAccentColors: Record<PostStatus, string> = {
   Approved: '#22c55e',
   Scheduled: '#a855f7',
   Posted: '#6366f1',
+}
+
+// ============================================
+// LinkedIn Benchmarks & Performance Tiers (Phase 12)
+// ============================================
+
+export const LINKEDIN_BENCHMARKS = {
+  avgEngagementRate: 0.02,
+  avgImpressionsPerPost: 500,
+  avgReactionsPerPost: 10,
+  avgCommentsPerPost: 2,
+  avgRepostsPerPost: 1,
+  avgClicksPerPost: 5,
+}
+
+export function getPerformanceTier(engagementRate: number): PerformanceTier {
+  if (engagementRate >= 0.06) return 'excellent'
+  if (engagementRate >= 0.03) return 'good'
+  if (engagementRate >= 0.01) return 'average'
+  return 'poor'
+}
+
+export const performanceTierConfig: Record<PerformanceTier, { label: string; color: string; bg: string }> = {
+  excellent: { label: 'Excellent', color: 'text-green-700', bg: 'bg-green-100' },
+  good: { label: 'Good', color: 'text-blue-700', bg: 'bg-blue-100' },
+  average: { label: 'Average', color: 'text-amber-700', bg: 'bg-amber-100' },
+  poor: { label: 'Below Avg', color: 'text-gray-600', bg: 'bg-gray-100' },
 }

@@ -9,20 +9,24 @@
  */
 
 import { useState } from 'react'
-import { Edit3, Eye, Hash, TrendingUp, Plus } from 'lucide-react'
+import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3 } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { PostPreview } from '@/components/posts/PostPreview'
+import { ContentQualityPanel } from '@/components/posts/ContentQualityPanel'
 import {
   useHashtagSuggestions,
   useHashtagAnalysis,
   formatHashtagForInsertion,
 } from '@/hooks/useHashtags'
+import { useContentQuality } from '@/hooks/useContentQuality'
+import type { CTAType } from '@/lib/types'
 
 interface PostContentEditorProps {
   hook: string
   onHookChange: (value: string) => void
   content: string
   onContentChange: (value: string) => void
+  ctaType?: CTAType
   authorName?: string
   authorTitle?: string
   authorAvatar?: string
@@ -34,6 +38,7 @@ export function PostContentEditor({
   onHookChange,
   content,
   onContentChange,
+  ctaType,
   authorName,
   authorTitle,
   authorAvatar,
@@ -41,6 +46,10 @@ export function PostContentEditor({
 }: PostContentEditorProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
+  const [showQualityPanel, setShowQualityPanel] = useState(false)
+
+  // Content quality analysis
+  const qualityScore = useContentQuality(hook, content, ctaType)
 
   // Full content for analysis
   const fullContent = `${hook}\n\n${content}`
@@ -89,38 +98,71 @@ export function PostContentEditor({
           </button>
         </div>
 
-        {/* Hashtag Toggle */}
-        <button
-          type="button"
-          onClick={() => setShowHashtagPanel(!showHashtagPanel)}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-            showHashtagPanel
-              ? 'bg-blue-100 text-blue-700'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
-        >
-          <Hash className="h-4 w-4" />
-          Hashtags
-          {hashtagAnalysis.count > 0 && (
-            <span
-              className={`ml-1 px-1.5 py-0.5 rounded text-xs ${
-                hashtagAnalysis.isWithinRecommended
-                  ? 'bg-green-100 text-green-700'
-                  : hashtagAnalysis.isAboveRecommended
-                    ? 'bg-orange-100 text-orange-700'
-                    : 'bg-gray-200 text-gray-600'
-              }`}
-            >
-              {hashtagAnalysis.count}
-            </span>
-          )}
-        </button>
+        {/* Panel Toggles */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setShowQualityPanel(!showQualityPanel)
+              if (!showQualityPanel) setShowHashtagPanel(false)
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              showQualityPanel
+                ? 'bg-purple-100 text-purple-700'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <BarChart3 className="h-4 w-4" />
+            Quality
+            {qualityScore.wordCount > 0 && (
+              <span
+                className={`ml-1 px-1.5 py-0.5 rounded text-xs ${
+                  qualityScore.overall >= 0.7
+                    ? 'bg-green-100 text-green-700'
+                    : qualityScore.overall >= 0.4
+                      ? 'bg-amber-100 text-amber-700'
+                      : 'bg-gray-200 text-gray-600'
+                }`}
+              >
+                {Math.round(qualityScore.overall * 100)}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowHashtagPanel(!showHashtagPanel)
+              if (!showHashtagPanel) setShowQualityPanel(false)
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              showHashtagPanel
+                ? 'bg-blue-100 text-blue-700'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <Hash className="h-4 w-4" />
+            Hashtags
+            {hashtagAnalysis.count > 0 && (
+              <span
+                className={`ml-1 px-1.5 py-0.5 rounded text-xs ${
+                  hashtagAnalysis.isWithinRecommended
+                    ? 'bg-green-100 text-green-700'
+                    : hashtagAnalysis.isAboveRecommended
+                      ? 'bg-orange-100 text-orange-700'
+                      : 'bg-gray-200 text-gray-600'
+                }`}
+              >
+                {hashtagAnalysis.count}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Main Content Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Editor/Preview */}
-        <div className={showHashtagPanel ? 'lg:col-span-2' : 'lg:col-span-3'}>
+        <div className={(showHashtagPanel || showQualityPanel) ? 'lg:col-span-2' : 'lg:col-span-3'}>
           {mode === 'edit' ? (
             <div className="space-y-4">
               {/* Hook Editor */}
@@ -158,6 +200,13 @@ export function PostContentEditor({
             />
           )}
         </div>
+
+        {/* Quality Panel */}
+        {showQualityPanel && (
+          <div className="lg:col-span-1">
+            <ContentQualityPanel score={qualityScore} />
+          </div>
+        )}
 
         {/* Hashtag Panel */}
         {showHashtagPanel && (

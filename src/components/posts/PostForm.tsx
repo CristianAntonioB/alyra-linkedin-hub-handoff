@@ -4,19 +4,26 @@ import { useAuth } from '@/hooks/useAuth'
 import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
 import { PostContentEditor } from '@/components/posts/PostContentEditor'
 import { FileText, Calendar, Target } from 'lucide-react'
-import type { Post, PostStatus, CTAType } from '@/lib/types'
+import type { Post, PostStatus, CTAType, CTATypeInfo } from '@/lib/types'
 
 interface PostFormProps {
   post?: Post
   mode: 'create' | 'edit'
 }
 
-const CTA_TYPES: CTAType[] = ['Question', 'DM', 'Comment', 'Link', 'Poll', 'None']
+const CTA_TYPE_INFO: CTATypeInfo[] = [
+  { type: 'Question', label: 'Question', description: 'End with a thought-provoking question to spark comments', exampleCopy: 'What has been your experience with...?', bestFor: 'Thought leadership, community building' },
+  { type: 'DM', label: 'DM', description: 'Invite readers to send you a direct message', exampleCopy: 'DM me "GUIDE" to get the full breakdown', bestFor: 'Lead generation, high-value offers' },
+  { type: 'Comment', label: 'Comment', description: 'Ask readers to share their opinion in the comments', exampleCopy: 'Drop a comment below with your #1 tip', bestFor: 'Engagement boost, algorithm visibility' },
+  { type: 'Link', label: 'Link', description: 'Direct readers to an external resource or landing page', exampleCopy: 'Grab the full checklist here: [link]', bestFor: 'Traffic driving, lead magnets' },
+  { type: 'Poll', label: 'Poll', description: 'Create an interactive poll for quick audience engagement', exampleCopy: 'Vote below — which approach do you prefer?', bestFor: 'Market research, easy engagement' },
+  { type: 'None', label: 'None', description: 'No explicit call-to-action', exampleCopy: '', bestFor: 'Storytelling, brand awareness' },
+]
 
 export function PostForm({ post, mode }: PostFormProps) {
   const navigate = useNavigate()
   const { profile } = useAuth()
-  const { contentPillars, postTypes, growthLoopStages, loading: refLoading } = useReferenceData()
+  const { contentPillars, postTypes, growthLoopStages, leadMagnets, loading: refLoading } = useReferenceData()
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -32,6 +39,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     growth_loop_stage: post?.growth_loop_stage || null,
     cta_type: post?.cta_type || 'Question' as CTAType,
     cta_link: post?.cta_link || '',
+    lead_magnet_id: post?.lead_magnet_id || null,
     draft_link: post?.draft_link || '',
     experiment_tag: post?.experiment_tag || '',
     status: (post?.status || 'Planned') as PostStatus,
@@ -145,6 +153,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               onHookChange={(val) => setFormData(prev => ({ ...prev, hook: val }))}
               content={formData.content_body || ''}
               onContentChange={(val) => setFormData(prev => ({ ...prev, content_body: val }))}
+              ctaType={formData.cta_type || undefined}
               authorName={profile?.name}
               disabled={false}
             />
@@ -294,15 +303,50 @@ export function PostForm({ post, mode }: PostFormProps) {
               onChange={handleChange}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
             >
-              {CTA_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
+              {CTA_TYPE_INFO.map((cta) => (
+                <option key={cta.type} value={cta.type}>
+                  {cta.label}
                 </option>
               ))}
             </select>
+            {formData.cta_type && formData.cta_type !== 'None' && (() => {
+              const ctaInfo = CTA_TYPE_INFO.find((c) => c.type === formData.cta_type)
+              if (!ctaInfo) return null
+              return (
+                <div className="mt-2 bg-gray-50 rounded-lg p-3">
+                  <p className="text-xs text-gray-600">{ctaInfo.description}</p>
+                  {ctaInfo.exampleCopy && (
+                    <p className="text-xs text-gray-400 mt-1 italic">e.g., &ldquo;{ctaInfo.exampleCopy}&rdquo;</p>
+                  )}
+                  <p className="text-xs text-gray-500 mt-1">Best for: {ctaInfo.bestFor}</p>
+                </div>
+              )
+            })()}
           </div>
 
-          <div className="md:col-span-2">
+          {leadMagnets.length > 0 && (
+            <div>
+              <label htmlFor="lead_magnet_id" className="block text-sm font-medium text-gray-700 mb-1">
+                Lead Magnet
+              </label>
+              <select
+                id="lead_magnet_id"
+                name="lead_magnet_id"
+                value={formData.lead_magnet_id || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
+              >
+                <option value="">None</option>
+                {leadMagnets.map((magnet) => (
+                  <option key={magnet.id} value={magnet.id}>
+                    {magnet.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div className={leadMagnets.length > 0 ? '' : 'md:col-span-2'}>
             <label htmlFor="experiment_tag" className="block text-sm font-medium text-gray-700 mb-1">
               Experiment Tag
             </label>

@@ -1,4 +1,5 @@
 import { useAuth } from '@/hooks/useAuth'
+import { usePerformanceAlerts } from '@/hooks/usePerformanceAlerts'
 import { NotificationPanel } from './NotificationPanel'
 
 interface HeaderProps {
@@ -9,6 +10,7 @@ interface HeaderProps {
 
 export function Header({ title, subtitle, actions }: HeaderProps) {
   const { profile } = useAuth()
+  usePerformanceAlerts()
 
   return (
     <header className="bg-white border-b border-gray-100 shadow-sm px-6 py-4">
