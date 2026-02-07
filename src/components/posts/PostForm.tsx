@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
-import { RichTextEditor } from '@/components/common/RichTextEditor'
+import { PostContentEditor } from '@/components/posts/PostContentEditor'
 import { FileText, Calendar, Target } from 'lucide-react'
 import type { Post, PostStatus, CTAType } from '@/lib/types'
 
@@ -37,8 +37,6 @@ export function PostForm({ post, mode }: PostFormProps) {
     status: (post?.status || 'Planned') as PostStatus,
     owner_id: post?.owner_id || profile?.id || null,
   })
-
-  const maxContentLength = 3000
 
   useEffect(() => {
     if (!formData.owner_id && profile?.id) {
@@ -142,30 +140,12 @@ export function PostForm({ post, mode }: PostFormProps) {
           </div>
 
           <div className="md:col-span-2">
-            <label htmlFor="hook" className="block text-sm font-medium text-gray-700 mb-1">
-              Hook (First Line)
-            </label>
-            <textarea
-              id="hook"
-              name="hook"
-              value={formData.hook || ''}
-              onChange={handleChange}
-              rows={2}
-              placeholder="The attention-grabbing first line of your post"
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500"
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <RichTextEditor
-              id="content_body"
-              name="content_body"
-              label="Post Content"
-              value={formData.content_body || ''}
-              onChange={(val) => setFormData(prev => ({ ...prev, content_body: val }))}
-              maxLength={maxContentLength}
-              placeholder="Write the full content of your LinkedIn post here..."
-              rows={8}
+            <PostContentEditor
+              hook={formData.hook || ''}
+              onHookChange={(val) => setFormData(prev => ({ ...prev, hook: val }))}
+              content={formData.content_body || ''}
+              onContentChange={(val) => setFormData(prev => ({ ...prev, content_body: val }))}
+              authorName={profile?.name}
               disabled={false}
             />
           </div>

@@ -95,10 +95,11 @@ export async function refreshAccessToken(): Promise<LinkedInConnectionSafe> {
 /**
  * Disconnect LinkedIn account server-side.
  */
-export async function disconnectLinkedInConnection(): Promise<void> {
+export async function disconnectLinkedInConnection(connectionId?: string): Promise<void> {
   const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
     body: {
       action: 'disconnect',
+      connectionId,
     },
   })
 
@@ -108,6 +109,45 @@ export async function disconnectLinkedInConnection(): Promise<void> {
   if (!data?.success) {
     throw new Error(data?.error || 'Failed to disconnect LinkedIn account.')
   }
+}
+
+/**
+ * Get the team LinkedIn connection (shared across all users).
+ */
+export async function getTeamLinkedInConnection(): Promise<LinkedInConnectionSafe | null> {
+  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+    body: {
+      action: 'get_team_connection',
+    },
+  })
+
+  if (error) {
+    throw new Error(`Failed to fetch team connection: ${error.message}`)
+  }
+
+  return data?.connection ?? null
+}
+
+/**
+ * Exchange authorization code for tokens (for team connection).
+ */
+export async function exchangeCodeForTeamTokens(code: string): Promise<LinkedInConnectionSafe> {
+  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+    body: {
+      action: 'exchange_code',
+      code,
+      isTeamConnection: true,
+    },
+  })
+
+  if (error) {
+    throw new Error(`Failed to exchange authorization code: ${error.message}`)
+  }
+  if (!data?.success || !data.connection) {
+    throw new Error(data?.error || 'LinkedIn authorization failed.')
+  }
+
+  return data.connection
 }
 
 /**

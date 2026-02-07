@@ -1,8 +1,10 @@
 export {
   getAuthorizationUrl,
   exchangeCodeForTokens,
+  exchangeCodeForTeamTokens,
   refreshAccessToken,
   disconnectLinkedInConnection,
+  getTeamLinkedInConnection,
   generateState,
   calculateExpiresAt,
   isTokenExpired,

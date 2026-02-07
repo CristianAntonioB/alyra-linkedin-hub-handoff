@@ -138,27 +138,52 @@ async function refreshLinkedInToken(
   return updatedConnection as LinkedInConnectionRow
 }
 
+async function getTeamConnection(
+  supabaseAdmin: SupabaseEdgeClient
+): Promise<LinkedInConnectionRow | null> {
+  const { data: connection, error } = await supabaseAdmin
+    .from('linkedin_connections')
+    .select('id, profile_id, linkedin_member_id, access_token, refresh_token, token_expires_at, is_active')
+    .eq('is_team_connection', true)
+    .eq('is_active', true)
+    .maybeSingle()
+
+  if (error || !connection) {
+    return null
+  }
+
+  return connection as LinkedInConnectionRow
+}
+
 async function ensureConnection(
   profileId: string,
   supabaseAdmin: SupabaseEdgeClient
 ): Promise<LinkedInConnectionRow> {
-  const { data: connection, error } = await supabaseAdmin
+  // First try to get user's personal connection
+  const { data: personalConnection } = await supabaseAdmin
     .from('linkedin_connections')
     .select('id, profile_id, linkedin_member_id, access_token, refresh_token, token_expires_at, is_active')
     .eq('profile_id', profileId)
     .eq('is_active', true)
-    .single()
+    .eq('is_team_connection', false)
+    .maybeSingle()
 
-  if (error || !connection) {
-    throw new Error('No active LinkedIn connection found. Please connect your LinkedIn account.')
+  let connection: LinkedInConnectionRow | null = personalConnection as LinkedInConnectionRow | null
+
+  // If no personal connection, try to get team connection
+  if (!connection) {
+    connection = await getTeamConnection(supabaseAdmin)
   }
 
-  const typedConnection = connection as LinkedInConnectionRow
-  if (!isTokenExpired(typedConnection.token_expires_at)) {
-    return typedConnection
+  if (!connection) {
+    throw new Error('No active LinkedIn connection found. Please connect a team LinkedIn account in Settings.')
   }
 
-  return refreshLinkedInToken(typedConnection, supabaseAdmin)
+  if (!isTokenExpired(connection.token_expires_at)) {
+    return connection
+  }
+
+  return refreshLinkedInToken(connection, supabaseAdmin)
 }
 
 function mapReactionsBreakdown(reactionsByType: Record<string, number>): Record<string, number> {

@@ -1,14 +1,16 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2 } from 'lucide-react'
+import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2 } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { StatusHistory } from './StatusHistory'
 import { PostComments } from './PostComments'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
+import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { approvePost, requestChanges, moveToReview, moveToScheduled, markAsPosted, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { deletePost } from '@/hooks/usePosts'
+import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { formatDate, formatTime, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry } from '@/lib/types'
 
@@ -20,12 +22,21 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, isFounder } = useAuth()
+  const { isTeamConnected, isTeamExpired } = useLinkedInConnection()
   const [feedback, setFeedback] = useState('')
+  const [sendBackFeedback, setSendBackFeedback] = useState('')
   const [loading, setLoading] = useState(false)
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [publishToLinkedIn, setPublishToLinkedIn] = useState(true)
+  const [publishError, setPublishError] = useState<string | null>(null)
   const [statusHistory, setStatusHistory] = useState<StatusHistoryEntry[]>([])
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+
+  // Check if LinkedIn publishing is available
+  const hasLinkedInContent = !!post.content_body
+  const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
 
   const atRisk = isAtRisk(post.post_date, post.status)
 
@@ -83,13 +94,42 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const handleMoveToScheduled = async () => {
     if (!profile) return
     setLoading(true)
+    setPublishError(null)
+
     try {
+      // First update the status
       await moveToScheduled(post.id, post.status, profile.id)
+
+      // If LinkedIn publishing is enabled, attempt to publish
+      if (publishToLinkedIn && canPublishToLinkedIn) {
+        setIsPublishing(true)
+
+        // Check if scheduled time is in the past or within next 5 minutes
+        const scheduledDateTime = post.post_date && post.scheduled_time
+          ? new Date(`${post.post_date}T${post.scheduled_time}`)
+          : new Date()
+        const now = new Date()
+        const fiveMinutesFromNow = new Date(now.getTime() + 5 * 60 * 1000)
+
+        if (scheduledDateTime <= fiveMinutesFromNow) {
+          // Publish immediately
+          const result = await publishPostNow(post.id)
+          if (!result.success) {
+            setPublishError(result.error || 'Failed to publish to LinkedIn')
+          }
+        } else {
+          // Schedule for future publishing
+          await enableAutoSchedule(post.id)
+        }
+      }
+
       onUpdate()
     } catch (err) {
       console.error('Failed to move to scheduled:', err)
+      setPublishError(err instanceof Error ? err.message : 'Failed to schedule post')
     } finally {
       setLoading(false)
+      setIsPublishing(false)
     }
   }
 
@@ -101,6 +141,21 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       onUpdate()
     } catch (err) {
       console.error('Failed to mark as posted:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Send back from Approved or Scheduled status
+  const handleSendBack = async () => {
+    if (!profile || !sendBackFeedback.trim()) return
+    setLoading(true)
+    try {
+      await requestChanges(post.id, post.status, profile.id, sendBackFeedback)
+      setSendBackFeedback('')
+      onUpdate()
+    } catch (err) {
+      console.error('Failed to send back:', err)
     } finally {
       setLoading(false)
     }
@@ -230,9 +285,30 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           {/* Founder Actions - Approve/Request Changes */}
           {canApprovePost && post.status === 'Review' && (
             <div className="space-y-4">
+              {/* Action Buttons - Prominent */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={handleApprove}
+                  disabled={loading}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                >
+                  <CheckCircle className="h-4 w-4" />
+                  Approve
+                </button>
+                <button
+                  onClick={handleRequestChanges}
+                  disabled={loading || !feedback.trim()}
+                  className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-700 bg-amber-100 border-2 border-amber-300 rounded-lg hover:bg-amber-200 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Send Back
+                </button>
+              </div>
+
+              {/* Feedback textarea */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Feedback {!isFounder && '(optional)'}
+                  Feedback {!isFounder && '(optional for approval)'}
                 </label>
                 <textarea
                   value={feedback}
@@ -241,22 +317,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                   placeholder="Add feedback for the content lead..."
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
                 />
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={handleApprove}
-                  disabled={loading}
-                  className="flex-1 px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
-                >
-                  Approve
-                </button>
-                <button
-                  onClick={handleRequestChanges}
-                  disabled={loading || !feedback.trim()}
-                  className="flex-1 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-100 rounded-lg hover:bg-amber-200 disabled:opacity-50"
-                >
-                  Request Changes
-                </button>
+                {!feedback.trim() && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Feedback is required to send back for changes.
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -274,23 +339,158 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
           {/* Schedule/Post Actions */}
           {post.status === 'Approved' && (
-            <button
-              onClick={handleMoveToScheduled}
-              disabled={loading}
-              className="w-full px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50"
-            >
-              Mark as Scheduled
-            </button>
+            <div className="space-y-3">
+              {/* LinkedIn Publishing Toggle */}
+              {isTeamConnected && (
+                <label className={`flex items-center gap-3 p-3 rounded-lg cursor-pointer border ${
+                  canPublishToLinkedIn
+                    ? 'bg-[#0a66c2]/5 border-[#0a66c2]/20'
+                    : 'bg-gray-50 border-gray-200'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={publishToLinkedIn && canPublishToLinkedIn}
+                    onChange={(e) => setPublishToLinkedIn(e.target.checked)}
+                    disabled={!canPublishToLinkedIn}
+                    className="w-4 h-4 text-[#0a66c2] border-gray-300 rounded focus:ring-[#0a66c2]"
+                  />
+                  <Linkedin className={`h-4 w-4 ${canPublishToLinkedIn ? 'text-[#0a66c2]' : 'text-gray-400'}`} />
+                  <span className={`text-sm font-medium ${canPublishToLinkedIn ? 'text-gray-700' : 'text-gray-400'}`}>
+                    Publish to LinkedIn
+                  </span>
+                </label>
+              )}
+
+              {/* Warning if no LinkedIn content */}
+              {isTeamConnected && !hasLinkedInContent && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">
+                    Add content body to enable LinkedIn publishing.
+                  </span>
+                </div>
+              )}
+
+              {/* Warning if token expired */}
+              {isTeamConnected && isTeamExpired && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">
+                    LinkedIn token expired. Reconnect in Settings.
+                  </span>
+                </div>
+              )}
+
+              {/* Publish Error */}
+              {publishError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                  <span className="text-sm text-red-700">{publishError}</span>
+                </div>
+              )}
+
+              {/* Mark as Scheduled Button */}
+              <button
+                onClick={handleMoveToScheduled}
+                disabled={loading || isPublishing}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-white bg-purple-600 rounded-lg hover:bg-purple-700 disabled:opacity-50"
+              >
+                {isPublishing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Publishing to LinkedIn...
+                  </>
+                ) : (
+                  'Mark as Scheduled'
+                )}
+              </button>
+
+              {/* Send Back Button for Approved status */}
+              {canApprovePost && (
+                <div className="pt-3 border-t border-gray-200">
+                  <button
+                    onClick={() => {
+                      const el = document.getElementById('sendback-feedback-approved')
+                      if (el) el.classList.toggle('hidden')
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Send Back for Changes
+                  </button>
+                  <div id="sendback-feedback-approved" className="hidden mt-3 space-y-2">
+                    <textarea
+                      value={sendBackFeedback}
+                      onChange={(e) => setSendBackFeedback(e.target.value)}
+                      rows={2}
+                      placeholder="Explain what needs to change..."
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
+                    />
+                    <button
+                      onClick={handleSendBack}
+                      disabled={loading || !sendBackFeedback.trim()}
+                      className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Confirm Send Back
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
           {post.status === 'Scheduled' && (
-            <button
-              onClick={handleMarkAsPosted}
-              disabled={loading}
-              className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
-            >
-              Mark as Posted
-            </button>
+            <div className="space-y-3">
+              <button
+                onClick={handleMarkAsPosted}
+                disabled={loading}
+                className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+              >
+                Mark as Posted
+              </button>
+
+              {/* Send Back Button for Scheduled status (only if not yet posted to LinkedIn) */}
+              {canApprovePost && !post.linkedin_post_urn && (
+                <div className="pt-3 border-t border-gray-200">
+                  <button
+                    onClick={() => {
+                      const el = document.getElementById('sendback-feedback-scheduled')
+                      if (el) el.classList.toggle('hidden')
+                    }}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Send Back for Changes
+                  </button>
+                  <div id="sendback-feedback-scheduled" className="hidden mt-3 space-y-2">
+                    <textarea
+                      value={sendBackFeedback}
+                      onChange={(e) => setSendBackFeedback(e.target.value)}
+                      rows={2}
+                      placeholder="Explain what needs to change..."
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
+                    />
+                    <button
+                      onClick={handleSendBack}
+                      disabled={loading || !sendBackFeedback.trim()}
+                      className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Confirm Send Back
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Note if already posted to LinkedIn */}
+              {post.linkedin_post_urn && (
+                <div className="flex items-center gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                  <span className="text-sm text-blue-700">
+                    Already published to LinkedIn
+                  </span>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Edit Button */}

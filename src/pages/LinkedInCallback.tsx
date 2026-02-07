@@ -4,6 +4,7 @@ import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import {
   exchangeCodeForTokens,
+  exchangeCodeForTeamTokens,
 } from '@/services/linkedin'
 
 type CallbackState = 'loading' | 'success' | 'error'
@@ -51,19 +52,28 @@ export function LinkedInCallback() {
       }
 
       try {
-        // Exchange code for tokens and store connection server-side
-        await exchangeCodeForTokens(code)
+        // Check if this is a team connection
+        const isTeamConnection = sessionStorage.getItem('linkedin_oauth_team') === 'true'
 
-        // Clear the stored state
+        // Exchange code for tokens and store connection server-side
+        if (isTeamConnection) {
+          await exchangeCodeForTeamTokens(code)
+        } else {
+          await exchangeCodeForTokens(code)
+        }
+
+        // Clear the stored state and team flag
         sessionStorage.removeItem('linkedin_oauth_state')
+        sessionStorage.removeItem('linkedin_oauth_team')
 
         if (!cancelled) {
           setState('success')
         }
 
-        // Redirect to analytics after a brief moment so the success state is visible
+        // Redirect to settings (for team) or analytics (for personal) after a brief moment
+        const redirectTo = isTeamConnection ? '/settings' : '/analytics'
         setTimeout(() => {
-          if (!cancelled) navigate('/analytics')
+          if (!cancelled) navigate(redirectTo)
         }, 1500)
       } catch (err) {
         if (!cancelled) {

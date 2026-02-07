@@ -232,6 +232,7 @@ export type Database = {
           token_expires_at: string
           scopes: string[]
           is_active?: boolean
+          is_team_connection?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -244,6 +245,7 @@ export type Database = {
           token_expires_at?: string
           scopes?: string[]
           is_active?: boolean
+          is_team_connection?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -913,6 +915,7 @@ export type LinkedInConnection = {
   token_expires_at: string
   scopes: string[]
   is_active: boolean
+  is_team_connection: boolean
   created_at: string
   updated_at: string
 }

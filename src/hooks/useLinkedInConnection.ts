@@ -7,29 +7,37 @@ import {
   generateState,
   isTokenExpired,
   disconnectLinkedInConnection,
+  getTeamLinkedInConnection,
 } from '@/services/linkedin'
 
 interface UseLinkedInConnectionReturn {
   connection: LinkedInConnectionSafe | null
+  teamConnection: LinkedInConnectionSafe | null
   isConnected: boolean
+  isTeamConnected: boolean
   isExpired: boolean
+  isTeamExpired: boolean
   isLoading: boolean
   error: string | null
   connect: () => void
+  connectAsTeam: () => void
   disconnect: () => Promise<void>
+  disconnectTeam: () => Promise<void>
   refetch: () => Promise<void>
 }
 
 export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   const { user } = useAuth()
   const [connection, setConnection] = useState<LinkedInConnectionSafe | null>(null)
+  const [teamConnection, setTeamConnection] = useState<LinkedInConnectionSafe | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Fetch the current connection
+  // Fetch the current personal connection and team connection
   const fetchConnection = useCallback(async () => {
     if (!user) {
       setConnection(null)
+      setTeamConnection(null)
       setIsLoading(false)
       return
     }
@@ -38,22 +46,34 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
       setIsLoading(true)
       setError(null)
 
-      const { data, error: fetchError } = await supabase
+      // Fetch personal connection (non-team)
+      const { data: personalData, error: personalError } = await supabase
         .from('linkedin_connections')
-        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, created_at, updated_at')
+        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
         .eq('profile_id', user.id)
         .eq('is_active', true)
+        .eq('is_team_connection', false)
         .maybeSingle()
 
-      if (fetchError) {
-        throw fetchError
+      if (personalError) {
+        throw personalError
       }
 
-      setConnection(data as LinkedInConnectionSafe | null)
+      setConnection(personalData as LinkedInConnectionSafe | null)
+
+      // Fetch team connection
+      try {
+        const teamData = await getTeamLinkedInConnection()
+        setTeamConnection(teamData)
+      } catch {
+        // Team connection fetch can fail if user doesn't have permission - that's ok
+        setTeamConnection(null)
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch connection'
       setError(message)
       setConnection(null)
+      setTeamConnection(null)
     } finally {
       setIsLoading(false)
     }
@@ -63,11 +83,12 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     fetchConnection()
   }, [fetchConnection])
 
-  // Initiate OAuth flow
+  // Initiate OAuth flow for personal connection
   const connect = useCallback(() => {
     const state = generateState()
     // Store state for verification on callback
     sessionStorage.setItem('linkedin_oauth_state', state)
+    sessionStorage.removeItem('linkedin_oauth_team') // Clear team flag
 
     try {
       const authUrl = getAuthorizationUrl(state)
@@ -78,7 +99,23 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     }
   }, [])
 
-  // Disconnect LinkedIn account
+  // Initiate OAuth flow for team connection
+  const connectAsTeam = useCallback(() => {
+    const state = generateState()
+    // Store state and team flag for verification on callback
+    sessionStorage.setItem('linkedin_oauth_state', state)
+    sessionStorage.setItem('linkedin_oauth_team', 'true')
+
+    try {
+      const authUrl = getAuthorizationUrl(state)
+      window.location.href = authUrl
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to initiate OAuth'
+      setError(message)
+    }
+  }, [])
+
+  // Disconnect personal LinkedIn account
   const disconnect = useCallback(async () => {
     if (!user || !connection) return
 
@@ -86,7 +123,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
       setIsLoading(true)
       setError(null)
 
-      await disconnectLinkedInConnection()
+      await disconnectLinkedInConnection(connection.id)
 
       setConnection(null)
     } catch (err) {
@@ -97,17 +134,43 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     }
   }, [user, connection])
 
+  // Disconnect team LinkedIn account
+  const disconnectTeam = useCallback(async () => {
+    if (!user || !teamConnection) return
+
+    try {
+      setIsLoading(true)
+      setError(null)
+
+      await disconnectLinkedInConnection(teamConnection.id)
+
+      setTeamConnection(null)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to disconnect team account'
+      setError(message)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [user, teamConnection])
+
   const isConnected = connection !== null && connection.is_active
+  const isTeamConnected = teamConnection !== null && teamConnection.is_active
   const isExpired = connection ? isTokenExpired(connection.token_expires_at) : false
+  const isTeamExpired = teamConnection ? isTokenExpired(teamConnection.token_expires_at) : false
 
   return {
     connection,
+    teamConnection,
     isConnected,
+    isTeamConnected,
     isExpired,
+    isTeamExpired,
     isLoading,
     error,
     connect,
+    connectAsTeam,
     disconnect,
+    disconnectTeam,
     refetch: fetchConnection,
   }
 }

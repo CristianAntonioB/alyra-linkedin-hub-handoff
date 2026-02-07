@@ -6,7 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-type AuthAction = 'exchange_code' | 'refresh_token' | 'disconnect'
+type AuthAction = 'exchange_code' | 'refresh_token' | 'disconnect' | 'set_team_connection' | 'get_team_connection'
 
 interface LinkedInTokenResponse {
   access_token: string
@@ -26,6 +26,7 @@ interface LinkedInConnectionSafe {
   token_expires_at: string
   scopes: string[]
   is_active: boolean
+  is_team_connection: boolean
   created_at: string
   updated_at: string
 }
@@ -163,6 +164,8 @@ serve(async (req) => {
 
     if (action === 'exchange_code') {
       const code = typeof body.code === 'string' ? body.code : ''
+      const isTeamConnection = body.isTeamConnection === true
+
       if (!code) {
         return jsonResponse(400, { success: false, error: 'Missing authorization code.' })
       }
@@ -175,23 +178,39 @@ serve(async (req) => {
         ? tokens.scope.split(' ').filter(Boolean)
         : []
 
-      const { data: connection, error: upsertError } = await supabaseAdmin
-        .from('linkedin_connections')
-        .upsert(
-          {
-            profile_id: profileId,
-            linkedin_member_id: linkedInProfile.sub,
-            access_token: tokens.access_token,
-            refresh_token: tokens.refresh_token ?? null,
-            token_expires_at: expiresAt,
-            scopes,
-            is_active: true,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: 'profile_id' }
-        )
-        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, created_at, updated_at')
-        .single()
+      // For team connections, first deactivate any existing team connection
+      if (isTeamConnection) {
+        await supabaseAdmin
+          .from('linkedin_connections')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('is_team_connection', true)
+          .eq('is_active', true)
+      }
+
+      const connectionData = {
+        profile_id: profileId,
+        linkedin_member_id: linkedInProfile.sub,
+        access_token: tokens.access_token,
+        refresh_token: tokens.refresh_token ?? null,
+        token_expires_at: expiresAt,
+        scopes,
+        is_active: true,
+        is_team_connection: isTeamConnection,
+        updated_at: new Date().toISOString(),
+      }
+
+      // Use different upsert strategy for team vs personal connections
+      const { data: connection, error: upsertError } = isTeamConnection
+        ? await supabaseAdmin
+            .from('linkedin_connections')
+            .insert(connectionData)
+            .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
+            .single()
+        : await supabaseAdmin
+            .from('linkedin_connections')
+            .upsert(connectionData, { onConflict: 'profile_id' })
+            .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
+            .single()
 
       if (upsertError || !connection) {
         return jsonResponse(500, {
@@ -207,12 +226,14 @@ serve(async (req) => {
     }
 
     if (action === 'refresh_token') {
-      const { data: existingConnection, error: connectionError } = await supabaseAdmin
-        .from('linkedin_connections')
-        .select('id, profile_id, refresh_token, scopes')
-        .eq('profile_id', profileId)
-        .eq('is_active', true)
-        .single()
+      const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
+
+      // If connectionId provided, refresh that specific connection; otherwise use user's connection
+      const query = connectionId
+        ? supabaseAdmin.from('linkedin_connections').select('id, profile_id, refresh_token, scopes').eq('id', connectionId)
+        : supabaseAdmin.from('linkedin_connections').select('id, profile_id, refresh_token, scopes').eq('profile_id', profileId).eq('is_active', true)
+
+      const { data: existingConnection, error: connectionError } = await query.single()
 
       if (connectionError || !existingConnection) {
         return jsonResponse(404, { success: false, error: 'No active LinkedIn connection found.' })
@@ -238,7 +259,7 @@ serve(async (req) => {
           updated_at: new Date().toISOString(),
         })
         .eq('id', existingConnection.id)
-        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, created_at, updated_at')
+        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
         .single()
 
       if (updateError || !updatedConnection) {
@@ -252,16 +273,87 @@ serve(async (req) => {
     }
 
     if (action === 'disconnect') {
-      const { error: deleteError } = await supabaseAdmin
-        .from('linkedin_connections')
-        .delete()
-        .eq('profile_id', profileId)
+      const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
+
+      // If connectionId provided, disconnect that specific connection
+      const query = connectionId
+        ? supabaseAdmin.from('linkedin_connections').delete().eq('id', connectionId)
+        : supabaseAdmin.from('linkedin_connections').delete().eq('profile_id', profileId).eq('is_team_connection', false)
+
+      const { error: deleteError } = await query
 
       if (deleteError) {
         return jsonResponse(500, { success: false, error: deleteError.message })
       }
 
       return jsonResponse(200, { success: true })
+    }
+
+    if (action === 'get_team_connection') {
+      const { data: teamConnection, error: teamError } = await supabaseAdmin
+        .from('linkedin_connections')
+        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
+        .eq('is_team_connection', true)
+        .eq('is_active', true)
+        .maybeSingle()
+
+      if (teamError) {
+        return jsonResponse(500, { success: false, error: teamError.message })
+      }
+
+      return jsonResponse(200, {
+        success: true,
+        connection: teamConnection as LinkedInConnectionSafe | null,
+      })
+    }
+
+    if (action === 'set_team_connection') {
+      const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
+      const isTeamConnection = body.isTeamConnection === true
+
+      if (!connectionId) {
+        return jsonResponse(400, { success: false, error: 'Missing connectionId.' })
+      }
+
+      // Verify the user owns this connection
+      const { data: existingConnection, error: fetchError } = await supabaseAdmin
+        .from('linkedin_connections')
+        .select('id, profile_id')
+        .eq('id', connectionId)
+        .eq('profile_id', profileId)
+        .single()
+
+      if (fetchError || !existingConnection) {
+        return jsonResponse(404, { success: false, error: 'Connection not found or access denied.' })
+      }
+
+      // If setting as team connection, deactivate any existing team connection
+      if (isTeamConnection) {
+        await supabaseAdmin
+          .from('linkedin_connections')
+          .update({ is_team_connection: false, updated_at: new Date().toISOString() })
+          .eq('is_team_connection', true)
+          .neq('id', connectionId)
+      }
+
+      const { data: updatedConnection, error: updateError } = await supabaseAdmin
+        .from('linkedin_connections')
+        .update({
+          is_team_connection: isTeamConnection,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', connectionId)
+        .select('id, profile_id, linkedin_member_id, token_expires_at, scopes, is_active, is_team_connection, created_at, updated_at')
+        .single()
+
+      if (updateError || !updatedConnection) {
+        return jsonResponse(500, { success: false, error: updateError?.message || 'Failed to update connection.' })
+      }
+
+      return jsonResponse(200, {
+        success: true,
+        connection: updatedConnection as LinkedInConnectionSafe,
+      })
     }
 
     return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` })

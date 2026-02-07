@@ -6,12 +6,14 @@
 
 import { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users } from 'lucide-react'
+import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserManagement } from '@/hooks/useUserManagement'
+import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
 import { formatDate } from '@/lib/utils'
+import { isOAuthConfigured } from '@/services/linkedin'
 import type { AIProvider, UserRole } from '@/lib/types'
 
 const ROLES: { value: UserRole; label: string }[] = [
@@ -45,6 +47,15 @@ const MODELS: Record<AIProvider, { value: string; label: string }[]> = {
 export function Settings() {
   const { user, canAccessSettings, canConfigureAI, canManageUsers } = useAuth()
   const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
+  const {
+    teamConnection,
+    isTeamConnected,
+    isTeamExpired,
+    isLoading: linkedInLoading,
+    error: linkedInError,
+    connectAsTeam,
+    disconnectTeam,
+  } = useLinkedInConnection()
 
   const [provider, setProvider] = useState<AIProvider>('none')
   const [apiKey, setApiKey] = useState('')
@@ -308,6 +319,113 @@ export function Settings() {
             </div>
           </div>
         </section>
+
+        {/* LinkedIn Integration Section */}
+        {canConfigureAI && isOAuthConfigured() && (
+          <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="p-2 bg-[#0a66c2]/10 rounded-lg">
+                <Linkedin className="h-5 w-5 text-[#0a66c2]" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">LinkedIn Integration</h2>
+                <p className="text-sm text-gray-500">Connect a team LinkedIn account for publishing posts</p>
+              </div>
+            </div>
+
+            {linkedInLoading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-6 w-6 animate-spin text-[#0a66c2]" />
+              </div>
+            ) : isTeamConnected ? (
+              <div className="space-y-4">
+                {/* Connection Status */}
+                <div className={`flex items-center gap-3 p-4 rounded-lg border ${
+                  isTeamExpired
+                    ? 'bg-amber-50 border-amber-200'
+                    : 'bg-green-50 border-green-200'
+                }`}>
+                  {isTeamExpired ? (
+                    <AlertTriangle className="h-5 w-5 text-amber-600" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                  )}
+                  <div className="flex-1">
+                    <p className={`font-medium ${isTeamExpired ? 'text-amber-800' : 'text-green-800'}`}>
+                      {isTeamExpired ? 'Token Expired' : 'LinkedIn Connected'}
+                    </p>
+                    <p className={`text-sm ${isTeamExpired ? 'text-amber-600' : 'text-green-600'}`}>
+                      Member ID: {teamConnection?.linkedin_member_id}
+                    </p>
+                    {teamConnection?.token_expires_at && (
+                      <p className={`text-xs mt-1 ${isTeamExpired ? 'text-amber-500' : 'text-green-500'}`}>
+                        {isTeamExpired ? 'Expired' : 'Expires'}: {formatDate(teamConnection.token_expires_at)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {isTeamExpired && (
+                  <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                    <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5" />
+                    <p className="text-sm text-amber-700">
+                      Your LinkedIn token has expired. Please reconnect to continue publishing posts.
+                    </p>
+                  </div>
+                )}
+
+                {/* Team Connection Info */}
+                <div className="p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Users className="h-4 w-4 text-blue-600" />
+                    <span className="text-sm font-medium text-blue-800">Team-wide Connection</span>
+                  </div>
+                  <p className="text-sm text-blue-700">
+                    All team members can publish posts using this LinkedIn account when scheduling content.
+                  </p>
+                </div>
+
+                {/* Disconnect Button */}
+                <button
+                  onClick={disconnectTeam}
+                  className="flex items-center gap-2 px-4 py-2 text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 transition-colors"
+                >
+                  <Unlink className="h-4 w-4" />
+                  Disconnect LinkedIn
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {linkedInError && (
+                  <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <AlertCircle className="h-4 w-4 text-red-600" />
+                    <p className="text-sm text-red-700">{linkedInError}</p>
+                  </div>
+                )}
+
+                <div className="text-center py-4">
+                  <p className="text-gray-600 mb-4">
+                    Connect your LinkedIn account to enable direct post publishing for the entire team.
+                  </p>
+                  <button
+                    onClick={connectAsTeam}
+                    className="inline-flex items-center gap-2 px-6 py-2.5 bg-[#0a66c2] text-white rounded-lg font-medium hover:bg-[#004182] transition-colors"
+                  >
+                    <Linkedin className="h-5 w-5" />
+                    Connect Team LinkedIn Account
+                  </button>
+                </div>
+
+                <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                  <p className="text-sm text-gray-600">
+                    <strong>Note:</strong> This will create a shared LinkedIn connection that all team members
+                    can use when scheduling posts. Only admins and founders can manage this connection.
+                  </p>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* User Management Section (Admin Only) */}
         {canManageUsers && (
