@@ -12,9 +12,14 @@ type SortDirection = 'asc' | 'desc'
 interface PostTableProps {
   posts: PostWithRelations[]
   loading?: boolean
+  selectedIds?: Set<string>
+  onToggleSelect?: (id: string) => void
+  onToggleSelectAll?: () => void
 }
 
-export function PostTable({ posts, loading }: PostTableProps) {
+export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggleSelectAll }: PostTableProps) {
+  const hasBulk = !!selectedIds && !!onToggleSelect && !!onToggleSelectAll
+  const allSelected = hasBulk && posts.length > 0 && selectedIds!.size === posts.length
   const navigate = useNavigate()
   const [sortField, setSortField] = useState<SortField>('post_date')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
@@ -63,7 +68,7 @@ export function PostTable({ posts, loading }: PostTableProps) {
           <table className="min-w-full">
             <thead className="bg-gray-50">
               <tr>
-                {['Date', 'Day', 'Topic', 'Hook', 'Pillar', 'Stage', 'Status', 'Owner', 'Actions'].map((h) => (
+                {['', 'Date', 'Day', 'Topic', 'Hook', 'Pillar', 'Stage', 'Status', 'Owner', 'Actions'].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -107,6 +112,16 @@ export function PostTable({ posts, loading }: PostTableProps) {
         <table className="min-w-full divide-y divide-gray-100">
           <thead className="bg-gray-50 sticky top-0 z-10">
             <tr className="border-b-2 border-gray-200">
+              {hasBulk && (
+                <th className="px-3 py-3 w-10">
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    onChange={onToggleSelectAll}
+                    className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
+                </th>
+              )}
               <th
                 className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
                 onClick={() => handleSort('post_date')}
@@ -155,8 +170,24 @@ export function PostTable({ posts, loading }: PostTableProps) {
                 <tr
                   key={post.id}
                   onClick={() => navigate(`/posts/${post.id}`)}
-                  className={`cursor-pointer transition-colors duration-200 ${atRisk ? 'bg-amber-50/50 hover:bg-amber-50' : 'hover:bg-gray-50'}`}
+                  className={`cursor-pointer transition-colors duration-200 ${
+                    hasBulk && selectedIds!.has(post.id)
+                      ? 'bg-primary-50/50 hover:bg-primary-50'
+                      : atRisk
+                      ? 'bg-amber-50/50 hover:bg-amber-50'
+                      : 'hover:bg-gray-50'
+                  }`}
                 >
+                  {hasBulk && (
+                    <td className="px-3 py-3 w-10" onClick={(e) => e.stopPropagation()}>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds!.has(post.id)}
+                        onChange={() => onToggleSelect!(post.id)}
+                        className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                      />
+                    </td>
+                  )}
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                     {formatDate(post.post_date)}
                   </td>

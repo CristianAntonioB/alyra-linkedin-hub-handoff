@@ -187,3 +187,25 @@ export function isOAuthConfigured(): boolean {
 export function isLinkedInMaintenanceMode(): boolean {
   return LINKEDIN_MAINTENANCE_MODE
 }
+
+/**
+ * Phase 22: Lightweight token health check.
+ * Calls the edge function to validate the current token is still valid.
+ * Returns true if token is healthy, false if invalid/expired.
+ */
+export async function checkTokenHealth(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.functions.invoke<{
+      success?: boolean
+      healthy?: boolean
+      error?: string
+    }>('linkedin-auth', {
+      body: { action: 'check_token_health' },
+    })
+
+    if (error || !data?.success) return false
+    return data.healthy ?? false
+  } catch {
+    return false
+  }
+}

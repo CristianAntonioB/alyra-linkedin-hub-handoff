@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react'
-import { Sparkles, BookOpen, Wand2 } from 'lucide-react'
+import { BookOpen, Wand2 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { HookLibrary, PromptBuilder, AIFeatureCard } from '@/components/content'
 

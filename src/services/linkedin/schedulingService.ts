@@ -1,11 +1,13 @@
 /**
- * LinkedIn Post Scheduling Service (Phase 5)
+ * LinkedIn Post Scheduling Service (Phase 5 + Phase 22 Retry)
  *
  * Publishing operations run server-side via edge functions to keep OAuth tokens
  * out of the frontend runtime.
+ * Phase 22: Critical calls wrapped with retry logic.
  */
 
 import { supabase } from '@/lib/supabase'
+import { withRetry } from '@/lib/retry'
 
 export interface ScheduledPostResult {
   postId: string
@@ -75,35 +77,34 @@ export async function processScheduledPosts(): Promise<ProcessScheduledPostsResu
 
 /**
  * Publish a single post immediately to LinkedIn.
+ * Phase 22: Wrapped with retry (2 attempts) for network resilience.
  */
 export async function publishPostNow(postId: string): Promise<ScheduledPostResult> {
-  const { data, error } = await supabase.functions.invoke<LinkedInActionResponse<ScheduledPostResult>>(
-    'linkedin-actions',
-    {
-      body: {
-        action: 'publish_now',
-        postId,
-      },
-    }
-  )
+  return withRetry(async () => {
+    const { data, error } = await supabase.functions.invoke<LinkedInActionResponse<ScheduledPostResult>>(
+      'linkedin-actions',
+      {
+        body: {
+          action: 'publish_now',
+          postId,
+        },
+      }
+    )
 
-  if (error) {
-    return {
-      postId,
-      success: false,
-      error: error.message,
+    if (error) {
+      throw new Error(error.message)
     }
-  }
 
-  if (!data?.success || !data.result) {
-    return {
-      postId,
-      success: false,
-      error: data?.error || 'Failed to publish to LinkedIn',
+    if (!data?.success || !data.result) {
+      throw new Error(data?.error || 'Failed to publish to LinkedIn')
     }
-  }
 
-  return data.result
+    return data.result
+  }, { maxRetries: 2, backoff: 1000 }).catch((err) => ({
+    postId,
+    success: false,
+    error: err instanceof Error ? err.message : 'Publish failed after retries',
+  }))
 }
 
 /**

@@ -1,18 +1,19 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
-import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2, Copy } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { StatusHistory } from './StatusHistory'
 import { PostComments } from './PostComments'
+import { PostAnalyticsCard } from './PostAnalyticsCard'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
-import { approvePost, requestChanges, moveToReview, moveToScheduled, markAsPosted, getStatusHistory } from '@/hooks/useStatusUpdate'
-import { deletePost } from '@/hooks/usePosts'
+import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
+import { createPost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { formatDate, formatTime, isAtRisk } from '@/lib/utils'
-import type { PostWithRelations, StatusHistoryEntry } from '@/lib/types'
+import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
 interface PostDetailProps {
   post: PostWithRelations
@@ -21,8 +22,13 @@ interface PostDetailProps {
 }
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
+  const navigate = useNavigate()
   const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, isFounder } = useAuth()
   const { isTeamConnected, isTeamExpired } = useLinkedInConnection()
+  // Optimistic status overlay — shows the new status instantly before server confirms
+  const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
+  const displayStatus = optimisticStatus ?? post.status
+  const [duplicating, setDuplicating] = useState(false)
   const [feedback, setFeedback] = useState('')
   const [sendBackFeedback, setSendBackFeedback] = useState('')
   const [loading, setLoading] = useState(false)
@@ -38,7 +44,12 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const hasLinkedInContent = !!post.content_body
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
 
-  const atRisk = isAtRisk(post.post_date, post.status)
+  // Clear optimistic overlay when actual post data refreshes
+  useEffect(() => {
+    setOptimisticStatus(null)
+  }, [post.status])
+
+  const atRisk = isAtRisk(post.post_date, displayStatus)
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -52,11 +63,16 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     fetchHistory()
   }, [post.id])
 
+  const optimisticCallbacks = {
+    onOptimisticUpdate: (s: PostStatus) => setOptimisticStatus(s),
+    onRevert: (s: PostStatus) => setOptimisticStatus(s),
+  }
+
   const handleApprove = async () => {
     if (!profile) return
     setLoading(true)
     try {
-      await approvePost(post.id, post.status, profile.id, feedback || undefined)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Approved', userId: profile.id, notes: feedback || undefined, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
       console.error('Failed to approve:', err)
@@ -69,7 +85,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     if (!profile || !feedback.trim()) return
     setLoading(true)
     try {
-      await requestChanges(post.id, post.status, profile.id, feedback)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: feedback, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
       console.error('Failed to request changes:', err)
@@ -82,7 +98,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     if (!profile) return
     setLoading(true)
     try {
-      await moveToReview(post.id, post.status, profile.id)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Review', userId: profile.id, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
       console.error('Failed to move to review:', err)
@@ -98,7 +114,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
     try {
       // First update the status
-      await moveToScheduled(post.id, post.status, profile.id)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
 
       // If LinkedIn publishing is enabled, attempt to publish
       if (publishToLinkedIn && canPublishToLinkedIn) {
@@ -137,7 +153,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     if (!profile) return
     setLoading(true)
     try {
-      await markAsPosted(post.id, post.status, profile.id)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Posted', userId: profile.id, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
       console.error('Failed to mark as posted:', err)
@@ -151,7 +167,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     if (!profile || !sendBackFeedback.trim()) return
     setLoading(true)
     try {
-      await requestChanges(post.id, post.status, profile.id, sendBackFeedback)
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: sendBackFeedback, ...optimisticCallbacks })
       setSendBackFeedback('')
       onUpdate()
     } catch (err) {
@@ -177,6 +193,44 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
   }
 
+  const handleDuplicate = async () => {
+    if (!profile) return
+    setDuplicating(true)
+    try {
+      const today = new Date().toISOString().split('T')[0]
+      const newPost = await createPost({
+        topic: post.topic,
+        hook: post.hook,
+        content_body: post.content_body,
+        content_pillar_id: post.content_pillar_id,
+        post_type_id: post.post_type_id,
+        growth_loop_stage: post.growth_loop_stage,
+        cta_type: post.cta_type,
+        cta_link: post.cta_link,
+        lead_magnet_id: post.lead_magnet_id,
+        draft_link: post.draft_link,
+        experiment_tag: post.experiment_tag,
+        scheduled_time: post.scheduled_time,
+        owner_id: profile.id,
+        status: 'Planned',
+        post_date: today,
+        notes: null,
+        approved_by: null,
+        approved_at: null,
+        linkedin_post_urn: null,
+        posted_at: null,
+        auto_schedule_enabled: false,
+        linkedin_post_content: null,
+        post_failure_reason: null,
+      })
+      navigate(`/posts/${newPost.id}/edit`)
+    } catch (err) {
+      console.error('Failed to duplicate post:', err)
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Post Details - Left Column */}
@@ -188,7 +242,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               Back to Calendar
             </Link>
             <div className="flex items-center gap-2">
-              <StatusBadge status={post.status} />
+              <StatusBadge status={displayStatus} />
               {atRisk && (
                 <span className="px-2 py-1 text-xs font-medium text-amber-700 bg-amber-100 rounded-full">
                   AT RISK
@@ -272,6 +326,9 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           )}
         </div>
 
+        {/* Analytics */}
+        <PostAnalyticsCard postId={post.id} status={displayStatus} />
+
         {/* Comments */}
         <PostComments postId={post.id} />
       </div>
@@ -283,7 +340,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           <h3 className="text-lg font-medium text-gray-900 mb-4">Actions</h3>
 
           {/* Founder Actions - Approve/Request Changes */}
-          {canApprovePost && post.status === 'Review' && (
+          {canApprovePost && displayStatus === 'Review' && (
             <div className="space-y-4">
               {/* Action Buttons - Prominent */}
               <div className="grid grid-cols-2 gap-2">
@@ -327,7 +384,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           )}
 
           {/* Content Lead Actions */}
-          {canMoveToReview && (post.status === 'Planned' || post.status === 'Drafting') && (
+          {canMoveToReview && (displayStatus === 'Planned' || displayStatus === 'Drafting') && (
             <button
               onClick={handleMoveToReview}
               disabled={loading}
@@ -338,7 +395,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           )}
 
           {/* Schedule/Post Actions */}
-          {post.status === 'Approved' && (
+          {displayStatus === 'Approved' && (
             <div className="space-y-3">
               {/* LinkedIn Publishing Toggle */}
               {isTeamConnected && (
@@ -439,7 +496,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
           )}
 
-          {post.status === 'Scheduled' && (
+          {displayStatus === 'Scheduled' && (
             <div className="space-y-3">
               <button
                 onClick={handleMarkAsPosted}
@@ -494,7 +551,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           )}
 
           {/* Edit Button */}
-          {canEditPost && post.status !== 'Posted' && (
+          {canEditPost && displayStatus !== 'Posted' && (
             <Link
               to={`/posts/${post.id}/edit`}
               className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50"
@@ -503,6 +560,16 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               Edit Post
             </Link>
           )}
+
+          {/* Duplicate Button */}
+          <button
+            onClick={handleDuplicate}
+            disabled={duplicating}
+            className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+          >
+            <Copy className="h-4 w-4" />
+            {duplicating ? 'Duplicating...' : 'Duplicate Post'}
+          </button>
 
           {/* Delete Button */}
           {canDeletePost && (

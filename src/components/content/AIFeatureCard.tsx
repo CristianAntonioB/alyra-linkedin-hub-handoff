@@ -1,12 +1,15 @@
 /**
- * AI Feature Card Component (Phase 5)
+ * AI Feature Card Component (Phase 5 + Phase 22 Quota Meter)
  *
  * Shows a graceful "not configured" state for AI features.
+ * Phase 22: Shows quota usage meter when AI is configured.
  */
 
 import { Sparkles, Settings } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAIConfig } from '@/hooks/useAI'
+import { useAIUsage } from '@/hooks/useAIUsage'
+import { AIQuotaMeter } from './AIQuotaMeter'
 
 interface AIFeatureCardProps {
   title?: string
@@ -20,6 +23,7 @@ export function AIFeatureCard({
   children,
 }: AIFeatureCardProps) {
   const { isConfigured, loading } = useAIConfig()
+  const { quota } = useAIUsage()
 
   if (loading) {
     return (
@@ -64,21 +68,26 @@ export function AIFeatureCard({
   }
 
   // AI is configured - render children or success state
-  return children ? (
-    <>{children}</>
-  ) : (
-    <div className="p-6 bg-green-50 rounded-xl border border-green-100">
-      <div className="flex items-start gap-4">
-        <div className="rounded-full bg-green-100 p-3">
-          <Sparkles className="h-6 w-6 text-green-600" />
+  return (
+    <div className="space-y-3">
+      {quota && <AIQuotaMeter quota={quota} />}
+      {children ? (
+        <>{children}</>
+      ) : (
+        <div className="p-6 bg-green-50 rounded-xl border border-green-100">
+          <div className="flex items-start gap-4">
+            <div className="rounded-full bg-green-100 p-3">
+              <Sparkles className="h-6 w-6 text-green-600" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-medium text-green-700">{title}</h3>
+              <p className="mt-1 text-sm text-green-600">
+                AI content generation is configured and ready to use.
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="flex-1">
-          <h3 className="font-medium text-green-700">{title}</h3>
-          <p className="mt-1 text-sm text-green-600">
-            AI content generation is configured and ready to use.
-          </p>
-        </div>
-      </div>
+      )}
     </div>
   )
 }

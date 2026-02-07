@@ -41,7 +41,7 @@ function calculateLinkedInCharCount(text: string): number {
 function formatContent(text: string): string {
   if (!text) return ''
 
-  let formatted = text
+  const formatted = text
     // Escape HTML first
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

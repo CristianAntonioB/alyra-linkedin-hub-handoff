@@ -7,6 +7,7 @@
  */
 
 import { supabase } from '@/lib/supabase'
+import { withRetry } from '@/lib/retry'
 import type { AIGenerationConfig, AIProvider } from '@/lib/types'
 
 export interface AIConfigStatus {
@@ -99,6 +100,34 @@ export async function saveAIConfig(
 }
 
 /**
+ * Check monthly AI quota before making a generation call.
+ * Throws if quota is exceeded; warns at 80%.
+ */
+export async function checkAIQuota(profileId: string): Promise<{ withinQuota: boolean; usedPercent: number; remaining: number }> {
+  const { data: config } = await supabase
+    .from('ai_generation_config')
+    .select('monthly_ai_quota')
+    .eq('profile_id', profileId)
+    .single()
+
+  const limit = config?.monthly_ai_quota ?? 100
+
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  const { count } = await supabase
+    .from('ai_usage_metrics')
+    .select('id', { count: 'exact', head: true })
+    .eq('profile_id', profileId)
+    .gte('created_at', monthStart.toISOString())
+
+  const used = count ?? 0
+  const remaining = Math.max(0, limit - used)
+  const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
+  const withinQuota = used < limit
+
+  return { withinQuota, usedPercent, remaining }
+}
+
+/**
  * Call the AI Edge Function
  */
 async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> {
@@ -109,23 +138,36 @@ async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> 
     throw new Error('Not authenticated')
   }
 
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-generate`, {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-    },
-    body: JSON.stringify(body),
-  })
-
-  const result = await response.json()
-
-  if (!response.ok || !result.success) {
-    throw new Error(result.error || 'AI generation failed')
+  // Phase 22: enforce quota before calling the edge function
+  const { data: authData } = await supabase.auth.getUser()
+  const userId = authData?.user?.id
+  if (userId) {
+    const quotaStatus = await checkAIQuota(userId)
+    if (!quotaStatus.withinQuota) {
+      throw new Error('Monthly AI generation quota exceeded. Please wait until next month or upgrade your quota.')
+    }
   }
 
-  return result as T
+  // Phase 22: wrap the fetch call with retry logic
+  return withRetry(async () => {
+    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-generate`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+        'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
+      },
+      body: JSON.stringify(body),
+    })
+
+    const result = await response.json()
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.error || `AI generation failed (${response.status})`)
+    }
+
+    return result as T
+  }, { maxRetries: 2, backoff: 1000 })
 }
 
 /**

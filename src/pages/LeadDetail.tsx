@@ -106,6 +106,7 @@ export function LeadDetail() {
     await logCall({
       conversation_id: id,
       call_type: data.call_type,
+      scheduled_at: null,
       completed_at: new Date().toISOString(),
       duration_minutes: data.duration_minutes,
       outcome: data.outcome,

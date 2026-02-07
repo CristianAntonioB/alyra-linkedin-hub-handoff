@@ -12,6 +12,7 @@ export type Database = {
           name: string
           role?: UserRole
           avatar_url?: string | null
+          notification_prefs?: NotificationPrefs
           created_at?: string
           updated_at?: string
         }
@@ -21,6 +22,7 @@ export type Database = {
           name?: string
           role?: UserRole
           avatar_url?: string | null
+          notification_prefs?: NotificationPrefs
           created_at?: string
           updated_at?: string
         }
@@ -767,6 +769,20 @@ export type Database = {
 // User roles
 export type UserRole = 'founder' | 'content_lead' | 'admin'
 
+// Notification preference keys (matches NotificationType)
+export type NotificationPrefs = {
+  comment_on_post?: boolean
+  comment_reply?: boolean
+  approval_pending?: boolean
+  approval_done?: boolean
+  changes_requested?: boolean
+  performance_milestone?: boolean
+  deadline_warning?: boolean
+  content_gap?: boolean
+  engagement_spike?: boolean
+  mute_all?: boolean
+}
+
 // Profile (extends auth.users)
 export type Profile = {
   id: string
@@ -774,6 +790,7 @@ export type Profile = {
   name: string
   role: UserRole
   avatar_url: string | null
+  notification_prefs: NotificationPrefs
   created_at: string
   updated_at: string
 }
@@ -1146,6 +1163,7 @@ export type AIGenerationConfig = {
   api_key_encrypted: string | null
   model_preference: string
   is_enabled: boolean
+  monthly_ai_quota: number
   created_at: string
   updated_at: string
 }

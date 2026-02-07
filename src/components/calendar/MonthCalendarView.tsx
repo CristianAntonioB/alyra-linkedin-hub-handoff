@@ -119,21 +119,39 @@ export function MonthCalendarView({
                 ${index % 7 === 6 ? 'border-r-0' : ''}
               `}
             >
-              {/* Day Number */}
-              <button
-                onClick={() => onViewDay(day)}
-                className={`
-                  w-7 h-7 flex items-center justify-center text-sm font-medium rounded-full mb-1 transition-colors
-                  ${isCurrentDay
-                    ? 'bg-primary-600 text-white'
-                    : isCurrentMonth
-                    ? 'text-gray-900 hover:bg-gray-100'
-                    : 'text-gray-400 hover:bg-gray-100'
-                  }
-                `}
-              >
-                {format(day, 'd')}
-              </button>
+              {/* Day Number + Capacity Badge */}
+              <div className="flex items-center justify-between mb-1">
+                <button
+                  onClick={() => onViewDay(day)}
+                  className={`
+                    w-7 h-7 flex items-center justify-center text-sm font-medium rounded-full transition-colors
+                    ${isCurrentDay
+                      ? 'bg-primary-600 text-white'
+                      : isCurrentMonth
+                      ? 'text-gray-900 hover:bg-gray-100'
+                      : 'text-gray-400 hover:bg-gray-100'
+                    }
+                  `}
+                >
+                  {format(day, 'd')}
+                </button>
+                {dayPosts.length > 0 && (
+                  <span
+                    className={`
+                      text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none
+                      ${dayPosts.length <= 2
+                        ? 'bg-green-100 text-green-700'
+                        : dayPosts.length === 3
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-red-100 text-red-700'
+                      }
+                    `}
+                    title={`${dayPosts.length} post${dayPosts.length !== 1 ? 's' : ''} scheduled`}
+                  >
+                    {dayPosts.length}
+                  </span>
+                )}
+              </div>
 
               {/* Posts */}
               <div className="space-y-0.5">

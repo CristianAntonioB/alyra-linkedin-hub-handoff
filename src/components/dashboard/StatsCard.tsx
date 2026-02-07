@@ -1,7 +1,12 @@
 import { Link } from 'react-router-dom'
 import { cn, cardBase } from '@/lib/utils'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, TrendingUp, TrendingDown } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+
+interface StatsCardTrend {
+  value: number
+  isPositive: boolean
+}
 
 interface StatsCardProps {
   title: string
@@ -9,9 +14,10 @@ interface StatsCardProps {
   icon: LucideIcon
   href: string
   variant?: 'default' | 'warning' | 'success'
+  trend?: StatsCardTrend | null
 }
 
-export function StatsCard({ title, value, icon: Icon, href, variant = 'default' }: StatsCardProps) {
+export function StatsCard({ title, value, icon: Icon, href, variant = 'default', trend }: StatsCardProps) {
   const variantStyles = {
     default: {
       iconBg: 'bg-primary-100',
@@ -47,7 +53,26 @@ export function StatsCard({ title, value, icon: Icon, href, variant = 'default' 
         </div>
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
-          <p className={cn('text-3xl font-semibold', styles.valueColor)}>{value}</p>
+          <div className="flex items-center gap-2">
+            <p className={cn('text-3xl font-semibold', styles.valueColor)}>{value}</p>
+            {trend && trend.value !== 0 && (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded-full',
+                  trend.isPositive
+                    ? 'bg-green-50 text-green-700'
+                    : 'bg-red-50 text-red-700'
+                )}
+              >
+                {trend.isPositive ? (
+                  <TrendingUp className="h-3 w-3" />
+                ) : (
+                  <TrendingDown className="h-3 w-3" />
+                )}
+                {Math.abs(trend.value)}%
+              </span>
+            )}
+          </div>
         </div>
       </div>
       <div className="mt-4 flex items-center gap-1 text-sm text-primary-600 font-medium">

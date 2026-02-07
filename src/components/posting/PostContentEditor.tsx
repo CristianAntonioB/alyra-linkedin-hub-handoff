@@ -28,7 +28,7 @@ function renderMarkdownPreview(text: string): React.ReactNode {
 
   return lines.map((line, lineIndex) => {
     // Process inline formatting
-    let processed: React.ReactNode[] = []
+    const processed: React.ReactNode[] = []
     let remaining = line
     let keyIndex = 0
 
@@ -50,7 +50,7 @@ function renderMarkdownPreview(text: string): React.ReactNode {
     }
 
     // Italic: _text_
-    let tempProcessed: React.ReactNode[] = []
+    const tempProcessed: React.ReactNode[] = []
     for (const part of processed.length ? processed : [remaining]) {
       if (typeof part !== 'string') {
         tempProcessed.push(part)

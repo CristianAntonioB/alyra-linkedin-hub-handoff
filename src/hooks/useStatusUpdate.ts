@@ -7,6 +7,10 @@ interface StatusUpdateOptions {
   newStatus: PostStatus
   userId: string
   notes?: string
+  /** Called immediately before the server request to enable optimistic UI */
+  onOptimisticUpdate?: (newStatus: PostStatus) => void
+  /** Called if the server request fails so the UI can revert */
+  onRevert?: (previousStatus: PostStatus) => void
 }
 
 type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
@@ -18,7 +22,12 @@ export async function updatePostStatus({
   newStatus,
   userId,
   notes,
+  onOptimisticUpdate,
+  onRevert,
 }: StatusUpdateOptions) {
+  // Apply optimistic update immediately
+  onOptimisticUpdate?.(newStatus)
+
   // Update the post status
   const updateData: PostUpdatePayload = {
     status: newStatus,
@@ -42,7 +51,10 @@ export async function updatePostStatus({
     .select()
     .single()
 
-  if (error) throw error
+  if (error) {
+    onRevert?.(currentStatus)
+    throw error
+  }
 
   // Log the status change in history
   const statusEntry: StatusHistoryInsertPayload = {

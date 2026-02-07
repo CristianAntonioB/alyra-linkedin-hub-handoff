@@ -46,9 +46,15 @@ export async function identifyTopPerformers(
     return []
   }
 
+  // Normalize analytics from Supabase join (may be array or object)
+  const normalized = posts.map(post => ({
+    ...post,
+    analytics: Array.isArray(post.analytics) ? post.analytics[0] : post.analytics,
+  }))
+
   // Filter posts that meet minimum criteria
-  const qualifyingPosts = posts.filter(post => {
-    const analytics = post.analytics?.[0]
+  const qualifyingPosts = normalized.filter(post => {
+    const analytics = post.analytics
     if (!analytics) return false
 
     return (
@@ -59,8 +65,8 @@ export async function identifyTopPerformers(
 
   // Sort by engagement rate (descending)
   qualifyingPosts.sort((a, b) => {
-    const aRate = a.analytics?.[0]?.engagement_rate || 0
-    const bRate = b.analytics?.[0]?.engagement_rate || 0
+    const aRate = a.analytics?.engagement_rate || 0
+    const bRate = b.analytics?.engagement_rate || 0
     return bRate - aRate
   })
 
@@ -68,11 +74,7 @@ export async function identifyTopPerformers(
   const topCount = Math.ceil(qualifyingPosts.length * (topPercentile / 100))
   const topPosts = qualifyingPosts.slice(0, Math.max(topCount, 1))
 
-  // Transform to PostWithAnalytics format
-  return topPosts.map(post => ({
-    ...post,
-    analytics: post.analytics?.[0] || null,
-  }))
+  return topPosts as PostWithAnalytics[]
 }
 
 /**

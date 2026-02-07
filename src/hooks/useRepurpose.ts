@@ -60,7 +60,9 @@ export function useRepurposeSuggestions(filters?: RepurposeSuggestionFilters) {
         source_post: s.source_post
           ? {
               ...s.source_post,
-              analytics: s.source_post.analytics?.[0] || null,
+              analytics: Array.isArray(s.source_post.analytics)
+                ? s.source_post.analytics[0]
+                : s.source_post.analytics ?? null,
             }
           : null,
       }))

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Notification } from '@/lib/types'
 
@@ -6,6 +6,14 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [userId, setUserId] = useState<string | null>(null)
+
+  // Resolve current user ID for scoped subscription
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      setUserId(data?.user?.id ?? null)
+    })
+  }, [])
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true)
@@ -27,27 +35,35 @@ export function useNotifications() {
     fetchNotifications()
   }, [fetchNotifications])
 
-  // Realtime subscription for live notification updates
+  // Scoped realtime subscription — only receives events for current user (debounced)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
+    if (!userId) return
+
     const channel = supabase
-      .channel('user-notifications')
+      .channel(`user-notifications-${userId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'notifications',
+          filter: `recipient_id=eq.${userId}`,
         },
         () => {
-          fetchNotifications()
+          clearTimeout(debounceTimerRef.current)
+          debounceTimerRef.current = setTimeout(() => {
+            fetchNotifications()
+          }, 500)
         }
       )
       .subscribe()
 
     return () => {
+      clearTimeout(debounceTimerRef.current)
       supabase.removeChannel(channel)
     }
-  }, [fetchNotifications])
+  }, [userId, fetchNotifications])
 
   const markAsRead = useCallback(async (notificationId: string) => {
     const { error } = await supabase

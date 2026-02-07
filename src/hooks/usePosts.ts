@@ -10,7 +10,7 @@ import type {
   LeadMagnet,
   DashboardStats,
 } from '@/lib/types'
-import { addDays, format, startOfDay } from 'date-fns'
+import { addDays, subDays, format, startOfDay } from 'date-fns'
 
 type PostInsertPayload = Database['public']['Tables']['posts']['Insert']
 type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
@@ -182,6 +182,73 @@ export function useDashboardStats() {
   }, [])
 
   return { stats, loading, error }
+}
+
+export type DashboardTrend = { value: number; isPositive: boolean } | null
+
+export function useDashboardTrends() {
+  const [trends, setTrends] = useState<{
+    next7Days: DashboardTrend
+    awaitingApproval: DashboardTrend
+    atRisk: DashboardTrend
+  }>({ next7Days: null, awaitingApproval: null, atRisk: null })
+
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchTrends = async () => {
+      const today = startOfDay(new Date())
+      const prev7Start = format(subDays(today, 7), 'yyyy-MM-dd')
+      const prev7End = format(subDays(today, 1), 'yyyy-MM-dd')
+      const curr7End = format(addDays(today, 7), 'yyyy-MM-dd')
+      const todayStr = format(today, 'yyyy-MM-dd')
+
+      // Fetch both periods in parallel
+      const [currentRes, prevRes] = await Promise.all([
+        supabase
+          .from('posts')
+          .select('status')
+          .gte('post_date', todayStr)
+          .lte('post_date', curr7End),
+        supabase
+          .from('posts')
+          .select('status')
+          .gte('post_date', prev7Start)
+          .lte('post_date', prev7End),
+      ])
+
+      if (!isMounted) return
+
+      const current = currentRes.data ?? []
+      const prev = prevRes.data ?? []
+
+      const calcTrend = (currVal: number, prevVal: number): DashboardTrend => {
+        if (prevVal === 0 && currVal === 0) return null
+        if (prevVal === 0) return { value: 100, isPositive: true }
+        const pct = Math.round(((currVal - prevVal) / prevVal) * 100)
+        if (pct === 0) return null
+        return { value: Math.abs(pct), isPositive: pct > 0 }
+      }
+
+      const currTotal = current.length
+      const prevTotal = prev.length
+      const currReview = current.filter((p) => p.status === 'Review').length
+      const prevReview = prev.filter((p) => p.status === 'Review').length
+      const currAtRisk = current.filter((p) => !['Approved', 'Scheduled', 'Posted'].includes(p.status)).length
+      const prevAtRisk = prev.filter((p) => !['Approved', 'Scheduled', 'Posted'].includes(p.status)).length
+
+      setTrends({
+        next7Days: calcTrend(currTotal, prevTotal),
+        awaitingApproval: calcTrend(currReview, prevReview),
+        atRisk: calcTrend(currAtRisk, prevAtRisk),
+      })
+    }
+
+    fetchTrends()
+    return () => { isMounted = false }
+  }, [])
+
+  return trends
 }
 
 export function useReferenceData() {

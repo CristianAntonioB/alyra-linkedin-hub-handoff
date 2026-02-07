@@ -1,5 +1,6 @@
 import { ReactNode } from 'react'
 import { Sidebar } from './Sidebar'
+import { LinkedInBanner } from './LinkedInBanner'
 import { useTokenRefresh } from '@/hooks/useTokenRefresh'
 
 interface AppLayoutProps {
@@ -13,6 +14,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     <div className="flex h-screen bg-[#fcfcfd]">
       <Sidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
+        <LinkedInBanner />
         {children}
       </div>
     </div>

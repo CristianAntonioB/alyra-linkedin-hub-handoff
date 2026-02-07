@@ -27,7 +27,7 @@ export function Repurpose() {
   const [selectedPost, setSelectedPost] = useState<PostWithAnalytics | null>(null)
   const [showFormatPicker, setShowFormatPicker] = useState(false)
 
-  const { topPerformers, loading: loadingPerformers, refetch: refetchPerformers } = useTopPerformers()
+  const { topPerformers, loading: loadingPerformers } = useTopPerformers()
   const {
     suggestions,
     loading: loadingSuggestions,

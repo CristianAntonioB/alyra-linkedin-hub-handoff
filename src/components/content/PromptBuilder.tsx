@@ -25,7 +25,7 @@ const categoryLabels: Record<string, string> = {
 export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuilderProps) {
   const { isConfigured } = useAIConfig()
   const { templates, loading } = usePromptTemplates({ isActive: true })
-  const { categories } = usePromptCategories()
+  usePromptCategories()
 
   const [selectedTemplate, setSelectedTemplate] = useState<PromptTemplate | null>(null)
   const [variables, setVariables] = useState<Record<string, string>>(defaultVariables)

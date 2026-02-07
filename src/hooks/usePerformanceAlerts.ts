@@ -2,14 +2,23 @@ import { useEffect } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getPerformanceTier } from '@/lib/utils'
 import { addDays, format, subDays, startOfDay } from 'date-fns'
+import type { NotificationPrefs, NotificationType } from '@/lib/types'
 
 const THROTTLE_KEY = 'alyra_last_alert_check'
 const THROTTLE_MS = 60 * 60 * 1000 // 1 hour
 
 /**
+ * Returns true if the given notification type is muted by the user's prefs.
+ */
+function isMuted(prefs: NotificationPrefs, type: NotificationType): boolean {
+  if (prefs.mute_all) return true
+  return prefs[type] === false
+}
+
+/**
  * Self-throttling hook that checks for performance milestones,
  * deadline warnings, and content gaps — inserting notification
- * rows when new alerts are detected.
+ * rows when new alerts are detected. Respects user notification prefs.
  */
 export function usePerformanceAlerts(): void {
   useEffect(() => {
@@ -21,13 +30,29 @@ export function usePerformanceAlerts(): void {
       const userId = authData?.user?.id
       if (!userId) return
 
+      // Fetch notification prefs
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('notification_prefs')
+        .eq('id', userId)
+        .single()
+
+      const prefs: NotificationPrefs = (profileData?.notification_prefs as NotificationPrefs) ?? {}
+
       localStorage.setItem(THROTTLE_KEY, String(Date.now()))
 
-      await Promise.allSettled([
-        checkPerformanceMilestones(userId),
-        checkDeadlineWarnings(userId),
-        checkContentGaps(userId),
-      ])
+      const checks: Promise<void>[] = []
+      if (!isMuted(prefs, 'performance_milestone')) {
+        checks.push(checkPerformanceMilestones(userId))
+      }
+      if (!isMuted(prefs, 'deadline_warning')) {
+        checks.push(checkDeadlineWarnings(userId))
+      }
+      if (!isMuted(prefs, 'content_gap')) {
+        checks.push(checkContentGaps(userId))
+      }
+
+      await Promise.allSettled(checks)
     }
 
     runChecks()

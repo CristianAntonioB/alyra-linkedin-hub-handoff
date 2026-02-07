@@ -8,7 +8,10 @@ import {
   isTokenExpired,
   disconnectLinkedInConnection,
   getTeamLinkedInConnection,
+  checkTokenHealth,
 } from '@/services/linkedin'
+
+const TOKEN_HEALTH_KEY = 'alyra_token_health_checked'
 
 interface UseLinkedInConnectionReturn {
   connection: LinkedInConnectionSafe | null
@@ -17,6 +20,7 @@ interface UseLinkedInConnectionReturn {
   isTeamConnected: boolean
   isExpired: boolean
   isTeamExpired: boolean
+  isTokenInvalid: boolean
   isLoading: boolean
   error: string | null
   connect: () => void
@@ -30,6 +34,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   const { user } = useAuth()
   const [connection, setConnection] = useState<LinkedInConnectionSafe | null>(null)
   const [teamConnection, setTeamConnection] = useState<LinkedInConnectionSafe | null>(null)
+  const [isTokenInvalid, setIsTokenInvalid] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -82,6 +87,28 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
   useEffect(() => {
     fetchConnection()
   }, [fetchConnection])
+
+  // Phase 22: run token health check once per session
+  useEffect(() => {
+    if (!connection || !connection.is_active) return
+    // Only check once per browser session
+    if (sessionStorage.getItem(TOKEN_HEALTH_KEY)) return
+
+    const runHealthCheck = async () => {
+      sessionStorage.setItem(TOKEN_HEALTH_KEY, '1')
+      const healthy = await checkTokenHealth()
+      if (!healthy) {
+        setIsTokenInvalid(true)
+        // Mark connection as inactive in DB
+        await supabase
+          .from('linkedin_connections')
+          .update({ is_active: false })
+          .eq('id', connection.id)
+      }
+    }
+
+    runHealthCheck()
+  }, [connection])
 
   // Initiate OAuth flow for personal connection
   const connect = useCallback(() => {
@@ -165,6 +192,7 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
     isTeamConnected,
     isExpired,
     isTeamExpired,
+    isTokenInvalid,
     isLoading,
     error,
     connect,

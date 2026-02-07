@@ -3,9 +3,11 @@
  *
  * LinkedIn analytics syncing is executed server-side by the `linkedin-actions`
  * edge function to avoid exposing OAuth tokens in the browser.
+ * Phase 22: Wrapped with retry logic for resilience.
  */
 
 import { supabase } from '@/lib/supabase'
+import { withRetry } from '@/lib/retry'
 
 export interface SyncResult {
   success: boolean
@@ -22,33 +24,31 @@ interface SyncActionResponse {
 
 /**
  * Sync analytics for all posted posts owned by the current user.
+ * Phase 22: Wrapped with retry (3 attempts, exponential backoff).
  */
 export async function syncAllPostAnalytics(): Promise<SyncResult> {
-  const { data, error } = await supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
-    body: {
-      action: 'sync_analytics',
-    },
-  })
+  return withRetry(async () => {
+    const { data, error } = await supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
+      body: {
+        action: 'sync_analytics',
+      },
+    })
 
-  if (error) {
-    return {
-      success: false,
-      postsProcessed: 0,
-      postsUpdated: 0,
-      errors: [error.message],
+    if (error) {
+      throw new Error(error.message)
     }
-  }
 
-  if (!data?.success || !data.result) {
-    return {
-      success: false,
-      postsProcessed: 0,
-      postsUpdated: 0,
-      errors: [data?.error || 'Failed to sync analytics'],
+    if (!data?.success || !data.result) {
+      throw new Error(data?.error || 'Failed to sync analytics')
     }
-  }
 
-  return data.result
+    return data.result
+  }, { maxRetries: 3, backoff: 1000 }).catch((err) => ({
+    success: false,
+    postsProcessed: 0,
+    postsUpdated: 0,
+    errors: [err instanceof Error ? err.message : 'Sync failed after retries'],
+  }))
 }
 
 /**

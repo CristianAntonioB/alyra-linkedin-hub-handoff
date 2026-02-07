@@ -6,15 +6,17 @@
 
 import { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle } from 'lucide-react'
+import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle, User as UserIcon } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserManagement } from '@/hooks/useUserManagement'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
+import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
+import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
 import { formatDate } from '@/lib/utils'
 import { isOAuthConfigured } from '@/services/linkedin'
-import type { AIProvider, UserRole } from '@/lib/types'
+import type { AIProvider, NotificationPrefs, UserRole } from '@/lib/types'
 
 const ROLES: { value: UserRole; label: string }[] = [
   { value: 'founder', label: 'Founder' },
@@ -45,7 +47,7 @@ const MODELS: Record<AIProvider, { value: string; label: string }[]> = {
 }
 
 export function Settings() {
-  const { user, canAccessSettings, canConfigureAI, canManageUsers } = useAuth()
+  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, isAdmin, refreshProfile } = useAuth()
   const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
   const {
     teamConnection,
@@ -57,6 +59,13 @@ export function Settings() {
     disconnectTeam,
   } = useLinkedInConnection()
 
+  // Profile editor state
+  const [profileName, setProfileName] = useState('')
+  const [savingProfile, setSavingProfile] = useState(false)
+  const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>({})
+
+  // AI config state
   const [provider, setProvider] = useState<AIProvider>('none')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('gpt-4o-mini')
@@ -66,6 +75,14 @@ export function Settings() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [hasExistingKey, setHasExistingKey] = useState(false)
   const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  // Sync profile state when profile loads
+  useEffect(() => {
+    if (profile) {
+      setProfileName(profile.name)
+      setNotifPrefs(profile.notification_prefs ?? {})
+    }
+  }, [profile])
 
   useEffect(() => {
     async function loadConfig() {
@@ -92,6 +109,34 @@ export function Settings() {
   // Permission check - must be after all hooks
   if (!canAccessSettings) {
     return <Navigate to="/" replace />
+  }
+
+  const handleProfileSave = async () => {
+    if (!user?.id) return
+    const trimmed = profileName.trim()
+    if (!trimmed) {
+      setProfileMessage({ type: 'error', text: 'Name cannot be empty.' })
+      return
+    }
+
+    setSavingProfile(true)
+    setProfileMessage(null)
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ name: trimmed })
+      .eq('id', user.id)
+
+    setSavingProfile(false)
+
+    if (error) {
+      setProfileMessage({ type: 'error', text: 'Failed to update profile.' })
+      return
+    }
+
+    await refreshProfile()
+    setProfileMessage({ type: 'success', text: 'Profile updated.' })
+    setTimeout(() => setProfileMessage(null), 3000)
   }
 
   const handleProviderChange = (newProvider: AIProvider) => {
@@ -166,6 +211,117 @@ export function Settings() {
       subtitle="Configure AI and account settings"
     >
       <div className="max-w-2xl space-y-6">
+        {/* Profile Editor Section */}
+        <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-primary/10 rounded-lg">
+              <UserIcon className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Profile</h2>
+              <p className="text-sm text-gray-500">Manage your personal information</p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {/* Name */}
+            <div>
+              <label htmlFor="profile-name" className="block text-sm font-medium text-gray-700 mb-1">
+                Name
+              </label>
+              <input
+                id="profile-name"
+                type="text"
+                value={profileName}
+                onChange={e => setProfileName(e.target.value)}
+                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary"
+              />
+            </div>
+
+            {/* Email (read-only) */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Email
+              </label>
+              <input
+                type="text"
+                value={profile?.email ?? ''}
+                readOnly
+                className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+              />
+            </div>
+
+            {/* Role (read-only for non-admins) */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Role
+              </label>
+              {isAdmin ? (
+                <select
+                  value={profile?.role ?? 'content_lead'}
+                  disabled
+                  className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                >
+                  {ROLES.map(r => (
+                    <option key={r.value} value={r.value}>{r.label}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={ROLES.find(r => r.value === profile?.role)?.label ?? profile?.role ?? ''}
+                  readOnly
+                  className="w-full px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                />
+              )}
+              {!isAdmin && (
+                <p className="text-xs text-gray-400 mt-1">Contact an admin to change your role</p>
+              )}
+            </div>
+          </div>
+
+          {/* Profile Message */}
+          {profileMessage && (
+            <div className={`flex items-center gap-2 p-3 rounded-lg mt-4 ${
+              profileMessage.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
+            }`}>
+              {profileMessage.type === 'success' ? (
+                <CheckCircle2 className="h-5 w-5" />
+              ) : (
+                <AlertCircle className="h-5 w-5" />
+              )}
+              {profileMessage.text}
+            </div>
+          )}
+
+          <button
+            onClick={handleProfileSave}
+            disabled={savingProfile || profileName.trim() === profile?.name}
+            className="mt-4 flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {savingProfile ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              'Save Profile'
+            )}
+          </button>
+        </section>
+
+        {/* Notification Preferences Section */}
+        {user?.id && (
+          <NotificationPreferences
+            userId={user.id}
+            prefs={notifPrefs}
+            onUpdate={(updated) => {
+              setNotifPrefs(updated)
+              refreshProfile()
+            }}
+          />
+        )}
+
         {/* AI Configuration Section */}
         <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
           <div className="flex items-center gap-3 mb-6">

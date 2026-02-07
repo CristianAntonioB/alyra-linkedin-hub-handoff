@@ -10,6 +10,7 @@ export {
   isTokenExpired,
   isOAuthConfigured,
   isLinkedInMaintenanceMode,
+  checkTokenHealth,
 } from './linkedinAuth'
 
 export {

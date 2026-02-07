@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import type {
   AnalyticsFilters,
@@ -19,6 +19,14 @@ interface UseAnalyticsReturn {
   refetch: () => Promise<void>
 }
 
+// Simple in-memory cache for analytics queries (30-second TTL)
+const CACHE_TTL_MS = 30_000
+const analyticsCache = new Map<string, { data: PostWithAnalytics[]; timestamp: number }>()
+
+function getCacheKey(filters: AnalyticsFilters): string {
+  return `${filters.dateFrom ?? ''}_${filters.dateTo ?? ''}_${filters.contentPillarId ?? ''}_${filters.growthLoopStage ?? ''}_${filters.postTypeId ?? ''}`
+}
+
 /**
  * Main hook for fetching analytics data
  */
@@ -27,7 +35,22 @@ export function useAnalytics(filters: AnalyticsFilters): UseAnalyticsReturn {
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  const forceRefreshRef = useRef(false)
+  const cacheKey = getCacheKey(filters)
+
   const fetchAnalytics = useCallback(async () => {
+
+    // Check cache (skip if this is a manual refresh)
+    if (!forceRefreshRef.current) {
+      const cached = analyticsCache.get(cacheKey)
+      if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+        setPostAnalytics(cached.data)
+        setIsLoading(false)
+        return
+      }
+    }
+    forceRefreshRef.current = false
+
     setIsLoading(true)
     setError(null)
 
@@ -75,6 +98,9 @@ export function useAnalytics(filters: AnalyticsFilters): UseAnalyticsReturn {
         analytics: Array.isArray(post.analytics) ? post.analytics[0] : post.analytics,
       })) as PostWithAnalytics[]
 
+      // Store in cache
+      analyticsCache.set(cacheKey, { data: posts, timestamp: Date.now() })
+
       setPostAnalytics(posts)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch analytics'
@@ -82,10 +108,16 @@ export function useAnalytics(filters: AnalyticsFilters): UseAnalyticsReturn {
     } finally {
       setIsLoading(false)
     }
-  }, [filters.dateFrom, filters.dateTo, filters.contentPillarId, filters.growthLoopStage, filters.postTypeId])
+  }, [cacheKey, filters.dateFrom, filters.dateTo, filters.contentPillarId, filters.growthLoopStage, filters.postTypeId])
 
   useEffect(() => {
     fetchAnalytics()
+  }, [fetchAnalytics])
+
+  // Manual refresh bypasses cache
+  const manualRefetch = useCallback(async () => {
+    forceRefreshRef.current = true
+    await fetchAnalytics()
   }, [fetchAnalytics])
 
   // Calculate aggregated stats from the fetched data
@@ -118,9 +150,9 @@ export function useAnalytics(filters: AnalyticsFilters): UseAnalyticsReturn {
       }
     )
 
-    // Calculate average engagement rate
+    // Calculate average engagement rate (LinkedIn counts clicks as engagement)
     if (stats.totalImpressions > 0) {
-      const totalEngagements = stats.totalReactions + stats.totalComments + stats.totalReposts
+      const totalEngagements = stats.totalReactions + stats.totalComments + stats.totalReposts + stats.totalClicks
       stats.avgEngagementRate = totalEngagements / stats.totalImpressions
     }
 
@@ -132,7 +164,7 @@ export function useAnalytics(filters: AnalyticsFilters): UseAnalyticsReturn {
     postAnalytics,
     isLoading,
     error,
-    refetch: fetchAnalytics,
+    refetch: manualRefetch,
   }
 }
 

@@ -4,7 +4,7 @@ import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 
-type AuthAction = 'exchange_code' | 'refresh_token' | 'disconnect' | 'set_team_connection' | 'get_team_connection'
+type AuthAction = 'exchange_code' | 'refresh_token' | 'disconnect' | 'set_team_connection' | 'get_team_connection' | 'check_token_health'
 
 interface LinkedInTokenResponse {
   access_token: string
@@ -362,6 +362,51 @@ serve(async (req) => {
         success: true,
         connection: updatedConnection as LinkedInConnectionSafe,
       }, corsHeaders)
+    }
+
+    if (action === 'check_token_health') {
+      // Phase 22: Lightweight token validation
+      const { data: conn, error: connErr } = await supabaseAdmin
+        .from('linkedin_connections')
+        .select('id, access_token, token_expires_at, is_active')
+        .eq('profile_id', profileId)
+        .eq('is_active', true)
+        .eq('is_team_connection', false)
+        .maybeSingle()
+
+      if (connErr || !conn) {
+        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+      }
+
+      // Check if token is already expired
+      const expiresAt = new Date(conn.token_expires_at)
+      if (Date.now() > expiresAt.getTime()) {
+        // Mark as inactive
+        await supabaseAdmin
+          .from('linkedin_connections')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('id', conn.id)
+        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+      }
+
+      // Lightweight API call to validate token
+      try {
+        const response = await fetch('https://api.linkedin.com/v2/userinfo', {
+          headers: { Authorization: `Bearer ${conn.access_token}` },
+        })
+        if (response.ok) {
+          return jsonResponse(200, { success: true, healthy: true }, corsHeaders)
+        }
+        // Token is invalid — mark connection as inactive
+        await supabaseAdmin
+          .from('linkedin_connections')
+          .update({ is_active: false, updated_at: new Date().toISOString() })
+          .eq('id', conn.id)
+        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+      } catch {
+        // Network error — don't mark as invalid, just report unhealthy
+        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+      }
     }
 
     return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` }, corsHeaders)

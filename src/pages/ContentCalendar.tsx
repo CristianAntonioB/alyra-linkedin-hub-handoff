@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, Filter } from 'lucide-react'
+import { Plus, Filter, Search, X } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostTable } from '@/components/posts/PostTable'
@@ -13,8 +13,9 @@ import {
   KanbanView,
 } from '@/components/calendar'
 import type { CalendarView } from '@/components/calendar'
-import { usePosts, useReferenceData } from '@/hooks/usePosts'
+import { usePosts, useReferenceData, deletePost } from '@/hooks/usePosts'
 import { useAuth } from '@/hooks/useAuth'
+import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import type { PostStatus, PostFilters } from '@/lib/types'
 
 const STATUS_OPTIONS: PostStatus[] = ['Planned', 'Drafting', 'Review', 'Approved', 'Scheduled', 'Posted']
@@ -44,6 +45,74 @@ export function ContentCalendar() {
   }
 
   const { posts, loading, refetch } = usePosts(filters)
+
+  // Search state
+  const [searchQuery, setSearchQuery] = useState('')
+
+  // Client-side search filter across topic and hook
+  const filteredPosts = useMemo(() => {
+    if (!searchQuery.trim()) return posts
+    const q = searchQuery.toLowerCase()
+    return posts.filter(
+      (p) =>
+        p.topic.toLowerCase().includes(q) ||
+        (p.hook && p.hook.toLowerCase().includes(q))
+    )
+  }, [posts, searchQuery])
+
+  // Bulk selection state (table view only)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [showBulkStatusDropdown, setShowBulkStatusDropdown] = useState(false)
+  const [bulkDeleteConfirm, setBulkDeleteConfirm] = useState(false)
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredPosts.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(filteredPosts.map((p) => p.id)))
+    }
+  }
+
+  const handleBulkStatusChange = async (newStatus: PostStatus) => {
+    setShowBulkStatusDropdown(false)
+    const selectedPosts = filteredPosts.filter((p) => selectedIds.has(p.id))
+    try {
+      await Promise.all(
+        selectedPosts.map((p) =>
+          updatePostStatus({
+            postId: p.id,
+            currentStatus: p.status,
+            newStatus,
+            userId: '', // RLS handles auth
+          })
+        )
+      )
+      setSelectedIds(new Set())
+      refetch()
+    } catch (err) {
+      console.error('Bulk status change failed:', err)
+    }
+  }
+
+  const handleBulkDelete = async () => {
+    setBulkDeleteConfirm(false)
+    try {
+      await Promise.all([...selectedIds].map((id) => deletePost(id)))
+      setSelectedIds(new Set())
+      refetch()
+    } catch (err) {
+      console.error('Bulk delete failed:', err)
+    }
+  }
 
   const updateParam = (key: string, value: string | null) => {
     const newParams = new URLSearchParams(searchParams)
@@ -76,14 +145,15 @@ export function ContentCalendar() {
     if (searchParams.get('view')) newParams.set('view', searchParams.get('view')!)
     if (searchParams.get('date')) newParams.set('date', searchParams.get('date')!)
     setSearchParams(newParams)
+    setSearchQuery('')
   }
 
-  const hasActiveFilters = filters.status || filters.contentPillarId || filters.growthLoopStage
+  const hasActiveFilters = filters.status || filters.contentPillarId || filters.growthLoopStage || searchQuery.trim()
 
   return (
     <PageContainer
       title="Content Calendar"
-      subtitle={`${posts.length} posts total`}
+      subtitle={searchQuery.trim() ? `${filteredPosts.length} of ${posts.length} posts` : `${posts.length} posts total`}
       actions={
         <div className="flex items-center gap-3">
           <CalendarViewToggle view={view} onViewChange={handleViewChange} />
@@ -102,7 +172,27 @@ export function ContentCalendar() {
       <div className="space-y-4">
         {/* Filter Bar */}
         <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+              <input
+                type="text"
+                placeholder="Search by topic or hook..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full pl-9 pr-8 py-2 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
             <button
               onClick={() => setShowFilters(!showFilters)}
               className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
@@ -118,7 +208,7 @@ export function ContentCalendar() {
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
-                className="text-sm text-gray-500 hover:text-gray-700"
+                className="text-sm text-gray-500 hover:text-gray-700 ml-auto"
               >
                 Clear all
               </button>
@@ -187,12 +277,88 @@ export function ContentCalendar() {
           )}
         </div>
 
+        {/* Bulk Action Bar */}
+        {view === 'table' && selectedIds.size > 0 && (
+          <div className="bg-primary-50 border border-primary-200 rounded-xl p-3 flex items-center gap-3">
+            <span className="text-sm font-medium text-primary-700">
+              {selectedIds.size} post{selectedIds.size !== 1 ? 's' : ''} selected
+            </span>
+            <div className="relative">
+              <button
+                onClick={() => setShowBulkStatusDropdown(!showBulkStatusDropdown)}
+                className="px-3 py-1.5 text-sm font-medium bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                Change status
+              </button>
+              {showBulkStatusDropdown && (
+                <div className="absolute top-full left-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-20 py-1 min-w-[140px]">
+                  {STATUS_OPTIONS.map((status) => (
+                    <button
+                      key={status}
+                      onClick={() => handleBulkStatusChange(status)}
+                      className="block w-full text-left px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <button
+              onClick={() => setBulkDeleteConfirm(true)}
+              className="px-3 py-1.5 text-sm font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors"
+            >
+              Delete
+            </button>
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              className="ml-auto text-sm text-primary-600 hover:text-primary-800"
+            >
+              Deselect all
+            </button>
+          </div>
+        )}
+
+        {/* Bulk Delete Confirmation Dialog */}
+        {bulkDeleteConfirm && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+            <div className="bg-white rounded-xl shadow-lg p-6 max-w-sm mx-4">
+              <h3 className="text-lg font-semibold text-gray-900 mb-2">Delete posts?</h3>
+              <p className="text-sm text-gray-600 mb-4">
+                Are you sure you want to delete {selectedIds.size} post{selectedIds.size !== 1 ? 's' : ''}? This action cannot be undone.
+              </p>
+              <div className="flex justify-end gap-3">
+                <button
+                  onClick={() => setBulkDeleteConfirm(false)}
+                  className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkDelete}
+                  className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Calendar Views */}
-        {view === 'table' && <PostTable posts={posts} loading={loading} />}
+        {view === 'table' && (
+          <PostTable
+            posts={filteredPosts}
+            loading={loading}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+            onToggleSelectAll={toggleSelectAll}
+          />
+        )}
 
         {view === 'month' && (
           <MonthCalendarView
-            posts={posts}
+            posts={filteredPosts}
             selectedDate={selectedDate}
             onDateChange={handleDateChange}
             onViewDay={handleViewDay}
@@ -201,7 +367,7 @@ export function ContentCalendar() {
 
         {view === 'week' && (
           <WeekCalendarView
-            posts={posts}
+            posts={filteredPosts}
             selectedDate={selectedDate}
             onDateChange={handleDateChange}
           />
@@ -209,15 +375,15 @@ export function ContentCalendar() {
 
         {view === 'day' && (
           <DayCalendarView
-            posts={posts}
+            posts={filteredPosts}
             selectedDate={selectedDate}
             onDateChange={handleDateChange}
           />
         )}
 
-        {view === 'agenda' && <AgendaView posts={posts} />}
+        {view === 'agenda' && <AgendaView posts={filteredPosts} />}
 
-        {view === 'kanban' && <KanbanView posts={posts} onPostsChange={refetch} />}
+        {view === 'kanban' && <KanbanView posts={filteredPosts} onPostsChange={refetch} />}
       </div>
     </PageContainer>
   )

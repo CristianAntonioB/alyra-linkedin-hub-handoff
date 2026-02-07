@@ -2,6 +2,7 @@ import { lazy, Suspense, type ReactNode } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { supabaseUrlForDebug, isMissingEnvVars } from '@/lib/supabase'
 
 const Login = lazy(() => import('@/pages/Login').then((module) => ({ default: module.Login })))
@@ -57,6 +58,11 @@ const Settings = lazy(() =>
   import('@/pages/Settings').then((module) => ({ default: module.Settings }))
 )
 
+// Phase 15 pages
+const NotFound = lazy(() =>
+  import('@/pages/NotFound').then((module) => ({ default: module.NotFound }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -98,7 +104,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />
   }
 
-  return <AppLayout>{children}</AppLayout>
+  return (
+    <ErrorBoundary>
+      <AppLayout>{children}</AppLayout>
+    </ErrorBoundary>
+  )
 }
 
 function App() {
@@ -238,8 +248,8 @@ function App() {
           }
         />
 
-        {/* Catch all - redirect to dashboard */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Catch all - 404 page */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </Suspense>
   )

@@ -1,6 +1,7 @@
 import { useAuth } from '@/hooks/useAuth'
 import { usePerformanceAlerts } from '@/hooks/usePerformanceAlerts'
 import { NotificationPanel } from './NotificationPanel'
+import { SearchBar } from './SearchBar'
 
 interface HeaderProps {
   title: string
@@ -23,6 +24,8 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
         </div>
 
         <div className="flex items-center gap-4">
+          <SearchBar />
+
           {actions}
 
           <NotificationPanel />

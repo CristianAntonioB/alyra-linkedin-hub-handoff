@@ -7,5 +7,6 @@ export {
   generateHooks,
   generateCTAs,
   generateRepurpose,
+  checkAIQuota,
   type AIConfigStatus,
 } from './aiService'

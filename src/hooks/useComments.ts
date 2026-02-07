@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { PostCommentWithAuthor } from '@/lib/types'
 
@@ -30,7 +30,8 @@ export function useComments(postId: string) {
     fetchComments()
   }, [fetchComments])
 
-  // Realtime subscription for live comment updates
+  // Realtime subscription for live comment updates (debounced to prevent network thrashing)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
   useEffect(() => {
     const channel = supabase
       .channel(`post-comments-${postId}`)
@@ -43,12 +44,16 @@ export function useComments(postId: string) {
           filter: `post_id=eq.${postId}`,
         },
         () => {
-          fetchComments()
+          clearTimeout(debounceTimerRef.current)
+          debounceTimerRef.current = setTimeout(() => {
+            fetchComments()
+          }, 500)
         }
       )
       .subscribe()
 
     return () => {
+      clearTimeout(debounceTimerRef.current)
       supabase.removeChannel(channel)
     }
   }, [postId, fetchComments])

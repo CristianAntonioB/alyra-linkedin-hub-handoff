@@ -1,7 +1,8 @@
 /**
- * AI Usage Metrics Hook (Phase 8)
+ * AI Usage Metrics Hook (Phase 8 + Phase 22 Quota)
  *
  * Tracks AI generation usage, costs, and provides aggregated statistics.
+ * Phase 22: Adds quota enforcement — checkQuota() reads monthly limit from config.
  */
 
 import { useState, useEffect, useCallback } from 'react'
@@ -20,12 +21,22 @@ export interface AIUsageSummary {
   byAction: Record<string, { count: number; tokens: number }>
 }
 
+export interface AIQuotaStatus {
+  withinQuota: boolean
+  usedPercent: number
+  remaining: number
+  used: number
+  limit: number
+}
+
 export interface UseAIUsageReturn {
   usage: AIUsageRecord[]
   summary: AIUsageSummary | null
+  quota: AIQuotaStatus | null
   loading: boolean
   error: string | null
   refetch: () => Promise<void>
+  checkQuota: () => Promise<AIQuotaStatus | null>
 }
 
 const defaultSummary: AIUsageSummary = {
@@ -43,8 +54,50 @@ export function useAIUsage(
   const { user, canViewAIMetrics } = useAuth()
   const [usage, setUsage] = useState<AIUsageRecord[]>([])
   const [summary, setSummary] = useState<AIUsageSummary | null>(null)
+  const [quota, setQuota] = useState<AIQuotaStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  /**
+   * Check the current month's usage against the configured quota.
+   * Returns { withinQuota, usedPercent, remaining, used, limit }.
+   */
+  const checkQuota = useCallback(async (): Promise<AIQuotaStatus | null> => {
+    if (!user?.id) return null
+
+    try {
+      // Read monthly quota from ai_generation_config
+      const { data: config } = await supabase
+        .from('ai_generation_config')
+        .select('monthly_ai_quota')
+        .eq('profile_id', user.id)
+        .single()
+
+      const limit = config?.monthly_ai_quota ?? 100
+
+      // Count this month's generations
+      const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+      const { count, error: countErr } = await supabase
+        .from('ai_usage_metrics')
+        .select('id', { count: 'exact', head: true })
+        .eq('profile_id', user.id)
+        .gte('created_at', monthStart.toISOString())
+
+      if (countErr) throw new Error(countErr.message)
+
+      const used = count ?? 0
+      const remaining = Math.max(0, limit - used)
+      const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
+      const withinQuota = used < limit
+
+      const status: AIQuotaStatus = { withinQuota, usedPercent, remaining, used, limit }
+      setQuota(status)
+      return status
+    } catch (err) {
+      console.error('Quota check failed:', err)
+      return null
+    }
+  }, [user?.id])
 
   const fetchUsage = useCallback(async () => {
     if (!user?.id || !canViewAIMetrics) {
@@ -104,6 +157,9 @@ export function useAIUsage(
       } else {
         setSummary(defaultSummary)
       }
+
+      // Also refresh quota status
+      await checkQuota()
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch AI usage'
       setError(message)
@@ -111,7 +167,7 @@ export function useAIUsage(
     } finally {
       setLoading(false)
     }
-  }, [user?.id, canViewAIMetrics, startDate, endDate])
+  }, [user?.id, canViewAIMetrics, startDate, endDate, checkQuota])
 
   useEffect(() => {
     fetchUsage()
@@ -120,9 +176,11 @@ export function useAIUsage(
   return {
     usage,
     summary,
+    quota,
     loading,
     error,
     refetch: fetchUsage,
+    checkQuota,
   }
 }
 
