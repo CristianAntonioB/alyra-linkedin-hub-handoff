@@ -79,51 +79,43 @@ export function usePost(postId: string | undefined) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    let isMounted = true
-
+  const fetchPost = useCallback(async () => {
     if (!postId) {
       setPost(null)
       setLoading(false)
       return
     }
 
-    const fetchPost = async () => {
-      setLoading(true)
-      setError(null)
+    setLoading(true)
+    setError(null)
 
-      const { data, error: fetchError } = await supabase
-        .from('posts')
-        .select(`
-          *,
-          content_pillar:content_pillars(*),
-          post_type:post_types(*),
-          growth_loop:growth_loop_stages(*),
-          owner:profiles!posts_owner_id_fkey(*),
-          approver:profiles!posts_approved_by_fkey(*)
-        `)
-        .eq('id', postId)
-        .single()
+    const { data, error: fetchError } = await supabase
+      .from('posts')
+      .select(`
+        *,
+        content_pillar:content_pillars(*),
+        post_type:post_types(*),
+        growth_loop:growth_loop_stages(*),
+        owner:profiles!posts_owner_id_fkey(*),
+        approver:profiles!posts_approved_by_fkey(*)
+      `)
+      .eq('id', postId)
+      .single()
 
-      if (!isMounted) return
-
-      if (fetchError) {
-        setError(fetchError.message)
-        setPost(null)
-      } else {
-        setPost(data as PostWithRelations)
-      }
-      setLoading(false)
+    if (fetchError) {
+      setError(fetchError.message)
+      setPost(null)
+    } else {
+      setPost(data as PostWithRelations)
     }
-
-    fetchPost()
-
-    return () => {
-      isMounted = false
-    }
+    setLoading(false)
   }, [postId])
 
-  return { post, loading, error }
+  useEffect(() => {
+    fetchPost()
+  }, [fetchPost])
+
+  return { post, loading, error, refetch: fetchPost }
 }
 
 export function useNext7DaysPosts() {

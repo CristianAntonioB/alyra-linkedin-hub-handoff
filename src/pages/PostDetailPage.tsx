@@ -6,11 +6,11 @@ import { usePost } from '@/hooks/usePosts'
 export function PostDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { post, loading, error } = usePost(id)
+  const { post, loading, error, refetch } = usePost(id)
 
   const handleUpdate = () => {
-    // Refresh the page to get updated data
-    window.location.reload()
+    // Refetch the post data without full page reload
+    refetch()
   }
 
   const handleDeleted = () => {

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight } from 'lucide-react'
+import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { PillarBadge } from '@/components/posts/PillarBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
+import { PostComments } from '@/components/posts/PostComments'
 import { useAuth } from '@/hooks/useAuth'
 import { deletePost } from '@/hooks/usePosts'
 import { formatDate, formatTime } from '@/lib/utils'
@@ -24,6 +25,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [showComments, setShowComments] = useState(false)
 
   if (!isOpen || !post) return null
 
@@ -171,6 +173,22 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
                 <p className="text-sm text-amber-700">{post.notes}</p>
               </div>
             )}
+
+            {/* Comments Section - Collapsible */}
+            <div className="border-t border-gray-200 pt-6">
+              <button
+                onClick={() => setShowComments(!showComments)}
+                className="flex items-center justify-between w-full text-left mb-4 hover:text-primary-600 transition-colors"
+              >
+                <h4 className="text-sm font-medium text-gray-900">Comments</h4>
+                {showComments ? (
+                  <ChevronUp className="h-4 w-4 text-gray-400" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-gray-400" />
+                )}
+              </button>
+              {showComments && <PostComments postId={post.id} />}
+            </div>
 
             {/* Delete Error */}
             {deleteError && (
