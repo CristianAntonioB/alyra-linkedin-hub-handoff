@@ -313,13 +313,18 @@ export async function createPost(post: PostInsertPayload) {
 }
 
 export async function updatePost(postId: string, updates: PostUpdatePayload) {
-  const { data, error } = await supabase
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error('Save timed out. Please check your connection and try again.')), 15000)
+  )
+
+  const request = supabase
     .from('posts')
     .update(updates)
     .eq('id', postId)
     .select()
     .single()
 
+  const { data, error } = await Promise.race([request, timeout])
   if (error) throw error
   return data
 }

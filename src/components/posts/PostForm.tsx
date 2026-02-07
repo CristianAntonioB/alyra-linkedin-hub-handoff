@@ -76,15 +76,26 @@ export function PostForm({ post, mode }: PostFormProps) {
           growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
         })
       } else if (post) {
-        await updatePost(post.id, {
+        // Only send changed fields to minimize trigger overhead and payload size
+        const castFormData = {
           ...formData,
           content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
           post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
           growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
-        })
+        }
+        const payload: Record<string, unknown> = {}
+        for (const [key, value] of Object.entries(castFormData)) {
+          if (key in post && (post as Record<string, unknown>)[key] !== value) {
+            payload[key] = value
+          }
+        }
+        if (Object.keys(payload).length > 0) {
+          await updatePost(post.id, payload as Parameters<typeof updatePost>[1])
+        }
       }
       navigate('/calendar')
     } catch (err) {
+      console.error('[PostForm] Save failed:', err)
       setError(err instanceof Error ? err.message : 'Failed to save post')
     } finally {
       setSaving(false)
