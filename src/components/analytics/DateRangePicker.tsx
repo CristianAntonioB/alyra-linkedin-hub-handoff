@@ -108,7 +108,7 @@ export function DateRangePicker({
           />
 
           {/* Dropdown */}
-          <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-gray-100 bg-white shadow-lg">
+          <div className="absolute right-0 z-20 mt-2 w-56 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-lg">
             <div className="p-2">
               {presets.map((preset) => (
                 <button
