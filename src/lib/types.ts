@@ -798,6 +798,21 @@ export type Database = {
           },
         ]
       }
+      // Knowledge Base table
+      knowledge_base_items: {
+        Row: KnowledgeBaseItem
+        Insert: KnowledgeBaseItemInsert & { id?: string; created_at?: string; updated_at?: string }
+        Update: KnowledgeBaseItemUpdate & { id?: string; created_at?: string; updated_at?: string }
+        Relationships: [
+          {
+            foreignKeyName: 'knowledge_base_items_created_by_fkey'
+            columns: ['created_by']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: {
@@ -1220,7 +1235,7 @@ export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | '
 // AI Usage Metrics Types (Phase 8)
 // ============================================
 
-export type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose'
+export type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url'
 
 export type AIUsageMetric = {
   id: string
@@ -1431,3 +1446,29 @@ export type CTATypeInfo = {
   exampleCopy: string
   bestFor: string
 }
+
+// ============================================
+// Knowledge Base Types (Phase 26)
+// ============================================
+
+export type KBItemType = 'text' | 'file' | 'image' | 'link'
+
+export type KnowledgeBaseItem = {
+  id: string
+  title: string
+  description: string | null
+  content_text: string | null
+  item_type: KBItemType
+  file_path: string | null
+  file_name: string | null
+  file_size: number | null
+  file_mime_type: string | null
+  tags: string[]
+  created_by: string
+  created_at: string
+  updated_at: string
+}
+
+export type KnowledgeBaseItemInsert = Omit<KnowledgeBaseItem, 'id' | 'created_at' | 'updated_at'>
+
+export type KnowledgeBaseItemUpdate = Partial<Omit<KnowledgeBaseItem, 'id' | 'created_by' | 'created_at' | 'updated_at'>>

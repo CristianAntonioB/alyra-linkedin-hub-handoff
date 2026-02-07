@@ -1,0 +1,304 @@
+import { useState, useMemo, useCallback } from 'react'
+import { Plus, Search, BookOpen, FileText, File, Image, Link2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { PageContainer } from '@/components/layout/PageContainer'
+import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
+import { deleteKBItem } from '@/services/knowledgeBase'
+import { KBItemCard } from '@/components/knowledgeBase/KBItemCard'
+import { KBItemEditor } from '@/components/knowledgeBase/KBItemEditor'
+import { KBItemViewer } from '@/components/knowledgeBase/KBItemViewer'
+import { KBTagFilter } from '@/components/knowledgeBase/KBTagFilter'
+import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
+
+type TypeFilter = 'all' | KBItemType
+
+const typeFilterOptions: { value: TypeFilter; label: string; icon: typeof FileText }[] = [
+  { value: 'all', label: 'All', icon: BookOpen },
+  { value: 'text', label: 'Text', icon: FileText },
+  { value: 'file', label: 'Files', icon: File },
+  { value: 'image', label: 'Images', icon: Image },
+  { value: 'link', label: 'Links', icon: Link2 },
+]
+
+export function KnowledgeBase() {
+  const { items, loading, error, refetch } = useKnowledgeBase()
+
+  // Local UI state
+  const [searchQuery, setSearchQuery] = useState('')
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
+  const [selectedTags, setSelectedTags] = useState<string[]>([])
+
+  // Modal state
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [editingItem, setEditingItem] = useState<KnowledgeBaseItem | null>(null)
+  const [viewingItem, setViewingItem] = useState<KnowledgeBaseItem | null>(null)
+  const [deleteConfirm, setDeleteConfirm] = useState<KnowledgeBaseItem | null>(null)
+  const [deleting, setDeleting] = useState(false)
+
+  // Client-side filtering
+  const filteredItems = useMemo(() => {
+    let result = items
+
+    // Type filter
+    if (typeFilter !== 'all') {
+      result = result.filter((item) => item.item_type === typeFilter)
+    }
+
+    // Tags filter
+    if (selectedTags.length > 0) {
+      result = result.filter((item) =>
+        selectedTags.every((tag) => item.tags.includes(tag))
+      )
+    }
+
+    // Search filter
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase()
+      result = result.filter(
+        (item) =>
+          item.title.toLowerCase().includes(query) ||
+          (item.description && item.description.toLowerCase().includes(query)) ||
+          item.tags.some((tag) => tag.toLowerCase().includes(query))
+      )
+    }
+
+    return result
+  }, [items, typeFilter, selectedTags, searchQuery])
+
+  // Handlers
+  const handleAdd = useCallback(() => {
+    setEditingItem(null)
+    setEditorOpen(true)
+  }, [])
+
+  const handleView = useCallback((item: KnowledgeBaseItem) => {
+    setViewingItem(item)
+  }, [])
+
+  const handleEdit = useCallback((item: KnowledgeBaseItem) => {
+    setViewingItem(null)
+    setEditingItem(item)
+    setEditorOpen(true)
+  }, [])
+
+  const handleEditorSave = useCallback(() => {
+    setEditorOpen(false)
+    setEditingItem(null)
+    refetch()
+  }, [refetch])
+
+  const handleEditorClose = useCallback(() => {
+    setEditorOpen(false)
+    setEditingItem(null)
+  }, [])
+
+  const handleDeleteRequest = useCallback((item: KnowledgeBaseItem) => {
+    setDeleteConfirm(item)
+  }, [])
+
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!deleteConfirm) return
+    setDeleting(true)
+    try {
+      await deleteKBItem(deleteConfirm.id, deleteConfirm.file_path)
+      setDeleteConfirm(null)
+      refetch()
+    } catch {
+      // Error is not surfaced to the user beyond the failed deletion
+    } finally {
+      setDeleting(false)
+    }
+  }, [deleteConfirm, refetch])
+
+  const handleViewEdit = useCallback(() => {
+    if (viewingItem) {
+      handleEdit(viewingItem)
+    }
+  }, [viewingItem, handleEdit])
+
+  // Loading skeleton
+  const renderSkeleton = () => (
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="animate-pulse bg-gray-100 rounded-xl h-52" />
+      ))}
+    </div>
+  )
+
+  // Empty state
+  const renderEmpty = () => (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+        <BookOpen className="h-8 w-8 text-gray-400" />
+      </div>
+      <h3 className="text-base font-medium text-gray-900 mb-1">No items yet</h3>
+      <p className="text-sm text-gray-500 mb-6 max-w-sm">
+        Add your first knowledge base item to start building context for AI-powered content creation.
+      </p>
+      <button
+        onClick={handleAdd}
+        className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 inline-flex items-center gap-2"
+      >
+        <Plus className="h-4 w-4" />
+        Add Item
+      </button>
+    </div>
+  )
+
+  // Filtered empty state (items exist but nothing matches filters)
+  const renderFilteredEmpty = () => (
+    <div className="flex flex-col items-center justify-center py-16 text-center">
+      <div className="h-16 w-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
+        <Search className="h-8 w-8 text-gray-400" />
+      </div>
+      <h3 className="text-base font-medium text-gray-900 mb-1">No matching items</h3>
+      <p className="text-sm text-gray-500">
+        Try adjusting your search or filters.
+      </p>
+    </div>
+  )
+
+  return (
+    <PageContainer
+      title="Knowledge Base"
+      subtitle="Upload stories, brand assets, and context for AI-powered content creation"
+      actions={
+        <button
+          onClick={handleAdd}
+          className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 inline-flex items-center gap-2"
+        >
+          <Plus className="h-4 w-4" />
+          Add Item
+        </button>
+      }
+    >
+      <div className="space-y-5">
+        {/* Search + type filter */}
+        <div className="flex flex-col sm:flex-row gap-4">
+          {/* Search bar */}
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search knowledge base..."
+              className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500 text-sm"
+            />
+          </div>
+
+          {/* Type filter buttons */}
+          <div className="flex gap-1 shrink-0">
+            {typeFilterOptions.map((opt) => {
+              const Icon = opt.icon
+              const isActive = typeFilter === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  onClick={() => setTypeFilter(opt.value)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg border transition-colors',
+                    isActive
+                      ? 'bg-primary-50 text-primary-700 border-primary-300'
+                      : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span className="hidden sm:inline">{opt.label}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Tag filter */}
+        <KBTagFilter
+          items={items}
+          selectedTags={selectedTags}
+          onTagsChange={setSelectedTags}
+        />
+
+        {/* Error state */}
+        {error && (
+          <div className="rounded-lg bg-red-50 border border-red-200 px-4 py-3">
+            <p className="text-sm text-red-700">{error}</p>
+          </div>
+        )}
+
+        {/* Content area */}
+        {loading ? (
+          renderSkeleton()
+        ) : items.length === 0 ? (
+          renderEmpty()
+        ) : filteredItems.length === 0 ? (
+          renderFilteredEmpty()
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredItems.map((item) => (
+              <KBItemCard
+                key={item.id}
+                item={item}
+                onView={handleView}
+                onEdit={handleEdit}
+                onDelete={handleDeleteRequest}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Editor modal */}
+      {editorOpen && (
+        <KBItemEditor
+          item={editingItem}
+          onSave={handleEditorSave}
+          onClose={handleEditorClose}
+        />
+      )}
+
+      {/* Viewer modal */}
+      {viewingItem && (
+        <KBItemViewer
+          item={viewingItem}
+          onClose={() => setViewingItem(null)}
+          onEdit={handleViewEdit}
+        />
+      )}
+
+      {/* Delete confirmation dialog */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => !deleting && setDeleteConfirm(null)}
+          />
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
+            <h3 className="text-lg font-medium text-gray-900 mb-2">Delete Item</h3>
+            <p className="text-sm text-gray-600 mb-6">
+              Are you sure you want to delete &ldquo;{deleteConfirm.title}&rdquo;? This action cannot be undone.
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                disabled={deleting}
+                className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                disabled={deleting}
+                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 inline-flex items-center gap-2"
+              >
+                {deleting && (
+                  <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                )}
+                {deleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </PageContainer>
+  )
+}

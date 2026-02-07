@@ -212,7 +212,8 @@ export async function generateHooks(
   profileId: string,
   topic: string,
   pillar: string,
-  count: number = 5
+  count: number = 5,
+  kbContext?: string
 ): Promise<GenerateArrayResult | null> {
   const config = await getAIConfig(profileId)
 
@@ -230,6 +231,7 @@ export async function generateHooks(
       topic,
       pillar,
       count,
+      ...(kbContext ? { kbContext } : {}),
     })
 
     return {
@@ -249,7 +251,8 @@ export async function generateCTAs(
   profileId: string,
   topic: string,
   ctaType: string,
-  count: number = 3
+  count: number = 3,
+  kbContext?: string
 ): Promise<GenerateArrayResult | null> {
   const config = await getAIConfig(profileId)
 
@@ -267,6 +270,7 @@ export async function generateCTAs(
       topic,
       ctaType,
       count,
+      ...(kbContext ? { kbContext } : {}),
     })
 
     return {
@@ -275,6 +279,79 @@ export async function generateCTAs(
     }
   } catch (error) {
     console.error('AI CTA generation failed:', error)
+    throw error
+  }
+}
+
+/**
+ * Extract and summarize URL content for use as AI context
+ */
+export async function extractURLContext(
+  profileId: string,
+  url: string
+): Promise<GenerateContentResult | null> {
+  const config = await getAIConfig(profileId)
+  if (!isAIConfigured(config)) return null
+  try {
+    const result = await callAIEdgeFunction<{
+      success: boolean
+      content: string
+      usage: AIUsageMetrics
+    }>({ action: 'extract_url', url })
+    return { content: result.content, usage: result.usage }
+  } catch (error) {
+    console.error('URL context extraction failed:', error)
+    throw error
+  }
+}
+
+/**
+ * Generate content with optional knowledge base context and refinement support
+ */
+export async function generateContentWithContext(
+  profileId: string,
+  params: {
+    topic: string
+    pillar?: string
+    postType?: string
+    kbContext?: string
+    existingContent?: string
+  }
+): Promise<GenerateContentResult | null> {
+  const config = await getAIConfig(profileId)
+  if (!isAIConfigured(config)) return null
+
+  const promptParts: string[] = []
+
+  if (params.existingContent) {
+    promptParts.push(`Improve and refine this LinkedIn post about "${params.topic}":\n\n${params.existingContent}`)
+  } else {
+    promptParts.push(`Write a compelling LinkedIn post about "${params.topic}".`)
+  }
+
+  if (params.pillar) promptParts.push(`Content pillar: ${params.pillar}`)
+  if (params.postType) promptParts.push(`Post type: ${params.postType}`)
+
+  if (!params.existingContent) {
+    promptParts.push('Include a strong hook as the first line, engaging body with clear value, and end with a relevant CTA.')
+  } else {
+    promptParts.push('Provide the improved version only.')
+  }
+
+  try {
+    const result = await callAIEdgeFunction<{
+      success: boolean
+      content: string
+      usage: AIUsageMetrics
+    }>({
+      action: 'content',
+      promptTemplate: promptParts.join('\n'),
+      variables: {},
+      kbContext: params.kbContext || undefined,
+    })
+    return { content: result.content, usage: result.usage }
+  } catch (error) {
+    console.error('Content generation with context failed:', error)
     throw error
   }
 }

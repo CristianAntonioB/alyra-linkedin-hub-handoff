@@ -8,5 +8,7 @@ export {
   generateCTAs,
   generateRepurpose,
   checkAIQuota,
+  extractURLContext,
+  generateContentWithContext,
   type AIConfigStatus,
 } from './aiService'

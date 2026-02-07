@@ -4,7 +4,7 @@ import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 
-type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose'
+type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url'
 type AIProvider = 'openai' | 'anthropic'
 
 interface AIConfig {
@@ -24,6 +24,8 @@ interface GenerateContentRequest {
   originalContent?: string
   targetFormat?: 'carousel' | 'video_script' | 'thread' | 'newsletter' | 'blog'
   count?: number
+  url?: string
+  kbContext?: string
 }
 
 interface OpenAIResponse {
@@ -71,18 +73,22 @@ function buildPrompt(template: string, variables: Record<string, string>): strin
 }
 
 function getDefaultPromptForAction(action: AIAction, params: GenerateContentRequest): string {
+  const contextSuffix = params.kbContext
+    ? `\n\nAdditional context from the knowledge base:\n${params.kbContext}`
+    : ''
+
   switch (action) {
     case 'hooks':
       return `Generate ${params.count || 5} different attention-grabbing hooks for a LinkedIn post about "${params.topic}".
 The content pillar is "${params.pillar}".
 Each hook should be under 15 words and create curiosity or emotional resonance.
-Return only the hooks, one per line, numbered 1-${params.count || 5}.`
+Return only the hooks, one per line, numbered 1-${params.count || 5}.${contextSuffix}`
 
     case 'ctas':
       return `Generate ${params.count || 3} different calls-to-action for a LinkedIn post about "${params.topic}".
 The CTA type should be "${params.ctaType}".
 Make them specific, action-oriented, and compelling.
-Return only the CTAs, one per line, numbered 1-${params.count || 3}.`
+Return only the CTAs, one per line, numbered 1-${params.count || 3}.${contextSuffix}`
 
     case 'repurpose':
       return `Transform this LinkedIn post into a ${params.targetFormat} format:
@@ -93,10 +99,12 @@ ${params.originalContent}
 ${getFormatInstructions(params.targetFormat)}`
 
     case 'content':
-    default:
-      return params.promptTemplate
+    default: {
+      const basePrompt = params.promptTemplate
         ? buildPrompt(params.promptTemplate, params.variables || {})
         : `Write a LinkedIn post about "${params.topic}" for the "${params.pillar}" content pillar.`
+      return `${basePrompt}${contextSuffix}`
+    }
   }
 }
 
@@ -253,6 +261,30 @@ function parseArrayResponse(content: string, expectedCount: number): string[] {
   return items.length > 0 ? items : [content]
 }
 
+async function extractURLContent(url: string): Promise<string> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 5000)
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'Alyra-LinkedIn-Hub/1.0' },
+    })
+    clearTimeout(timeout)
+    if (!response.ok) throw new Error(`Failed to fetch URL: ${response.status}`)
+    const html = await response.text()
+    return html
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .substring(0, 3000)
+  } catch (err) {
+    clearTimeout(timeout)
+    throw new Error(`URL extraction failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+  }
+}
+
 serve(async (req) => {
   // Handle CORS preflight and origin validation
   const corsCheck = handleCorsPreflightOrReject(req)
@@ -295,8 +327,8 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({})) as GenerateContentRequest
     const { action } = body
 
-    if (!action || !['content', 'hooks', 'ctas', 'repurpose'].includes(action)) {
-      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose' }, corsHeaders)
+    if (!action || !['content', 'hooks', 'ctas', 'repurpose', 'extract_url'].includes(action)) {
+      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose, extract_url' }, corsHeaders)
     }
 
     // Fetch AI configuration
@@ -317,6 +349,45 @@ serve(async (req) => {
 
     if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'anthropic') {
       return jsonResponse(400, { success: false, error: 'Invalid AI provider. Must be openai or anthropic.' }, corsHeaders)
+    }
+
+    // Handle extract_url action separately
+    if (action === 'extract_url') {
+      if (!body.url) {
+        return jsonResponse(400, { success: false, error: 'URL is required for extract_url action' }, corsHeaders)
+      }
+      const urlText = await extractURLContent(body.url)
+      const summaryPrompt = `Summarize the following webpage content for use as context when writing a LinkedIn post. Focus on the key ideas, data points, and quotable insights. Be concise (200-300 words max):\n\n${urlText}`
+
+      let urlResult: { content: string; inputTokens: number; outputTokens: number }
+      if (aiConfig.provider === 'openai') {
+        urlResult = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, summaryPrompt)
+      } else {
+        urlResult = await callAnthropic(aiConfig.api_key_encrypted, aiConfig.model_preference, summaryPrompt)
+      }
+
+      const urlCostCents = estimateCostCents(aiConfig.provider, aiConfig.model_preference, urlResult.inputTokens, urlResult.outputTokens)
+
+      await supabaseAdmin.from('ai_usage_metrics').insert({
+        profile_id: profileId,
+        provider: aiConfig.provider,
+        model: aiConfig.model_preference,
+        action,
+        input_tokens: urlResult.inputTokens,
+        output_tokens: urlResult.outputTokens,
+        estimated_cost_cents: urlCostCents,
+        metadata: { url: body.url },
+      })
+
+      return jsonResponse(200, {
+        success: true,
+        content: urlResult.content,
+        usage: {
+          inputTokens: urlResult.inputTokens,
+          outputTokens: urlResult.outputTokens,
+          estimatedCostCents: urlCostCents,
+        },
+      }, corsHeaders)
     }
 
     // Build the prompt

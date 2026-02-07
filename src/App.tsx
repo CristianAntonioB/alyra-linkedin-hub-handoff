@@ -47,6 +47,9 @@ const Repurpose = lazy(() =>
 const ContentTools = lazy(() =>
   import('@/pages/ContentTools').then((module) => ({ default: module.ContentTools }))
 )
+const KnowledgeBase = lazy(() =>
+  import('@/pages/KnowledgeBase').then((module) => ({ default: module.KnowledgeBase }))
+)
 
 // Phase 7 pages
 const AuditLog = lazy(() =>
@@ -224,6 +227,16 @@ function App() {
           element={
             <ProtectedRoute>
               <ContentTools />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Knowledge Base */}
+        <Route
+          path="/knowledge-base"
+          element={
+            <ProtectedRoute>
+              <KnowledgeBase />
             </ProtectedRoute>
           }
         />

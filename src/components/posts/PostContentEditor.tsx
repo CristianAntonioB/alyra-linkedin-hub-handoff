@@ -9,10 +9,11 @@
  */
 
 import { useState } from 'react'
-import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3 } from 'lucide-react'
+import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { PostPreview } from '@/components/posts/PostPreview'
 import { ContentQualityPanel } from '@/components/posts/ContentQualityPanel'
+import { AIAssistantPanel } from '@/components/posts/AIAssistantPanel'
 import {
   useHashtagSuggestions,
   useHashtagAnalysis,
@@ -31,6 +32,10 @@ interface PostContentEditorProps {
   authorTitle?: string
   authorAvatar?: string
   disabled?: boolean
+  topic?: string
+  pillarName?: string
+  postTypeName?: string
+  draftLink?: string
 }
 
 export function PostContentEditor({
@@ -43,10 +48,15 @@ export function PostContentEditor({
   authorTitle,
   authorAvatar,
   disabled = false,
+  topic,
+  pillarName,
+  postTypeName,
+  draftLink,
 }: PostContentEditorProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
   const [showQualityPanel, setShowQualityPanel] = useState(false)
+  const [showAIPanel, setShowAIPanel] = useState(false)
 
   // Content quality analysis
   const qualityScore = useContentQuality(hook, content, ctaType)
@@ -103,8 +113,29 @@ export function PostContentEditor({
           <button
             type="button"
             onClick={() => {
+              setShowAIPanel(!showAIPanel)
+              if (!showAIPanel) {
+                setShowQualityPanel(false)
+                setShowHashtagPanel(false)
+              }
+            }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              showAIPanel
+                ? 'bg-amber-100 text-amber-700'
+                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            AI Assist
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setShowQualityPanel(!showQualityPanel)
-              if (!showQualityPanel) setShowHashtagPanel(false)
+              if (!showQualityPanel) {
+                setShowHashtagPanel(false)
+                setShowAIPanel(false)
+              }
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               showQualityPanel
@@ -132,7 +163,10 @@ export function PostContentEditor({
             type="button"
             onClick={() => {
               setShowHashtagPanel(!showHashtagPanel)
-              if (!showHashtagPanel) setShowQualityPanel(false)
+              if (!showHashtagPanel) {
+                setShowQualityPanel(false)
+                setShowAIPanel(false)
+              }
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               showHashtagPanel
@@ -162,7 +196,7 @@ export function PostContentEditor({
       {/* Main Content Area */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Editor/Preview */}
-        <div className={(showHashtagPanel || showQualityPanel) ? 'lg:col-span-2' : 'lg:col-span-3'}>
+        <div className={(showHashtagPanel || showQualityPanel || showAIPanel) ? 'lg:col-span-2' : 'lg:col-span-3'}>
           {mode === 'edit' ? (
             <div className="space-y-4">
               {/* Hook Editor */}
@@ -298,6 +332,28 @@ export function PostContentEditor({
                 </p>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* AI Assistant Panel */}
+        {showAIPanel && (
+          <div className="lg:col-span-1">
+            <AIAssistantPanel
+              topic={topic ?? ''}
+              pillarName={pillarName ?? ''}
+              postTypeName={postTypeName ?? ''}
+              ctaType={ctaType ?? 'Question'}
+              draftLink={draftLink ?? ''}
+              existingHook={hook}
+              existingContent={content}
+              onInsertHook={onHookChange}
+              onInsertContent={onContentChange}
+              onInsertFullPost={(newHook, newBody) => {
+                onHookChange(newHook)
+                onContentChange(newBody)
+              }}
+              disabled={disabled}
+            />
           </div>
         )}
       </div>

@@ -167,6 +167,18 @@ export function PostForm({ post, mode }: PostFormProps) {
               ctaType={formData.cta_type || undefined}
               authorName={profile?.name}
               disabled={false}
+              topic={formData.topic}
+              pillarName={
+                formData.content_pillar_id
+                  ? contentPillars.find(p => p.id === Number(formData.content_pillar_id))?.name || ''
+                  : ''
+              }
+              postTypeName={
+                formData.post_type_id
+                  ? postTypes.find(t => t.id === Number(formData.post_type_id))?.name || ''
+                  : ''
+              }
+              draftLink={formData.draft_link || ''}
             />
           </div>
 

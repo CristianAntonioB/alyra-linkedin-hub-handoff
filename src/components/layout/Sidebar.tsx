@@ -9,6 +9,7 @@ import {
   Users,
   Recycle,
   Sparkles,
+  BookOpen,
   Shield,
   Settings,
   Plus,
@@ -25,6 +26,7 @@ const navigation = [
   { name: 'Leads', href: '/leads', icon: Users },
   { name: 'Repurpose', href: '/repurpose', icon: Recycle },
   { name: 'Content Tools', href: '/content-tools', icon: Sparkles },
+  { name: 'Knowledge Base', href: '/knowledge-base', icon: BookOpen },
 ]
 
 export function Sidebar() {
