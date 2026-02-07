@@ -158,7 +158,7 @@ export function DateRangePicker({
             {/* Custom date inputs */}
             <div className="border-t border-gray-100 p-3">
               <p className="mb-2 text-xs font-medium text-gray-500">Custom range</p>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <input
                   type="date"
                   value={format(value.from, 'yyyy-MM-dd')}
