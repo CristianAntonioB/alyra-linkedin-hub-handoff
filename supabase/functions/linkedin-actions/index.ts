@@ -1,10 +1,8 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
+import { createErrorResponse } from '../_shared/errors.ts'
+import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 
 type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled'
 
@@ -57,7 +55,7 @@ interface ProcessScheduledPostsResult {
 // are unknown in this repository context. Keep this client permissive for edge checks.
 type SupabaseEdgeClient = any
 
-function jsonResponse(status: number, body: Record<string, unknown>) {
+function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -481,9 +479,12 @@ async function syncAnalytics(
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  // Handle CORS preflight and origin validation
+  const corsCheck = handleCorsPreflightOrReject(req)
+  if (corsCheck) return corsCheck
+
+  const origin = req.headers.get('Origin')
+  const corsHeaders = getCorsHeaders(origin)
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -492,10 +493,10 @@ serve(async (req) => {
     const authHeader = req.headers.get('Authorization')
 
     if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
-      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' })
+      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' }, corsHeaders)
     }
     if (!authHeader) {
-      return jsonResponse(401, { success: false, error: 'Missing authorization header.' })
+      return jsonResponse(401, { success: false, error: 'Missing authorization header.' }, corsHeaders)
     }
 
     const supabaseUser: SupabaseEdgeClient = createClient(supabaseUrl, supabaseAnonKey, {
@@ -509,28 +510,35 @@ serve(async (req) => {
 
     const { data: userData, error: userError } = await supabaseUser.auth.getUser()
     if (userError || !userData.user) {
-      return jsonResponse(401, { success: false, error: 'Unauthorized request.' })
+      return jsonResponse(401, { success: false, error: 'Unauthorized request.' }, corsHeaders)
+    }
+
+    const profileId = userData.user.id
+
+    // Rate limiting
+    const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['linkedin-actions'])
+    if (!rateLimitResult.allowed) {
+      return createRateLimitResponse(rateLimitResult.resetAt, corsHeaders)
     }
 
     const body = await req.json().catch(() => ({}))
     const action = body.action as Action | undefined
-    const profileId = userData.user.id
 
     if (!action) {
-      return jsonResponse(400, { success: false, error: 'Missing action.' })
+      return jsonResponse(400, { success: false, error: 'Missing action.' }, corsHeaders)
     }
 
     let connection = await ensureConnection(profileId, supabaseAdmin)
 
     if (action === 'sync_analytics') {
       const result = await syncAnalytics(profileId, connection, supabaseAdmin)
-      return jsonResponse(200, { success: result.success, result })
+      return jsonResponse(200, { success: result.success, result }, corsHeaders)
     }
 
     if (action === 'publish_now') {
       const postId = typeof body.postId === 'string' ? body.postId : ''
       if (!postId) {
-        return jsonResponse(400, { success: false, error: 'Missing postId.' })
+        return jsonResponse(400, { success: false, error: 'Missing postId.' }, corsHeaders)
       }
 
       const { data: post, error: postError } = await supabaseAdmin
@@ -541,7 +549,7 @@ serve(async (req) => {
         .single()
 
       if (postError || !post) {
-        return jsonResponse(404, { success: false, error: 'Post not found or access denied.' })
+        return jsonResponse(404, { success: false, error: 'Post not found or access denied.' }, corsHeaders)
       }
 
       if (isTokenExpired(connection.token_expires_at)) {
@@ -549,7 +557,7 @@ serve(async (req) => {
       }
 
       const result = await publishSinglePost(profileId, post, connection, supabaseAdmin)
-      return jsonResponse(result.success ? 200 : 400, { success: result.success, result, error: result.error })
+      return jsonResponse(result.success ? 200 : 400, { success: result.success, result, error: result.error }, corsHeaders)
     }
 
     if (action === 'process_scheduled') {
@@ -566,7 +574,7 @@ serve(async (req) => {
         .not('linkedin_post_content', 'is', null)
 
       if (postsError) {
-        return jsonResponse(500, { success: false, error: postsError.message })
+        return jsonResponse(500, { success: false, error: postsError.message }, corsHeaders)
       }
 
       const now = new Date()
@@ -600,12 +608,11 @@ serve(async (req) => {
         }
       }
 
-      return jsonResponse(200, { success: true, result })
+      return jsonResponse(200, { success: true, result }, corsHeaders)
     }
 
-    return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` })
+    return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` }, corsHeaders)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unhandled server error.'
-    return jsonResponse(500, { success: false, error: message })
+    return createErrorResponse(500, error, corsHeaders)
   }
 })

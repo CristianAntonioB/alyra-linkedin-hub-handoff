@@ -1,10 +1,8 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
+import { createErrorResponse } from '../_shared/errors.ts'
+import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 
 type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose'
 type AIProvider = 'openai' | 'anthropic'
@@ -54,7 +52,7 @@ interface AnthropicResponse {
   }
 }
 
-function jsonResponse(status: number, body: Record<string, unknown>) {
+function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -256,9 +254,12 @@ function parseArrayResponse(content: string, expectedCount: number): string[] {
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  // Handle CORS preflight and origin validation
+  const corsCheck = handleCorsPreflightOrReject(req)
+  if (corsCheck) return corsCheck
+
+  const origin = req.headers.get('Origin')
+  const corsHeaders = getCorsHeaders(origin)
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
@@ -267,10 +268,10 @@ serve(async (req) => {
     const authHeader = req.headers.get('Authorization')
 
     if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
-      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' })
+      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' }, corsHeaders)
     }
     if (!authHeader) {
-      return jsonResponse(401, { success: false, error: 'Missing authorization header.' })
+      return jsonResponse(401, { success: false, error: 'Missing authorization header.' }, corsHeaders)
     }
 
     const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
@@ -280,15 +281,22 @@ serve(async (req) => {
 
     const { data: userData, error: userError } = await supabaseUser.auth.getUser()
     if (userError || !userData.user) {
-      return jsonResponse(401, { success: false, error: 'Unauthorized request.' })
+      return jsonResponse(401, { success: false, error: 'Unauthorized request.' }, corsHeaders)
     }
 
     const profileId = userData.user.id
+
+    // Rate limiting (AI generation is resource-intensive)
+    const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['ai-generate'])
+    if (!rateLimitResult.allowed) {
+      return createRateLimitResponse(rateLimitResult.resetAt, corsHeaders)
+    }
+
     const body = await req.json().catch(() => ({})) as GenerateContentRequest
     const { action } = body
 
     if (!action || !['content', 'hooks', 'ctas', 'repurpose'].includes(action)) {
-      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose' })
+      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose' }, corsHeaders)
     }
 
     // Fetch AI configuration
@@ -299,16 +307,16 @@ serve(async (req) => {
       .single()
 
     if (configError || !config) {
-      return jsonResponse(400, { success: false, error: 'AI is not configured. Please set up your AI provider in Settings.' })
+      return jsonResponse(400, { success: false, error: 'AI is not configured. Please set up your AI provider in Settings.' }, corsHeaders)
     }
 
     const aiConfig = config as AIConfig
     if (!aiConfig.is_enabled || !aiConfig.api_key_encrypted) {
-      return jsonResponse(400, { success: false, error: 'AI is not enabled or API key is missing. Please configure in Settings.' })
+      return jsonResponse(400, { success: false, error: 'AI is not enabled or API key is missing. Please configure in Settings.' }, corsHeaders)
     }
 
     if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'anthropic') {
-      return jsonResponse(400, { success: false, error: 'Invalid AI provider. Must be openai or anthropic.' })
+      return jsonResponse(400, { success: false, error: 'Invalid AI provider. Must be openai or anthropic.' }, corsHeaders)
     }
 
     // Build the prompt
@@ -352,7 +360,7 @@ serve(async (req) => {
           outputTokens: result.outputTokens,
           estimatedCostCents: costCents,
         },
-      })
+      }, corsHeaders)
     }
 
     return jsonResponse(200, {
@@ -363,11 +371,9 @@ serve(async (req) => {
         outputTokens: result.outputTokens,
         estimatedCostCents: costCents,
       },
-    })
+    }, corsHeaders)
 
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unhandled server error.'
-    console.error('AI generation error:', message)
-    return jsonResponse(500, { success: false, error: message })
+    return createErrorResponse(500, error, corsHeaders)
   }
 })

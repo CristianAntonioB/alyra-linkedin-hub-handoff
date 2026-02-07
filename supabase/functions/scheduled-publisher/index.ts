@@ -10,11 +10,8 @@
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-}
+import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
+import { createErrorResponse } from '../_shared/errors.ts'
 
 interface LinkedInConnectionRow {
   id: string
@@ -44,7 +41,7 @@ interface PublishResult {
 
 type SupabaseEdgeClient = ReturnType<typeof createClient>
 
-function jsonResponse(status: number, body: Record<string, unknown>) {
+function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -257,16 +254,19 @@ async function publishPost(
 }
 
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders })
-  }
+  // Handle CORS preflight and origin validation
+  const corsCheck = handleCorsPreflightOrReject(req)
+  if (corsCheck) return corsCheck
+
+  const origin = req.headers.get('Origin')
+  const corsHeaders = getCorsHeaders(origin)
 
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
     if (!supabaseUrl || !serviceRoleKey) {
-      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' })
+      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' }, corsHeaders)
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
@@ -279,7 +279,7 @@ serve(async (req) => {
         message: 'No team LinkedIn connection configured.',
         processed: 0,
         results: [],
-      })
+      }, corsHeaders)
     }
 
     // Refresh token if expired
@@ -292,7 +292,7 @@ serve(async (req) => {
           error: refreshError instanceof Error ? refreshError.message : 'Failed to refresh token',
           processed: 0,
           results: [],
-        })
+        }, corsHeaders)
       }
     }
 
@@ -305,7 +305,7 @@ serve(async (req) => {
       .not('linkedin_post_content', 'is', null)
 
     if (postsError) {
-      return jsonResponse(500, { success: false, error: postsError.message })
+      return jsonResponse(500, { success: false, error: postsError.message }, corsHeaders)
     }
 
     if (!scheduledPosts || scheduledPosts.length === 0) {
@@ -314,7 +314,7 @@ serve(async (req) => {
         message: 'No posts ready for publishing.',
         processed: 0,
         results: [],
-      })
+      }, corsHeaders)
     }
 
     // Filter for posts whose scheduled time has passed
@@ -332,7 +332,7 @@ serve(async (req) => {
         message: 'No posts due for publishing yet.',
         processed: 0,
         results: [],
-      })
+      }, corsHeaders)
     }
 
     // Publish each ready post
@@ -356,9 +356,8 @@ serve(async (req) => {
       succeeded,
       failed,
       results,
-    })
+    }, corsHeaders)
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unhandled server error.'
-    return jsonResponse(500, { success: false, error: message })
+    return createErrorResponse(500, error, corsHeaders)
   }
 })
