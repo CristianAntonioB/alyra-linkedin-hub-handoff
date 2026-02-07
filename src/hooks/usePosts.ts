@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '@/lib/supabase'
 import type {
   Database,
@@ -79,6 +79,7 @@ export function usePost(postId: string | undefined) {
   const [post, setPost] = useState<PostWithRelations | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const hasFetchedRef = useRef(false)
 
   const fetchPost = useCallback(async () => {
     if (!postId) {
@@ -87,7 +88,10 @@ export function usePost(postId: string | undefined) {
       return
     }
 
-    setLoading(true)
+    // Only show full loading spinner on initial fetch, not on refetch
+    if (!hasFetchedRef.current) {
+      setLoading(true)
+    }
     setError(null)
 
     const { data, error: fetchError } = await supabase
@@ -110,9 +114,11 @@ export function usePost(postId: string | undefined) {
       setPost(data as PostWithRelations)
     }
     setLoading(false)
+    hasFetchedRef.current = true
   }, [postId])
 
   useEffect(() => {
+    hasFetchedRef.current = false
     fetchPost()
   }, [fetchPost])
 

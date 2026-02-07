@@ -36,6 +36,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [publishToLinkedIn, setPublishToLinkedIn] = useState(true)
   const [publishError, setPublishError] = useState<string | null>(null)
   const [statusHistory, setStatusHistory] = useState<StatusHistoryEntry[]>([])
+  const [showSendBackForm, setShowSendBackForm] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -61,7 +62,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       }
     }
     fetchHistory()
-  }, [post.id])
+  }, [post.id, post.status])
 
   const optimisticCallbacks = {
     onOptimisticUpdate: (s: PostStatus) => setOptimisticStatus(s),
@@ -169,6 +170,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: sendBackFeedback, ...optimisticCallbacks })
       setSendBackFeedback('')
+      setShowSendBackForm(false)
       onUpdate()
     } catch (err) {
       console.error('Failed to send back:', err)
@@ -466,16 +468,13 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               {canApprovePost && (
                 <div className="pt-3 border-t border-gray-200">
                   <button
-                    onClick={() => {
-                      const el = document.getElementById('sendback-feedback-approved')
-                      if (el) el.classList.toggle('hidden')
-                    }}
+                    onClick={() => setShowSendBackForm(prev => !prev)}
                     className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Send Back for Changes
                   </button>
-                  <div id="sendback-feedback-approved" className="hidden mt-3 space-y-2">
+                  {showSendBackForm && <div className="mt-3 space-y-2">
                     <textarea
                       value={sendBackFeedback}
                       onChange={(e) => setSendBackFeedback(e.target.value)}
@@ -490,7 +489,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                     >
                       Confirm Send Back
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
             </div>
@@ -510,16 +509,13 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               {canApprovePost && !post.linkedin_post_urn && (
                 <div className="pt-3 border-t border-gray-200">
                   <button
-                    onClick={() => {
-                      const el = document.getElementById('sendback-feedback-scheduled')
-                      if (el) el.classList.toggle('hidden')
-                    }}
+                    onClick={() => setShowSendBackForm(prev => !prev)}
                     className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
                   >
                     <RotateCcw className="h-4 w-4" />
                     Send Back for Changes
                   </button>
-                  <div id="sendback-feedback-scheduled" className="hidden mt-3 space-y-2">
+                  {showSendBackForm && <div className="mt-3 space-y-2">
                     <textarea
                       value={sendBackFeedback}
                       onChange={(e) => setSendBackFeedback(e.target.value)}
@@ -534,7 +530,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                     >
                       Confirm Send Back
                     </button>
-                  </div>
+                  </div>}
                 </div>
               )}
 

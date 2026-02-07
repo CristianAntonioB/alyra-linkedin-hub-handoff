@@ -18,7 +18,7 @@ export function PostDetailPage() {
     navigate('/calendar')
   }
 
-  if (loading) {
+  if (loading && !post) {
     return (
       <PageContainer title="Loading...">
         <div className="flex items-center justify-center p-12">
