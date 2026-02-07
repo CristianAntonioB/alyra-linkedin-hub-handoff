@@ -23,3 +23,7 @@ npm-debug.log*
 
 # Local Supabase
 .supabase/
+supabase/.temp/
+
+# Claude Code skills (downloaded templates)
+.claude/skills/

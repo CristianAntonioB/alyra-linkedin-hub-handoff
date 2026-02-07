@@ -1,0 +1,373 @@
+import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose'
+type AIProvider = 'openai' | 'anthropic'
+
+interface AIConfig {
+  provider: AIProvider
+  api_key_encrypted: string
+  model_preference: string
+  is_enabled: boolean
+}
+
+interface GenerateContentRequest {
+  action: AIAction
+  promptTemplate?: string
+  variables?: Record<string, string>
+  topic?: string
+  pillar?: string
+  ctaType?: string
+  originalContent?: string
+  targetFormat?: 'carousel' | 'video_script' | 'thread' | 'newsletter' | 'blog'
+  count?: number
+}
+
+interface OpenAIResponse {
+  id: string
+  choices: Array<{
+    message: {
+      content: string
+    }
+  }>
+  usage: {
+    prompt_tokens: number
+    completion_tokens: number
+    total_tokens: number
+  }
+}
+
+interface AnthropicResponse {
+  id: string
+  content: Array<{
+    type: string
+    text: string
+  }>
+  usage: {
+    input_tokens: number
+    output_tokens: number
+  }
+}
+
+function jsonResponse(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      ...corsHeaders,
+      'Content-Type': 'application/json',
+    },
+  })
+}
+
+function buildPrompt(template: string, variables: Record<string, string>): string {
+  let prompt = template
+  for (const [key, value] of Object.entries(variables)) {
+    prompt = prompt.replace(new RegExp(`{{${key}}}`, 'g'), value)
+  }
+  return prompt
+}
+
+function getDefaultPromptForAction(action: AIAction, params: GenerateContentRequest): string {
+  switch (action) {
+    case 'hooks':
+      return `Generate ${params.count || 5} different attention-grabbing hooks for a LinkedIn post about "${params.topic}".
+The content pillar is "${params.pillar}".
+Each hook should be under 15 words and create curiosity or emotional resonance.
+Return only the hooks, one per line, numbered 1-${params.count || 5}.`
+
+    case 'ctas':
+      return `Generate ${params.count || 3} different calls-to-action for a LinkedIn post about "${params.topic}".
+The CTA type should be "${params.ctaType}".
+Make them specific, action-oriented, and compelling.
+Return only the CTAs, one per line, numbered 1-${params.count || 3}.`
+
+    case 'repurpose':
+      return `Transform this LinkedIn post into a ${params.targetFormat} format:
+
+Original post:
+${params.originalContent}
+
+${getFormatInstructions(params.targetFormat)}`
+
+    case 'content':
+    default:
+      return params.promptTemplate
+        ? buildPrompt(params.promptTemplate, params.variables || {})
+        : `Write a LinkedIn post about "${params.topic}" for the "${params.pillar}" content pillar.`
+  }
+}
+
+function getFormatInstructions(format: string | undefined): string {
+  switch (format) {
+    case 'carousel':
+      return `Create a 6-8 slide carousel outline:
+- Slide 1: Hook with a bold statement
+- Slides 2-6: One key point per slide with supporting detail
+- Final slide: Clear CTA
+Format: "Slide N: [title] - [content]"`
+
+    case 'video_script':
+      return `Create a 60-second talking head video script:
+- Hook (0-5s): Attention-grabbing opener
+- Main points (5-45s): 2-3 key insights with examples
+- CTA (45-60s): Clear next step
+Write in conversational, spoken tone.`
+
+    case 'thread':
+      return `Create a Twitter/X thread of 5-7 tweets:
+- Tweet 1: Hook that creates curiosity
+- Tweets 2-5: One key point per tweet
+- Final tweet: CTA + "Follow for more"
+Each tweet must be under 280 characters.`
+
+    case 'newsletter':
+      return `Transform into a newsletter section:
+- Compelling headline
+- 2-3 paragraph body with insights
+- Bullet points for key takeaways
+- Soft CTA at the end`
+
+    case 'blog':
+      return `Transform into a blog post outline:
+- SEO-friendly title
+- Introduction hook
+- 3-4 main sections with subheadings
+- Conclusion with CTA
+Include suggested word count per section.`
+
+    default:
+      return 'Repurpose this content in a clear, engaging format.'
+  }
+}
+
+async function callOpenAI(apiKey: string, model: string, prompt: string): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: model || 'gpt-4o-mini',
+      messages: [
+        {
+          role: 'system',
+          content: 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.',
+        },
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+      temperature: 0.7,
+      max_tokens: 2000,
+    }),
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.text()
+    throw new Error(`OpenAI API error: ${response.status} - ${errorBody}`)
+  }
+
+  const data = await response.json() as OpenAIResponse
+  return {
+    content: data.choices[0]?.message?.content || '',
+    inputTokens: data.usage?.prompt_tokens || 0,
+    outputTokens: data.usage?.completion_tokens || 0,
+  }
+}
+
+async function callAnthropic(apiKey: string, model: string, prompt: string): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: model || 'claude-3-haiku-20240307',
+      max_tokens: 2000,
+      system: 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.',
+      messages: [
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+    }),
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.text()
+    throw new Error(`Anthropic API error: ${response.status} - ${errorBody}`)
+  }
+
+  const data = await response.json() as AnthropicResponse
+  const textContent = data.content.find(c => c.type === 'text')
+  return {
+    content: textContent?.text || '',
+    inputTokens: data.usage?.input_tokens || 0,
+    outputTokens: data.usage?.output_tokens || 0,
+  }
+}
+
+function estimateCostCents(provider: AIProvider, model: string, inputTokens: number, outputTokens: number): number {
+  // Pricing per 1M tokens (as of early 2024, approximate)
+  const pricing: Record<string, { input: number; output: number }> = {
+    // OpenAI
+    'gpt-4o': { input: 250, output: 1000 },
+    'gpt-4o-mini': { input: 15, output: 60 },
+    'gpt-4-turbo': { input: 1000, output: 3000 },
+    'gpt-3.5-turbo': { input: 50, output: 150 },
+    // Anthropic
+    'claude-3-opus-20240229': { input: 1500, output: 7500 },
+    'claude-3-sonnet-20240229': { input: 300, output: 1500 },
+    'claude-3-haiku-20240307': { input: 25, output: 125 },
+    'claude-3-5-sonnet-20241022': { input: 300, output: 1500 },
+  }
+
+  const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4o-mini'] : pricing['claude-3-haiku-20240307'])
+  const inputCost = (inputTokens / 1_000_000) * modelPricing.input * 100
+  const outputCost = (outputTokens / 1_000_000) * modelPricing.output * 100
+  return Math.ceil(inputCost + outputCost)
+}
+
+function parseArrayResponse(content: string, expectedCount: number): string[] {
+  // Try to parse numbered list format: "1. item\n2. item"
+  const lines = content.split('\n').filter(line => line.trim())
+  const items: string[] = []
+
+  for (const line of lines) {
+    // Remove numbering like "1.", "1)", "- ", etc.
+    const cleaned = line.replace(/^[\d]+[.)]\s*/, '').replace(/^[-*]\s*/, '').trim()
+    if (cleaned) {
+      items.push(cleaned)
+    }
+    if (items.length >= expectedCount) break
+  }
+
+  return items.length > 0 ? items : [content]
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const authHeader = req.headers.get('Authorization')
+
+    if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
+      return jsonResponse(500, { success: false, error: 'Supabase environment is missing server credentials.' })
+    }
+    if (!authHeader) {
+      return jsonResponse(401, { success: false, error: 'Missing authorization header.' })
+    }
+
+    const supabaseUser = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: authHeader } },
+    })
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey)
+
+    const { data: userData, error: userError } = await supabaseUser.auth.getUser()
+    if (userError || !userData.user) {
+      return jsonResponse(401, { success: false, error: 'Unauthorized request.' })
+    }
+
+    const profileId = userData.user.id
+    const body = await req.json().catch(() => ({})) as GenerateContentRequest
+    const { action } = body
+
+    if (!action || !['content', 'hooks', 'ctas', 'repurpose'].includes(action)) {
+      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose' })
+    }
+
+    // Fetch AI configuration
+    const { data: config, error: configError } = await supabaseAdmin
+      .from('ai_generation_config')
+      .select('provider, api_key_encrypted, model_preference, is_enabled')
+      .eq('profile_id', profileId)
+      .single()
+
+    if (configError || !config) {
+      return jsonResponse(400, { success: false, error: 'AI is not configured. Please set up your AI provider in Settings.' })
+    }
+
+    const aiConfig = config as AIConfig
+    if (!aiConfig.is_enabled || !aiConfig.api_key_encrypted) {
+      return jsonResponse(400, { success: false, error: 'AI is not enabled or API key is missing. Please configure in Settings.' })
+    }
+
+    if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'anthropic') {
+      return jsonResponse(400, { success: false, error: 'Invalid AI provider. Must be openai or anthropic.' })
+    }
+
+    // Build the prompt
+    const prompt = getDefaultPromptForAction(action, body)
+
+    // Call the appropriate AI provider
+    let result: { content: string; inputTokens: number; outputTokens: number }
+
+    if (aiConfig.provider === 'openai') {
+      result = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt)
+    } else {
+      result = await callAnthropic(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt)
+    }
+
+    // Log usage metrics
+    const costCents = estimateCostCents(aiConfig.provider, aiConfig.model_preference, result.inputTokens, result.outputTokens)
+
+    await supabaseAdmin.from('ai_usage_metrics').insert({
+      profile_id: profileId,
+      provider: aiConfig.provider,
+      model: aiConfig.model_preference,
+      action,
+      input_tokens: result.inputTokens,
+      output_tokens: result.outputTokens,
+      estimated_cost_cents: costCents,
+      metadata: {
+        topic: body.topic,
+        pillar: body.pillar,
+        targetFormat: body.targetFormat,
+      },
+    })
+
+    // Format response based on action type
+    if (action === 'hooks' || action === 'ctas') {
+      const items = parseArrayResponse(result.content, body.count || (action === 'hooks' ? 5 : 3))
+      return jsonResponse(200, {
+        success: true,
+        items,
+        usage: {
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+          estimatedCostCents: costCents,
+        },
+      })
+    }
+
+    return jsonResponse(200, {
+      success: true,
+      content: result.content,
+      usage: {
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        estimatedCostCents: costCents,
+      },
+    })
+
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unhandled server error.'
+    console.error('AI generation error:', message)
+    return jsonResponse(500, { success: false, error: message })
+  }
+})

@@ -99,6 +99,12 @@ export const permissions = {
   canApprovePost: (role: UserRole) => ['founder', 'admin'].includes(role),
   canMoveToReview: (role: UserRole) => ['content_lead', 'admin'].includes(role),
   canViewAllUsers: (role: UserRole) => role === 'admin',
+  // Phase 8: AI & Settings permissions
+  canConfigureAI: (role: UserRole) => ['admin', 'founder'].includes(role),
+  canUseAIGeneration: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canManageTemplates: (role: UserRole) => role === 'admin',
+  canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
+  canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),
 }
 
 // Generate week range string

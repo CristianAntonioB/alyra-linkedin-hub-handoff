@@ -1,0 +1,145 @@
+/**
+ * AI Usage Metrics Hook (Phase 8)
+ *
+ * Tracks AI generation usage, costs, and provides aggregated statistics.
+ */
+
+import { useState, useEffect, useCallback } from 'react'
+import { supabase } from '@/lib/supabase'
+import { useAuth } from './useAuth'
+import type { AIUsageMetric } from '@/lib/types'
+
+// Re-export AIUsageMetric as AIUsageRecord for backwards compatibility
+export type AIUsageRecord = AIUsageMetric
+
+export interface AIUsageSummary {
+  totalGenerations: number
+  totalInputTokens: number
+  totalOutputTokens: number
+  totalCostCents: number
+  byAction: Record<string, { count: number; tokens: number }>
+}
+
+export interface UseAIUsageReturn {
+  usage: AIUsageRecord[]
+  summary: AIUsageSummary | null
+  loading: boolean
+  error: string | null
+  refetch: () => Promise<void>
+}
+
+const defaultSummary: AIUsageSummary = {
+  totalGenerations: 0,
+  totalInputTokens: 0,
+  totalOutputTokens: 0,
+  totalCostCents: 0,
+  byAction: {},
+}
+
+export function useAIUsage(
+  startDate?: Date,
+  endDate?: Date
+): UseAIUsageReturn {
+  const { user, canViewAIMetrics } = useAuth()
+  const [usage, setUsage] = useState<AIUsageRecord[]>([])
+  const [summary, setSummary] = useState<AIUsageSummary | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const fetchUsage = useCallback(async () => {
+    if (!user?.id || !canViewAIMetrics) {
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      // Default to current month if no dates provided
+      const start = startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+      const end = endDate || new Date()
+
+      // Fetch usage records (cast to AIUsageRecord since table is new in Phase 8)
+      const response = await supabase
+        .from('ai_usage_metrics')
+        .select('*')
+        .eq('profile_id', user.id)
+        .gte('created_at', start.toISOString())
+        .lte('created_at', end.toISOString())
+        .order('created_at', { ascending: false })
+        .limit(100)
+
+      if (response.error) {
+        throw new Error(response.error.message)
+      }
+
+      const records = response.data as unknown as AIUsageRecord[]
+      setUsage(records ?? [])
+
+      // Calculate summary
+      if (records && records.length > 0) {
+        const byAction: Record<string, { count: number; tokens: number }> = {}
+
+        const summaryData = records.reduce(
+          (acc, record) => {
+            acc.totalGenerations += 1
+            acc.totalInputTokens += record.input_tokens
+            acc.totalOutputTokens += record.output_tokens
+            acc.totalCostCents += record.estimated_cost_cents
+
+            if (!byAction[record.action]) {
+              byAction[record.action] = { count: 0, tokens: 0 }
+            }
+            byAction[record.action].count += 1
+            byAction[record.action].tokens += record.input_tokens + record.output_tokens
+
+            return acc
+          },
+          { ...defaultSummary }
+        )
+
+        summaryData.byAction = byAction
+        setSummary(summaryData)
+      } else {
+        setSummary(defaultSummary)
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to fetch AI usage'
+      setError(message)
+      console.error('AI usage fetch error:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [user?.id, canViewAIMetrics, startDate, endDate])
+
+  useEffect(() => {
+    fetchUsage()
+  }, [fetchUsage])
+
+  return {
+    usage,
+    summary,
+    loading,
+    error,
+    refetch: fetchUsage,
+  }
+}
+
+/**
+ * Format cost in cents to display string
+ */
+export function formatCost(cents: number): string {
+  if (cents === 0) return '$0.00'
+  if (cents < 1) return '< $0.01'
+  return `$${(cents / 100).toFixed(2)}`
+}
+
+/**
+ * Format token count for display
+ */
+export function formatTokens(tokens: number): string {
+  if (tokens < 1000) return tokens.toString()
+  if (tokens < 1000000) return `${(tokens / 1000).toFixed(1)}K`
+  return `${(tokens / 1000000).toFixed(2)}M`
+}

@@ -21,6 +21,12 @@ export function useAuth() {
     canApprovePost: permissions.canApprovePost(role),
     canMoveToReview: permissions.canMoveToReview(role),
     canViewAllUsers: permissions.canViewAllUsers(role),
+    // Phase 8: AI & Settings permissions
+    canConfigureAI: permissions.canConfigureAI(role),
+    canUseAIGeneration: permissions.canUseAIGeneration(role),
+    canManageTemplates: permissions.canManageTemplates(role),
+    canViewAIMetrics: permissions.canViewAIMetrics(role),
+    canAccessSettings: permissions.canAccessSettings(role),
     // Role checks
     isFounder: role === 'founder',
     isContentLead: role === 'content_lead',

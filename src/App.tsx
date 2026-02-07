@@ -52,6 +52,11 @@ const AuditLog = lazy(() =>
   import('@/pages/AuditLog').then((module) => ({ default: module.AuditLog }))
 )
 
+// Phase 8 pages
+const Settings = lazy(() =>
+  import('@/pages/Settings').then((module) => ({ default: module.Settings }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -219,6 +224,16 @@ function App() {
           element={
             <ProtectedRoute>
               <AuditLog />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Phase 8 routes */}
+        <Route
+          path="/settings"
+          element={
+            <ProtectedRoute>
+              <Settings />
             </ProtectedRoute>
           }
         />

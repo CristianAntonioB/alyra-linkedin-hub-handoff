@@ -725,6 +725,35 @@ export type Database = {
           },
         ]
       }
+      // Phase 8 tables
+      ai_usage_metrics: {
+        Row: AIUsageMetric
+        Insert: AIUsageMetricInsert
+        Update: never
+        Relationships: [
+          {
+            foreignKeyName: 'ai_usage_metrics_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      workflow_preferences: {
+        Row: WorkflowPreference
+        Insert: WorkflowPreferenceInsert
+        Update: WorkflowPreferenceUpdate
+        Relationships: [
+          {
+            foreignKeyName: 'workflow_preferences_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: EmptySchema
@@ -1118,6 +1147,49 @@ export type AIGenerationConfig = {
 export type AIGenerationConfigInsert = Omit<AIGenerationConfig, 'id' | 'created_at' | 'updated_at'>
 
 export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
+
+// ============================================
+// AI Usage Metrics Types (Phase 8)
+// ============================================
+
+export type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose'
+
+export type AIUsageMetric = {
+  id: string
+  profile_id: string
+  provider: 'openai' | 'anthropic'
+  model: string
+  action: AIAction
+  input_tokens: number
+  output_tokens: number
+  estimated_cost_cents: number
+  entity_type: string | null
+  entity_id: string | null
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export type AIUsageMetricInsert = Omit<AIUsageMetric, 'id' | 'created_at'>
+
+// ============================================
+// Workflow Preferences Types (Phase 8)
+// ============================================
+
+export type WorkflowView = 'calendar' | 'pipeline' | 'list'
+
+export type WorkflowPreference = {
+  id: string
+  profile_id: string
+  default_view: WorkflowView
+  pipeline_collapsed_columns: string[]
+  growth_loop_favorites: number[]
+  created_at: string
+  updated_at: string
+}
+
+export type WorkflowPreferenceInsert = Omit<WorkflowPreference, 'id' | 'created_at' | 'updated_at'>
+
+export type WorkflowPreferenceUpdate = Partial<Omit<WorkflowPreference, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
 
 // Hook template filters
 export type HookTemplateFilters = {
