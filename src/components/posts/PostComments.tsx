@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useCallback, useRef, type ReactNode } from 'react'
 import { MessageCircle, Send, Trash2, Reply, X } from 'lucide-react'
 import { useComments } from '@/hooks/useComments'
 import { useAuth } from '@/hooks/useAuth'
-import { MentionTextarea } from '@/components/common/MentionTextarea'
+import { MentionTextarea, type MentionEntry } from '@/components/common/MentionTextarea'
 import type { PostCommentWithAuthor } from '@/lib/types'
 import { formatDistanceToNow } from 'date-fns'
 
@@ -16,17 +16,29 @@ export function PostComments({ postId }: PostCommentsProps) {
   const [newComment, setNewComment] = useState('')
   const [replyingTo, setReplyingTo] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const mentionsRef = useRef<Map<string, string>>(new Map())
 
   const topLevel = comments.filter((c) => !c.parent_comment_id).reverse()
 
+  const handleMentionSelect = useCallback((member: MentionEntry) => {
+    mentionsRef.current.set(member.name, member.id)
+  }, [])
+
   const handleSubmit = async () => {
-    const body = newComment.trim()
+    let body = newComment.trim()
     if (!body || submitting) return
+
+    // Convert @Name display text to @[Name](id) storage format
+    mentionsRef.current.forEach((id, name) => {
+      body = body.split(`@${name}`).join(`@[${name}](${id})`)
+    })
+
     setSubmitting(true)
     try {
       await addComment(body, replyingTo)
       setNewComment('')
       setReplyingTo(null)
+      mentionsRef.current.clear()
     } catch (err) {
       console.error('Failed to post comment:', err)
     } finally {
@@ -82,6 +94,7 @@ export function PostComments({ postId }: PostCommentsProps) {
           <MentionTextarea
             value={newComment}
             onChange={setNewComment}
+            onMentionSelect={handleMentionSelect}
             onKeyDown={handleKeyDown}
             rows={2}
             placeholder={replyingTo ? 'Write a reply...' : 'Add a comment... (@ to mention)'}

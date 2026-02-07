@@ -3,9 +3,12 @@ import { supabase } from '@/lib/supabase'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import type { Profile } from '@/lib/types'
 
+export type MentionEntry = { id: string; name: string }
+
 interface MentionTextareaProps {
   value: string
   onChange: (value: string) => void
+  onMentionSelect?: (member: MentionEntry) => void
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void
   placeholder?: string
   rows?: number
@@ -16,6 +19,7 @@ interface MentionTextareaProps {
 export function MentionTextarea({
   value,
   onChange,
+  onMentionSelect,
   onKeyDown,
   placeholder,
   rows = 2,
@@ -57,9 +61,10 @@ export function MentionTextarea({
       const before = value.slice(0, mentionStartIndex)
       const cursorPos = textareaRef.current?.selectionStart ?? value.length
       const after = value.slice(cursorPos)
-      const mention = `@[${member.name}](${member.id}) `
+      const mention = `@${member.name} `
       const newValue = before + mention + after
       onChange(newValue)
+      onMentionSelect?.({ id: member.id, name: member.name })
       closeDropdown()
 
       // Restore focus and cursor position after React re-render
@@ -72,7 +77,7 @@ export function MentionTextarea({
         }
       })
     },
-    [value, mentionStartIndex, onChange, closeDropdown],
+    [value, mentionStartIndex, onChange, onMentionSelect, closeDropdown],
   )
 
   const handleChange = useCallback(
