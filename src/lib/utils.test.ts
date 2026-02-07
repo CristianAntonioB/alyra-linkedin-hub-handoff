@@ -15,12 +15,20 @@ describe('formatTime', () => {
 
 describe('canTransitionTo', () => {
   it('allows valid workflow transitions', () => {
+    expect(canTransitionTo('Planned', 'Drafting')).toBe(true)
+    expect(canTransitionTo('Planned', 'Review')).toBe(true)
     expect(canTransitionTo('Drafting', 'Review')).toBe(true)
     expect(canTransitionTo('Review', 'Approved')).toBe(true)
+    expect(canTransitionTo('Approved', 'Scheduled')).toBe(true)
+    expect(canTransitionTo('Approved', 'Drafting')).toBe(true)
+    expect(canTransitionTo('Scheduled', 'Posted')).toBe(true)
+    expect(canTransitionTo('Scheduled', 'Drafting')).toBe(true)
   })
 
   it('blocks invalid workflow transitions', () => {
     expect(canTransitionTo('Planned', 'Posted')).toBe(false)
+    expect(canTransitionTo('Planned', 'Approved')).toBe(false)
+    expect(canTransitionTo('Drafting', 'Scheduled')).toBe(false)
     expect(canTransitionTo('Posted', 'Drafting')).toBe(false)
   })
 })

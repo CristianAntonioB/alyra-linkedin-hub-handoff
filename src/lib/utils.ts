@@ -117,11 +117,11 @@ export function getWeekRangeString(): string {
 
 // Status workflow - valid transitions
 export const statusTransitions: Record<PostStatus, PostStatus[]> = {
-  Planned: ['Drafting'],
+  Planned: ['Drafting', 'Review'],
   Drafting: ['Review', 'Planned'],
   Review: ['Approved', 'Drafting'],
   Approved: ['Scheduled', 'Drafting'],
-  Scheduled: ['Posted', 'Approved'],
+  Scheduled: ['Posted', 'Approved', 'Drafting'],
   Posted: [],
 }
 

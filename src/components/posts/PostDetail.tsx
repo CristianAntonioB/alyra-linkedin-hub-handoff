@@ -12,7 +12,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
-import { formatDate, formatTime, isAtRisk } from '@/lib/utils'
+import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
 interface PostDetailProps {
@@ -40,6 +40,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [statusError, setStatusError] = useState<string | null>(null)
 
   // Check if LinkedIn publishing is available
   const hasLinkedInContent = !!post.content_body
@@ -48,6 +49,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   // Clear optimistic overlay when actual post data refreshes
   useEffect(() => {
     setOptimisticStatus(null)
+    setStatusError(null)
   }, [post.status])
 
   const atRisk = isAtRisk(post.post_date, displayStatus)
@@ -71,12 +73,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleApprove = async () => {
     if (!profile) return
+    if (!canTransitionTo(post.status, 'Approved')) {
+      setStatusError(`Cannot approve a post in "${post.status}" status.`)
+      return
+    }
     setLoading(true)
+    setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Approved', userId: profile.id, notes: feedback || undefined, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
-      console.error('Failed to approve:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to approve post.')
     } finally {
       setLoading(false)
     }
@@ -84,12 +91,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleRequestChanges = async () => {
     if (!profile || !feedback.trim()) return
+    if (!canTransitionTo(post.status, 'Drafting')) {
+      setStatusError(`Cannot send back a post in "${post.status}" status.`)
+      return
+    }
     setLoading(true)
+    setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: feedback, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
-      console.error('Failed to request changes:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to request changes.')
     } finally {
       setLoading(false)
     }
@@ -97,12 +109,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMoveToReview = async () => {
     if (!profile) return
+    if (!canTransitionTo(post.status, 'Review')) {
+      setStatusError(`Cannot move to Review from "${post.status}" status.`)
+      return
+    }
     setLoading(true)
+    setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Review', userId: profile.id, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
-      console.error('Failed to move to review:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to move to review.')
     } finally {
       setLoading(false)
     }
@@ -110,8 +127,13 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMoveToScheduled = async () => {
     if (!profile) return
+    if (!canTransitionTo(post.status, 'Scheduled')) {
+      setStatusError(`Cannot schedule a post in "${post.status}" status.`)
+      return
+    }
     setLoading(true)
     setPublishError(null)
+    setStatusError(null)
 
     try {
       // First update the status
@@ -142,8 +164,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
       onUpdate()
     } catch (err) {
-      console.error('Failed to move to scheduled:', err)
-      setPublishError(err instanceof Error ? err.message : 'Failed to schedule post')
+      setStatusError(err instanceof Error ? err.message : 'Failed to schedule post.')
     } finally {
       setLoading(false)
       setIsPublishing(false)
@@ -152,12 +173,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMarkAsPosted = async () => {
     if (!profile) return
+    if (!canTransitionTo(post.status, 'Posted')) {
+      setStatusError(`Cannot mark as posted from "${post.status}" status.`)
+      return
+    }
     setLoading(true)
+    setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Posted', userId: profile.id, ...optimisticCallbacks })
       onUpdate()
     } catch (err) {
-      console.error('Failed to mark as posted:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to mark as posted.')
     } finally {
       setLoading(false)
     }
@@ -166,14 +192,19 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   // Send back from Approved or Scheduled status
   const handleSendBack = async () => {
     if (!profile || !sendBackFeedback.trim()) return
+    if (!canTransitionTo(post.status, 'Drafting')) {
+      setStatusError(`Cannot send back a post in "${post.status}" status.`)
+      return
+    }
     setLoading(true)
+    setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: sendBackFeedback, ...optimisticCallbacks })
       setSendBackFeedback('')
       setShowSendBackForm(false)
       onUpdate()
     } catch (err) {
-      console.error('Failed to send back:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to send back for changes.')
     } finally {
       setLoading(false)
     }
@@ -340,6 +371,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         {/* Actions */}
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Actions</h3>
+
+          {/* Status Change Error */}
+          {statusError && (
+            <div className="mb-4 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
+              <span className="text-sm text-red-700">{statusError}</span>
+            </div>
+          )}
 
           {/* Founder Actions - Approve/Request Changes */}
           {canApprovePost && displayStatus === 'Review' && (

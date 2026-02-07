@@ -53,6 +53,10 @@ $$;
 DROP TRIGGER IF EXISTS trg_validate_status_transition ON posts;
 DROP FUNCTION IF EXISTS validate_status_transition();
 
+-- NOTE: This function is superseded by phase25-fix-transitions.sql which adds
+-- Planned->Review and Scheduled->Drafting transitions. If applying from scratch,
+-- run phase16 first, then phase25.
+--
 -- Trigger function to enforce valid status transitions at the DB level.
 -- Mirrors the frontend statusTransitions map in src/lib/utils.ts.
 CREATE OR REPLACE FUNCTION validate_status_transition()
