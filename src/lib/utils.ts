@@ -119,7 +119,7 @@ export function getWeekRangeString(): string {
 export const statusTransitions: Record<PostStatus, PostStatus[]> = {
   Planned: ['Drafting', 'Review'],
   Drafting: ['Review', 'Planned'],
-  Review: ['Approved', 'Drafting'],
+  Review: ['Approved', 'Drafting', 'Planned'],
   Approved: ['Scheduled', 'Drafting'],
   Scheduled: ['Posted', 'Approved', 'Drafting'],
   Posted: [],

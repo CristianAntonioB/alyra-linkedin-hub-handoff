@@ -23,7 +23,7 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const navigate = useNavigate()
-  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, isFounder } = useAuth()
+  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
   // Optimistic status overlay — shows the new status instantly before server confirms
   const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
@@ -36,6 +36,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [publishError, setPublishError] = useState<string | null>(null)
   const [statusHistory, setStatusHistory] = useState<StatusHistoryEntry[]>([])
   const [showSendBackForm, setShowSendBackForm] = useState(false)
+  const [showRevertForm, setShowRevertForm] = useState(false)
+  const [revertReason, setRevertReason] = useState('')
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -89,24 +91,6 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       onUpdate()
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to approve post.')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleRequestChanges = async () => {
-    if (!profile || !feedback.trim()) return
-    if (!canTransitionTo(post.status, 'Drafting')) {
-      setStatusError(`Cannot send back a post in "${post.status}" status.`)
-      return
-    }
-    setLoading(true)
-    setStatusError(null)
-    try {
-      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: feedback, ...optimisticCallbacks })
-      onUpdate()
-    } catch (err) {
-      setStatusError(err instanceof Error ? err.message : 'Failed to request changes.')
     } finally {
       setLoading(false)
     }
@@ -206,7 +190,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   // Send back from Approved or Scheduled status
   const handleSendBack = async () => {
-    if (!profile || !sendBackFeedback.trim()) return
+    if (!profile) return
     if (!canTransitionTo(post.status, 'Drafting')) {
       setStatusError(`Cannot send back a post in "${post.status}" status.`)
       return
@@ -214,12 +198,40 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setLoading(true)
     setStatusError(null)
     try {
-      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: sendBackFeedback, ...optimisticCallbacks })
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Drafting', userId: profile.id, notes: sendBackFeedback.trim() || undefined, ...optimisticCallbacks })
       setSendBackFeedback('')
       setShowSendBackForm(false)
       onUpdate()
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to send back for changes.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Generic revert handler — available to ALL roles
+  const handleRevertStatus = async (targetStatus: PostStatus) => {
+    if (!profile) return
+    if (!canTransitionTo(post.status, targetStatus)) {
+      setStatusError(`Cannot revert to "${targetStatus}" from "${post.status}".`)
+      return
+    }
+    setLoading(true)
+    setStatusError(null)
+    try {
+      await updatePostStatus({
+        postId: post.id,
+        currentStatus: post.status,
+        newStatus: targetStatus,
+        userId: profile.id,
+        notes: revertReason.trim() || undefined,
+        ...optimisticCallbacks,
+      })
+      setRevertReason('')
+      setShowRevertForm(false)
+      onUpdate()
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : `Failed to revert to ${targetStatus}.`)
     } finally {
       setLoading(false)
     }
@@ -395,59 +407,122 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
           )}
 
-          {/* Founder Actions - Approve/Request Changes */}
-          {canApprovePost && displayStatus === 'Review' && (
+          {/* Review Status Actions */}
+          {displayStatus === 'Review' && (
             <div className="space-y-4">
-              {/* Action Buttons - Prominent */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={handleApprove}
-                  disabled={loading}
-                  className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
-                >
-                  <CheckCircle className="h-4 w-4" />
-                  Approve
-                </button>
-                <button
-                  onClick={handleRequestChanges}
-                  disabled={loading || !feedback.trim()}
-                  className="flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-amber-700 bg-amber-100 border-2 border-amber-300 rounded-lg hover:bg-amber-200 disabled:opacity-50"
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Send Back
-                </button>
-              </div>
+              {/* Approve — founder/admin only */}
+              {canApprovePost && (
+                <div className="space-y-3">
+                  <button
+                    onClick={handleApprove}
+                    disabled={loading}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                  >
+                    <CheckCircle className="h-4 w-4" />
+                    Approve
+                  </button>
+                  {/* Feedback textarea for approval */}
+                  <textarea
+                    value={feedback}
+                    onChange={(e) => setFeedback(e.target.value)}
+                    rows={2}
+                    placeholder="Add feedback (optional)..."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
+                  />
+                </div>
+              )}
 
-              {/* Feedback textarea */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Feedback {!isFounder && '(optional for approval)'}
-                </label>
-                <textarea
-                  value={feedback}
-                  onChange={(e) => setFeedback(e.target.value)}
-                  rows={3}
-                  placeholder="Add feedback for the content lead..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 text-sm"
-                />
-                {!feedback.trim() && (
-                  <p className="mt-1 text-xs text-gray-500">
-                    Feedback is required to send back for changes.
-                  </p>
+              {/* Revert actions — ALL roles */}
+              <div className="pt-3 border-t border-gray-200 space-y-3">
+                <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">Revert Status</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setShowRevertForm(prev => !prev)}
+                    disabled={loading}
+                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    To Drafting
+                  </button>
+                  <button
+                    onClick={() => handleRevertStatus('Planned')}
+                    disabled={loading}
+                    className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 disabled:opacity-50"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    To Planned
+                  </button>
+                </div>
+                {showRevertForm && (
+                  <div className="space-y-2">
+                    <textarea
+                      value={revertReason}
+                      onChange={(e) => setRevertReason(e.target.value)}
+                      rows={2}
+                      placeholder="Reason for reverting (optional)..."
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
+                    />
+                    <button
+                      onClick={() => handleRevertStatus('Drafting')}
+                      disabled={loading}
+                      className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
+                    >
+                      Confirm Revert to Drafting
+                    </button>
+                  </div>
                 )}
               </div>
             </div>
           )}
 
-          {/* Content Lead Actions */}
-          {canMoveToReview && (displayStatus === 'Planned' || displayStatus === 'Drafting') && (
-            <button
-              onClick={handleMoveToReview}
-              disabled={loading}
-              className="w-full px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
-            >
-              Move to Review
-            </button>
+          {/* Planned Status Actions */}
+          {displayStatus === 'Planned' && (
+            <div className="space-y-3">
+              {canEditPost && (
+                <button
+                  onClick={() => handleRevertStatus('Drafting')}
+                  disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 disabled:opacity-50"
+                >
+                  Start Drafting
+                </button>
+              )}
+              {canMoveToReview && (
+                <button
+                  onClick={handleMoveToReview}
+                  disabled={loading}
+                  className="w-full px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                >
+                  Move to Review
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Drafting Status Actions */}
+          {displayStatus === 'Drafting' && (
+            <div className="space-y-3">
+              {canMoveToReview && (
+                <button
+                  onClick={handleMoveToReview}
+                  disabled={loading}
+                  className="w-full px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+                >
+                  Move to Review
+                </button>
+              )}
+              {/* Revert — all roles */}
+              <div className="pt-3 border-t border-gray-200">
+                <button
+                  onClick={() => handleRevertStatus('Planned')}
+                  disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-gray-50 border border-gray-200 rounded-lg hover:bg-gray-100 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Revert to Planned
+                </button>
+              </div>
+            </div>
           )}
 
           {/* Schedule/Post Actions */}
@@ -533,34 +608,32 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 Mark as Scheduled
               </button>
 
-              {/* Send Back Button for Approved status */}
-              {canApprovePost && (
-                <div className="pt-3 border-t border-gray-200">
+              {/* Send Back Button for Approved status — all roles */}
+              <div className="pt-3 border-t border-gray-200">
+                <button
+                  onClick={() => setShowSendBackForm(prev => !prev)}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Send Back for Changes
+                </button>
+                {showSendBackForm && <div className="mt-3 space-y-2">
+                  <textarea
+                    value={sendBackFeedback}
+                    onChange={(e) => setSendBackFeedback(e.target.value)}
+                    rows={2}
+                    placeholder="Reason for sending back (optional)..."
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
+                  />
                   <button
-                    onClick={() => setShowSendBackForm(prev => !prev)}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100"
+                    onClick={handleSendBack}
+                    disabled={loading}
+                    className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
                   >
-                    <RotateCcw className="h-4 w-4" />
-                    Send Back for Changes
+                    Confirm Send Back
                   </button>
-                  {showSendBackForm && <div className="mt-3 space-y-2">
-                    <textarea
-                      value={sendBackFeedback}
-                      onChange={(e) => setSendBackFeedback(e.target.value)}
-                      rows={2}
-                      placeholder="Explain what needs to change..."
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
-                    />
-                    <button
-                      onClick={handleSendBack}
-                      disabled={loading || !sendBackFeedback.trim()}
-                      className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
-                    >
-                      Confirm Send Back
-                    </button>
-                  </div>}
-                </div>
-              )}
+                </div>}
+              </div>
             </div>
           )}
 
@@ -574,8 +647,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 Mark as Posted
               </button>
 
-              {/* Send Back Button for Scheduled status (only if not yet posted to LinkedIn) */}
-              {canApprovePost && !post.linkedin_post_urn && (
+              {/* Send Back Button for Scheduled status — all roles (only if not yet posted to LinkedIn) */}
+              {!post.linkedin_post_urn && (
                 <div className="pt-3 border-t border-gray-200">
                   <button
                     onClick={() => setShowSendBackForm(prev => !prev)}
@@ -589,12 +662,12 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                       value={sendBackFeedback}
                       onChange={(e) => setSendBackFeedback(e.target.value)}
                       rows={2}
-                      placeholder="Explain what needs to change..."
+                      placeholder="Reason for sending back (optional)..."
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
                     />
                     <button
                       onClick={handleSendBack}
-                      disabled={loading || !sendBackFeedback.trim()}
+                      disabled={loading}
                       className="w-full px-4 py-2 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700 disabled:opacity-50"
                     >
                       Confirm Send Back

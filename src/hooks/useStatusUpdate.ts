@@ -39,6 +39,12 @@ export async function updatePostStatus({
     updateData.approved_at = new Date().toISOString()
   }
 
+  // Clear approval metadata when reverting to pre-approval status
+  if (['Planned', 'Drafting', 'Review'].includes(newStatus)) {
+    updateData.approved_by = null
+    updateData.approved_at = null
+  }
+
   // If requesting changes (back to Drafting), add notes
   if (notes) {
     updateData.notes = notes

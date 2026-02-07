@@ -23,6 +23,11 @@ describe('canTransitionTo', () => {
     expect(canTransitionTo('Approved', 'Drafting')).toBe(true)
     expect(canTransitionTo('Scheduled', 'Posted')).toBe(true)
     expect(canTransitionTo('Scheduled', 'Drafting')).toBe(true)
+    // Backward transitions
+    expect(canTransitionTo('Review', 'Drafting')).toBe(true)
+    expect(canTransitionTo('Review', 'Planned')).toBe(true)
+    expect(canTransitionTo('Drafting', 'Planned')).toBe(true)
+    expect(canTransitionTo('Scheduled', 'Approved')).toBe(true)
   })
 
   it('blocks invalid workflow transitions', () => {
