@@ -228,6 +228,7 @@ export function PostContentEditor({
             <PostPreview
               hook={hook}
               content={content}
+              topic={topic}
               authorName={authorName}
               authorTitle={authorTitle}
               authorAvatar={authorAvatar}

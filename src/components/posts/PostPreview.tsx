@@ -15,6 +15,7 @@ import { useHashtagAnalysis } from '@/hooks/useHashtags'
 interface PostPreviewProps {
   content: string
   hook?: string
+  topic?: string
   authorName?: string
   authorTitle?: string
   authorAvatar?: string
@@ -66,6 +67,7 @@ function formatContent(text: string): string {
 export function PostPreview({
   content,
   hook,
+  topic,
   authorName = 'Your Name',
   authorTitle = 'Your Title • 1st',
   authorAvatar,
@@ -181,6 +183,11 @@ export function PostPreview({
 
         {/* Post Content */}
         <div className="px-4 pb-3">
+          {topic && (
+            <p className="text-base font-semibold text-gray-900 mb-2">
+              {topic}
+            </p>
+          )}
           {fullContent ? (
             <>
               <div
