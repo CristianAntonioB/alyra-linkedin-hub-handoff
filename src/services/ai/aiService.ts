@@ -73,21 +73,27 @@ export async function saveAIConfig(
   profileId: string,
   config: {
     provider: AIProvider
-    api_key_encrypted: string | null
+    api_key_encrypted: string | null | undefined
     model_preference: string
     is_enabled: boolean
   }
 ): Promise<AIGenerationConfig | null> {
+  const payload = {
+    profile_id: profileId,
+    provider: config.provider,
+    model_preference: config.model_preference,
+    is_enabled: config.is_enabled,
+    updated_at: new Date().toISOString(),
+    // Only include api_key_encrypted if explicitly provided (not undefined),
+    // so existing keys are preserved when the user doesn't re-enter them
+    ...(config.api_key_encrypted !== undefined && {
+      api_key_encrypted: config.api_key_encrypted,
+    }),
+  }
+
   const { data, error } = await supabase
     .from('ai_generation_config')
-    .upsert({
-      profile_id: profileId,
-      provider: config.provider,
-      api_key_encrypted: config.api_key_encrypted,
-      model_preference: config.model_preference,
-      is_enabled: config.is_enabled,
-      updated_at: new Date().toISOString(),
-    })
+    .upsert(payload, { onConflict: 'profile_id' })
     .select()
     .single()
 

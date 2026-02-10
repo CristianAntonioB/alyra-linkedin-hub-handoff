@@ -186,7 +186,7 @@ export function Settings() {
 
       const result = await saveAIConfig(user.id, {
         provider,
-        api_key_encrypted: keyToSave === undefined ? null : keyToSave,
+        api_key_encrypted: keyToSave,
         model_preference: model,
         is_enabled: provider !== 'none' && (!!apiKey.trim() || hasExistingKey),
       })
