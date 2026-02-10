@@ -192,11 +192,13 @@ export function Settings() {
       })
 
       if (result) {
-        setMessage({ type: 'success', text: 'Settings saved successfully!' })
-        if (apiKey.trim()) {
-          setHasExistingKey(true)
-          setApiKey('')
-        }
+        setMessage({ type: 'success', text: 'AI configuration saved!' })
+        // Sync all local state from the DB response
+        setIsEnabled(result.is_enabled)
+        setProvider(result.provider)
+        setModel(result.model_preference)
+        setHasExistingKey(!!result.api_key_encrypted)
+        setApiKey('')
       } else {
         setMessage({ type: 'error', text: 'Failed to save settings. Please try again.' })
       }
@@ -467,50 +469,41 @@ export function Settings() {
             </div>
           )}
 
-          {/* Save Button */}
-          <button
-            onClick={handleSave}
-            disabled={saving || !canConfigureAI}
-            className="flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {saving ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <SettingsIcon className="h-4 w-4" />
-                Save Settings
-              </>
-            )}
-          </button>
-        </section>
-
-        {/* Status Overview */}
-        <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
-          <h3 className="text-sm font-medium text-gray-700 mb-4">Current Status</h3>
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <span className="text-gray-500">Provider:</span>
-              <span className="ml-2 font-medium text-gray-900 capitalize">{provider}</span>
-            </div>
-            <div>
-              <span className="text-gray-500">Model:</span>
-              <span className="ml-2 font-medium text-gray-900">{model}</span>
-            </div>
-            <div>
+          {/* Inline Status Strip */}
+          <div className="flex items-center gap-4 mb-6 p-3 rounded-lg bg-gray-50 border border-gray-100">
+            <div className="flex items-center gap-2 text-sm">
               <span className="text-gray-500">API Key:</span>
-              <span className={`ml-2 font-medium ${hasExistingKey || apiKey ? 'text-green-600' : 'text-gray-400'}`}>
+              <span className={`font-medium ${hasExistingKey || apiKey ? 'text-green-600' : 'text-gray-400'}`}>
                 {hasExistingKey || apiKey ? 'Configured' : 'Not set'}
               </span>
             </div>
-            <div>
+            <div className="flex items-center gap-2 text-sm">
               <span className="text-gray-500">Status:</span>
-              <span className={`ml-2 font-medium ${isEnabled ? 'text-green-600' : 'text-gray-400'}`}>
+              <span className={`font-medium ${isEnabled ? 'text-green-600' : 'text-gray-400'}`}>
                 {isEnabled ? 'Enabled' : 'Disabled'}
               </span>
             </div>
+          </div>
+
+          {/* Save Button */}
+          <div className="pt-4 mt-2 border-t border-gray-100">
+            <button
+              onClick={handleSave}
+              disabled={saving || !canConfigureAI}
+              className="flex items-center justify-center gap-2 w-full px-6 py-2.5 bg-primary text-white rounded-lg font-medium hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {saving ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <SettingsIcon className="h-4 w-4" />
+                  Save AI Settings
+                </>
+              )}
+            </button>
           </div>
         </section>
 

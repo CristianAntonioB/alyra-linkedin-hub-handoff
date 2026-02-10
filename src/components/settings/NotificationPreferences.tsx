@@ -90,13 +90,13 @@ export function NotificationPreferences({ userId, prefs, onUpdate }: Props) {
           type="button"
           disabled={disabled || saving}
           onClick={() => handleToggle(toggle.key)}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-            enabled ? 'bg-primary' : 'bg-gray-200'
+          className={`relative inline-flex h-7 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+            enabled ? 'bg-primary border-primary' : 'bg-gray-300 border-gray-400'
           } ${disabled || saving ? 'cursor-not-allowed' : ''}`}
         >
           <span
-            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-              enabled ? 'translate-x-5' : 'translate-x-0'
+            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+              enabled ? 'translate-x-7' : 'translate-x-0'
             }`}
           />
         </button>
@@ -130,13 +130,13 @@ export function NotificationPreferences({ userId, prefs, onUpdate }: Props) {
           type="button"
           disabled={saving}
           onClick={() => handleToggle('mute_all')}
-          className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/20 ${
-            muteAll ? 'bg-red-500' : 'bg-gray-200'
+          className={`relative inline-flex h-7 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-primary/40 ${
+            muteAll ? 'bg-red-500 border-red-500' : 'bg-gray-300 border-gray-400'
           } ${saving ? 'cursor-not-allowed' : ''}`}
         >
           <span
-            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-              muteAll ? 'translate-x-5' : 'translate-x-0'
+            className={`pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+              muteAll ? 'translate-x-7' : 'translate-x-0'
             }`}
           />
         </button>
