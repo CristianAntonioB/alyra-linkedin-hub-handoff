@@ -77,32 +77,50 @@ export async function saveAIConfig(
     model_preference: string
     is_enabled: boolean
   }
-): Promise<AIGenerationConfig | null> {
-  const payload = {
-    profile_id: profileId,
-    provider: config.provider,
-    model_preference: config.model_preference,
-    is_enabled: config.is_enabled,
-    updated_at: new Date().toISOString(),
-    // Only include api_key_encrypted if explicitly provided (not undefined),
-    // so existing keys are preserved when the user doesn't re-enter them
-    ...(config.api_key_encrypted !== undefined && {
-      api_key_encrypted: config.api_key_encrypted,
-    }),
+): Promise<boolean> {
+  // Use check-then-update/insert instead of upsert+select to avoid
+  // Supabase RLS issue where upsert().select().single() silently returns null
+  const existing = await getAIConfig(profileId)
+
+  if (existing) {
+    const updateData: Record<string, unknown> = {
+      provider: config.provider,
+      model_preference: config.model_preference,
+      is_enabled: config.is_enabled,
+      updated_at: new Date().toISOString(),
+    }
+    // Only update key if explicitly provided (preserve existing when undefined)
+    if (config.api_key_encrypted !== undefined) {
+      updateData.api_key_encrypted = config.api_key_encrypted
+    }
+
+    const { error } = await supabase
+      .from('ai_generation_config')
+      .update(updateData)
+      .eq('id', existing.id)
+
+    if (error) {
+      console.error('Failed to update AI config:', error.message)
+      return false
+    }
+  } else {
+    const { error } = await supabase
+      .from('ai_generation_config')
+      .insert({
+        profile_id: profileId,
+        provider: config.provider,
+        api_key_encrypted: config.api_key_encrypted ?? null,
+        model_preference: config.model_preference,
+        is_enabled: config.is_enabled,
+      })
+
+    if (error) {
+      console.error('Failed to insert AI config:', error.message)
+      return false
+    }
   }
 
-  const { data, error } = await supabase
-    .from('ai_generation_config')
-    .upsert(payload, { onConflict: 'profile_id' })
-    .select()
-    .single()
-
-  if (error) {
-    console.error('Failed to save AI config:', error)
-    return null
-  }
-
-  return data
+  return true
 }
 
 /**

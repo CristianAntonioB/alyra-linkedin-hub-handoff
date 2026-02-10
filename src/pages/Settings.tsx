@@ -181,23 +181,22 @@ export function Settings() {
     setMessage(null)
 
     try {
-      // Only send the API key if it was changed (not placeholder)
       const keyToSave = apiKey.trim() || (hasExistingKey ? undefined : null)
+      const willBeEnabled = provider !== 'none' && (!!apiKey.trim() || hasExistingKey)
 
-      const result = await saveAIConfig(user.id, {
+      const success = await saveAIConfig(user.id, {
         provider,
         api_key_encrypted: keyToSave,
         model_preference: model,
-        is_enabled: provider !== 'none' && (!!apiKey.trim() || hasExistingKey),
+        is_enabled: willBeEnabled,
       })
 
-      if (result) {
+      if (success) {
         setMessage({ type: 'success', text: 'AI configuration saved!' })
-        // Sync all local state from the DB response
-        setIsEnabled(result.is_enabled)
-        setProvider(result.provider)
-        setModel(result.model_preference)
-        setHasExistingKey(!!result.api_key_encrypted)
+        setIsEnabled(willBeEnabled)
+        if (apiKey.trim()) {
+          setHasExistingKey(true)
+        }
         setApiKey('')
       } else {
         setMessage({ type: 'error', text: 'Failed to save settings. Please try again.' })
