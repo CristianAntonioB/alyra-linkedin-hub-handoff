@@ -153,44 +153,37 @@ export async function checkAIQuota(profileId: string): Promise<{ withinQuota: bo
 
 /**
  * Call the AI Edge Function
+ * Uses supabase.functions.invoke() for correct gateway authentication.
  */
 async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> {
-  const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData?.session?.access_token
-
-  if (!accessToken) {
-    throw new Error('Not authenticated')
-  }
-
   // Phase 22: enforce quota before calling the edge function
   const { data: authData } = await supabase.auth.getUser()
   const userId = authData?.user?.id
-  if (userId) {
-    const quotaStatus = await checkAIQuota(userId)
-    if (!quotaStatus.withinQuota) {
-      throw new Error('Monthly AI generation quota exceeded. Please wait until next month or upgrade your quota.')
-    }
+
+  if (!userId) {
+    throw new Error('Not authenticated')
   }
 
-  // Phase 22: wrap the fetch call with retry logic
+  const quotaStatus = await checkAIQuota(userId)
+  if (!quotaStatus.withinQuota) {
+    throw new Error('Monthly AI generation quota exceeded. Please wait until next month or upgrade your quota.')
+  }
+
+  // Phase 22: wrap the call with retry logic
   return withRetry(async () => {
-    const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-generate`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-        'apikey': import.meta.env.VITE_SUPABASE_ANON_KEY,
-      },
-      body: JSON.stringify(body),
+    const { data, error } = await supabase.functions.invoke('ai-generate', {
+      body,
     })
 
-    const result = await response.json()
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.error || `AI generation failed (${response.status})`)
+    if (error) {
+      throw new Error(error.message || `AI generation failed`)
     }
 
-    return result as T
+    if (!data?.success) {
+      throw new Error(data?.error || 'AI generation returned an unexpected response')
+    }
+
+    return data as T
   }, { maxRetries: 2, backoff: 1000 })
 }
 
