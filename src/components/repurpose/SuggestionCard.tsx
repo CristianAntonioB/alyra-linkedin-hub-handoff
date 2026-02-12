@@ -15,6 +15,7 @@ import {
   Check,
   X,
   ExternalLink,
+  RotateCcw,
 } from 'lucide-react'
 import type { RepurposeSuggestionWithPost, RepurposeFormat, RepurposeStatus } from '@/lib/types'
 
@@ -22,6 +23,7 @@ interface SuggestionCardProps {
   suggestion: RepurposeSuggestionWithPost
   onAccept?: () => void
   onDismiss?: () => void
+  onRevert?: () => void
   onComplete?: () => void
 }
 
@@ -60,6 +62,7 @@ export function SuggestionCard({
   suggestion,
   onAccept,
   onDismiss,
+  onRevert,
   onComplete,
 }: SuggestionCardProps) {
   const FormatIcon = formatIcons[suggestion.suggested_format]
@@ -107,13 +110,26 @@ export function SuggestionCard({
           </div>
         )}
 
-        {suggestion.status === 'accepted' && onComplete && (
-          <button
-            onClick={onComplete}
-            className="px-3 py-1 text-sm bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Mark Complete
-          </button>
+        {suggestion.status === 'accepted' && (
+          <div className="flex items-center gap-1">
+            {onRevert && (
+              <button
+                onClick={onRevert}
+                className="p-1.5 text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                title="Revert to Pending"
+              >
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            )}
+            {onComplete && (
+              <button
+                onClick={onComplete}
+                className="px-3 py-1 text-sm bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+              >
+                Mark Complete
+              </button>
+            )}
+          </div>
         )}
       </div>
 

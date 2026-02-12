@@ -14,15 +14,19 @@ import {
   useRepurposeStats,
   acceptSuggestion,
   dismissSuggestion,
+  revertSuggestion,
+  completeSuggestion,
   createSuggestion,
 } from '@/hooks/useRepurpose'
 import { autoGenerateSuggestionsForTopPerformers } from '@/services/repurpose'
 import type { RepurposeFormat, PostWithAnalytics } from '@/lib/types'
 
 type ActiveTab = 'suggestions' | 'top-performers'
+type StatusFilter = 'pending' | 'accepted' | 'completed' | null
 
 export function Repurpose() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('suggestions')
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(null)
   const [generating, setGenerating] = useState(false)
   const [selectedPost, setSelectedPost] = useState<PostWithAnalytics | null>(null)
   const [showFormatPicker, setShowFormatPicker] = useState(false)
@@ -33,7 +37,7 @@ export function Repurpose() {
     loading: loadingSuggestions,
     refetch: refetchSuggestions,
   } = useRepurposeSuggestions()
-  const { stats } = useRepurposeStats()
+  const { stats, refetch: refetchStats } = useRepurposeStats()
 
   const handleGenerateSuggestions = async () => {
     setGenerating(true)
@@ -41,6 +45,7 @@ export function Repurpose() {
       const count = await autoGenerateSuggestionsForTopPerformers()
       if (count > 0) {
         refetchSuggestions()
+        refetchStats()
       }
     } finally {
       setGenerating(false)
@@ -50,11 +55,25 @@ export function Repurpose() {
   const handleAccept = async (id: string) => {
     await acceptSuggestion(id)
     refetchSuggestions()
+    refetchStats()
   }
 
   const handleDismiss = async (id: string) => {
     await dismissSuggestion(id)
     refetchSuggestions()
+    refetchStats()
+  }
+
+  const handleRevert = async (id: string) => {
+    await revertSuggestion(id)
+    refetchSuggestions()
+    refetchStats()
+  }
+
+  const handleComplete = async (id: string) => {
+    await completeSuggestion(id)
+    refetchSuggestions()
+    refetchStats()
   }
 
   const handleCreateSuggestion = async (format: RepurposeFormat) => {
@@ -107,7 +126,19 @@ export function Repurpose() {
     >
       {/* Stats */}
       <div className="grid grid-cols-4 gap-4 mb-6">
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+        <div
+          onClick={() => {
+            setActiveTab('suggestions')
+            setStatusFilter(prev => prev === 'pending' ? null : 'pending')
+          }}
+          role="button"
+          tabIndex={0}
+          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+            statusFilter === 'pending' && activeTab === 'suggestions'
+              ? 'border-amber-300 ring-2 ring-amber-200'
+              : 'border-gray-100'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-amber-100">
               <Lightbulb className="h-5 w-5 text-amber-600" />
@@ -118,7 +149,19 @@ export function Repurpose() {
             </div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+        <div
+          onClick={() => {
+            setActiveTab('suggestions')
+            setStatusFilter(prev => prev === 'accepted' ? null : 'accepted')
+          }}
+          role="button"
+          tabIndex={0}
+          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+            statusFilter === 'accepted' && activeTab === 'suggestions'
+              ? 'border-blue-300 ring-2 ring-blue-200'
+              : 'border-gray-100'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-blue-100">
               <Recycle className="h-5 w-5 text-blue-600" />
@@ -129,7 +172,19 @@ export function Repurpose() {
             </div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+        <div
+          onClick={() => {
+            setActiveTab('suggestions')
+            setStatusFilter(prev => prev === 'completed' ? null : 'completed')
+          }}
+          role="button"
+          tabIndex={0}
+          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+            statusFilter === 'completed' && activeTab === 'suggestions'
+              ? 'border-green-300 ring-2 ring-green-200'
+              : 'border-gray-100'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-green-100">
               <CheckCircle className="h-5 w-5 text-green-600" />
@@ -140,7 +195,19 @@ export function Repurpose() {
             </div>
           </div>
         </div>
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+        <div
+          onClick={() => {
+            setActiveTab('top-performers')
+            setStatusFilter(null)
+          }}
+          role="button"
+          tabIndex={0}
+          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+            activeTab === 'top-performers'
+              ? 'border-purple-300 ring-2 ring-purple-200'
+              : 'border-gray-100'
+          }`}
+        >
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-purple-100">
               <TrendingUp className="h-5 w-5 text-purple-600" />
@@ -156,7 +223,7 @@ export function Repurpose() {
       {/* Tabs */}
       <div className="flex gap-2 mb-6">
         <button
-          onClick={() => setActiveTab('suggestions')}
+          onClick={() => { setActiveTab('suggestions'); setStatusFilter(null) }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
             activeTab === 'suggestions'
               ? 'bg-primary text-white'
@@ -172,7 +239,7 @@ export function Repurpose() {
           )}
         </button>
         <button
-          onClick={() => setActiveTab('top-performers')}
+          onClick={() => { setActiveTab('top-performers'); setStatusFilter(null) }}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
             activeTab === 'top-performers'
               ? 'bg-primary text-white'
@@ -202,8 +269,23 @@ export function Repurpose() {
               </div>
             ) : (
               <div className="space-y-6">
+                {/* Active filter indicator */}
+                {statusFilter && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-500">
+                      Showing: <span className="font-medium">{statusFilter === 'accepted' ? 'In Progress' : statusFilter.charAt(0).toUpperCase() + statusFilter.slice(1)}</span>
+                    </span>
+                    <button
+                      onClick={() => setStatusFilter(null)}
+                      className="text-sm text-primary hover:underline"
+                    >
+                      Show all
+                    </button>
+                  </div>
+                )}
+
                 {/* Pending */}
-                {pendingSuggestions.length > 0 && (
+                {pendingSuggestions.length > 0 && (!statusFilter || statusFilter === 'pending') && (
                   <div>
                     <h3 className="font-medium text-gray-700 mb-3">
                       Pending ({pendingSuggestions.length})
@@ -222,7 +304,7 @@ export function Repurpose() {
                 )}
 
                 {/* Accepted */}
-                {acceptedSuggestions.length > 0 && (
+                {acceptedSuggestions.length > 0 && (!statusFilter || statusFilter === 'accepted') && (
                   <div>
                     <h3 className="font-medium text-gray-700 mb-3">
                       In Progress ({acceptedSuggestions.length})
@@ -232,9 +314,8 @@ export function Repurpose() {
                         <SuggestionCard
                           key={s.id}
                           suggestion={s}
-                          onComplete={() => {
-                            // Future: Open modal to select result post
-                          }}
+                          onRevert={() => handleRevert(s.id)}
+                          onComplete={() => handleComplete(s.id)}
                         />
                       ))}
                     </div>
@@ -242,7 +323,7 @@ export function Repurpose() {
                 )}
 
                 {/* Completed */}
-                {completedSuggestions.length > 0 && (
+                {completedSuggestions.length > 0 && (!statusFilter || statusFilter === 'completed') && (
                   <div>
                     <h3 className="font-medium text-gray-700 mb-3">
                       Completed ({completedSuggestions.length})

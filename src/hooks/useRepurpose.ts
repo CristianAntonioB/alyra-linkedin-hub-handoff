@@ -138,8 +138,10 @@ export function useRepurposeStats() {
   })
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
+    setLoading(true)
+
+    try {
       const { data } = await supabase.from('repurpose_suggestions').select('status')
 
       if (data) {
@@ -160,13 +162,16 @@ export function useRepurposeStats() {
 
         setStats(counts)
       }
+    } finally {
       setLoading(false)
     }
-
-    fetchStats()
   }, [])
 
-  return { stats, loading }
+  useEffect(() => {
+    fetchStats()
+  }, [fetchStats])
+
+  return { stats, loading, refetch: fetchStats }
 }
 
 // ============================================
@@ -200,13 +205,25 @@ export async function dismissSuggestion(id: string): Promise<void> {
 /**
  * Mark a suggestion as completed with the resulting post
  */
-export async function completeSuggestion(id: string, resultPostId: string): Promise<void> {
+export async function completeSuggestion(id: string, resultPostId?: string): Promise<void> {
   const { error } = await supabase
     .from('repurpose_suggestions')
     .update({
       status: 'completed',
-      result_post_id: resultPostId,
+      ...(resultPostId && { result_post_id: resultPostId }),
     })
+    .eq('id', id)
+
+  if (error) throw error
+}
+
+/**
+ * Revert an accepted suggestion back to pending
+ */
+export async function revertSuggestion(id: string): Promise<void> {
+  const { error } = await supabase
+    .from('repurpose_suggestions')
+    .update({ status: 'pending' })
     .eq('id', id)
 
   if (error) throw error
