@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { Fragment, useState, useMemo } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Shield } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
@@ -138,9 +138,8 @@ export function AuditLog() {
                 {entries.map((entry) => {
                   const isExpanded = expandedId === entry.id
                   return (
-                    <>
+                    <Fragment key={entry.id}>
                       <tr
-                        key={entry.id}
                         className="border-b border-gray-100 hover:bg-gray-50 cursor-pointer"
                         onClick={() => setExpandedId(isExpanded ? null : entry.id)}
                       >
@@ -194,7 +193,7 @@ export function AuditLog() {
                           </td>
                         </tr>
                       )}
-                    </>
+                    </Fragment>
                   )
                 })}
               </tbody>

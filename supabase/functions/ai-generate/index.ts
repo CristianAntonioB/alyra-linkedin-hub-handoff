@@ -4,7 +4,7 @@ import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 
-type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url'
+type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url' | 'chat' | 'analyze_voice'
 type AIProvider = 'openai' | 'anthropic'
 
 interface AIConfig {
@@ -12,6 +12,11 @@ interface AIConfig {
   api_key_encrypted: string
   model_preference: string
   is_enabled: boolean
+}
+
+interface ChatMessage {
+  role: 'user' | 'assistant' | 'system'
+  content: string
 }
 
 interface GenerateContentRequest {
@@ -26,6 +31,13 @@ interface GenerateContentRequest {
   count?: number
   url?: string
   kbContext?: string
+  // Chat-specific fields
+  messages?: ChatMessage[]
+  systemContext?: string
+  // Voice analysis fields
+  posts?: Array<{ hook: string; content_body: string }>
+  // Hook template fields
+  hookTemplates?: string[]
 }
 
 interface OpenAIResponse {
@@ -78,11 +90,15 @@ function getDefaultPromptForAction(action: AIAction, params: GenerateContentRequ
     : ''
 
   switch (action) {
-    case 'hooks':
+    case 'hooks': {
+      const hookTemplateContext = params.hookTemplates && params.hookTemplates.length > 0
+        ? `\n\nDraw inspiration from these proven hook formulas (adapt them to the topic, do not copy verbatim):\n${params.hookTemplates.join('\n')}`
+        : ''
       return `Generate ${params.count || 5} different attention-grabbing hooks for a LinkedIn post about "${params.topic}".
 The content pillar is "${params.pillar}".
 Each hook should be under 15 words and create curiosity or emotional resonance.
-Return only the hooks, one per line, numbered 1-${params.count || 5}.${contextSuffix}`
+Return only the hooks, one per line, numbered 1-${params.count || 5}.${hookTemplateContext}${contextSuffix}`
+    }
 
     case 'ctas':
       return `Generate ${params.count || 3} different calls-to-action for a LinkedIn post about "${params.topic}".
@@ -151,6 +167,21 @@ Include suggested word count per section.`
   }
 }
 
+const DEFAULT_SYSTEM_PROMPT = 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.'
+
+const CHAT_SYSTEM_PROMPT = `You are a LinkedIn content strategist and writing partner. Your role is to help the user create compelling LinkedIn posts through collaborative conversation.
+
+BEHAVIOR RULES:
+- Be conversational and collaborative — this is a back-and-forth writing session, not a one-shot generation
+- Ask clarifying questions when the user's intent is vague
+- Suggest specific angles, hooks, and frameworks proactively
+- When generating content, format it clearly so the user can apply it to their editor
+- Keep suggestions concise and LinkedIn-optimized (under 3000 chars, strong hooks, clear CTAs)
+- When you suggest a full post draft, wrap it between [DRAFT] and [/DRAFT] markers
+- When you suggest hooks, put each on its own line prefixed with [HOOK]
+- When you suggest CTAs, put each on its own line prefixed with [CTA]
+- Be specific and actionable — avoid generic advice`
+
 async function callOpenAI(apiKey: string, model: string, prompt: string): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
@@ -161,15 +192,42 @@ async function callOpenAI(apiKey: string, model: string, prompt: string): Promis
     body: JSON.stringify({
       model: model || 'gpt-4o-mini',
       messages: [
-        {
-          role: 'system',
-          content: 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.',
-        },
-        {
-          role: 'user',
-          content: prompt,
-        },
+        { role: 'system', content: DEFAULT_SYSTEM_PROMPT },
+        { role: 'user', content: prompt },
       ],
+      temperature: 0.7,
+      max_tokens: 2000,
+    }),
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.text()
+    throw new Error(`OpenAI API error: ${response.status} - ${errorBody}`)
+  }
+
+  const data = await response.json() as OpenAIResponse
+  return {
+    content: data.choices[0]?.message?.content || '',
+    inputTokens: data.usage?.prompt_tokens || 0,
+    outputTokens: data.usage?.completion_tokens || 0,
+  }
+}
+
+async function callOpenAIChat(apiKey: string, model: string, systemPrompt: string, messages: ChatMessage[]): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+  const openAIMessages = [
+    { role: 'system' as const, content: systemPrompt },
+    ...messages.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content })),
+  ]
+
+  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: model || 'gpt-4o-mini',
+      messages: openAIMessages,
       temperature: 0.7,
       max_tokens: 2000,
     }),
@@ -199,13 +257,40 @@ async function callAnthropic(apiKey: string, model: string, prompt: string): Pro
     body: JSON.stringify({
       model: model || 'claude-3-haiku-20240307',
       max_tokens: 2000,
-      system: 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.',
-      messages: [
-        {
-          role: 'user',
-          content: prompt,
-        },
-      ],
+      system: DEFAULT_SYSTEM_PROMPT,
+      messages: [{ role: 'user', content: prompt }],
+    }),
+  })
+
+  if (!response.ok) {
+    const errorBody = await response.text()
+    throw new Error(`Anthropic API error: ${response.status} - ${errorBody}`)
+  }
+
+  const data = await response.json() as AnthropicResponse
+  const textContent = data.content.find(c => c.type === 'text')
+  return {
+    content: textContent?.text || '',
+    inputTokens: data.usage?.input_tokens || 0,
+    outputTokens: data.usage?.output_tokens || 0,
+  }
+}
+
+async function callAnthropicChat(apiKey: string, model: string, systemPrompt: string, messages: ChatMessage[]): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+  const anthropicMessages = messages.map(m => ({ role: m.role as 'user' | 'assistant', content: m.content }))
+
+  const response = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: model || 'claude-3-haiku-20240307',
+      max_tokens: 2000,
+      system: systemPrompt,
+      messages: anthropicMessages,
     }),
   })
 
@@ -327,8 +412,8 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({})) as GenerateContentRequest
     const { action } = body
 
-    if (!action || !['content', 'hooks', 'ctas', 'repurpose', 'extract_url'].includes(action)) {
-      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose, extract_url' }, corsHeaders)
+    if (!action || !['content', 'hooks', 'ctas', 'repurpose', 'extract_url', 'chat', 'analyze_voice'].includes(action)) {
+      return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose, extract_url, chat, analyze_voice' }, corsHeaders)
     }
 
     // Fetch AI configuration
@@ -386,6 +471,103 @@ serve(async (req) => {
           inputTokens: urlResult.inputTokens,
           outputTokens: urlResult.outputTokens,
           estimatedCostCents: urlCostCents,
+        },
+      }, corsHeaders)
+    }
+
+    // Handle chat action — multi-turn conversation
+    if (action === 'chat') {
+      if (!body.messages || !Array.isArray(body.messages) || body.messages.length === 0) {
+        return jsonResponse(400, { success: false, error: 'Messages array is required for chat action' }, corsHeaders)
+      }
+
+      const systemPrompt = body.systemContext
+        ? `${CHAT_SYSTEM_PROMPT}\n\n${body.systemContext}`
+        : CHAT_SYSTEM_PROMPT
+
+      let chatResult: { content: string; inputTokens: number; outputTokens: number }
+      if (aiConfig.provider === 'openai') {
+        chatResult = await callOpenAIChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, body.messages)
+      } else {
+        chatResult = await callAnthropicChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, body.messages)
+      }
+
+      const chatCost = estimateCostCents(aiConfig.provider, aiConfig.model_preference, chatResult.inputTokens, chatResult.outputTokens)
+
+      await supabaseAdmin.from('ai_usage_metrics').insert({
+        profile_id: profileId,
+        provider: aiConfig.provider,
+        model: aiConfig.model_preference,
+        action: 'chat',
+        input_tokens: chatResult.inputTokens,
+        output_tokens: chatResult.outputTokens,
+        estimated_cost_cents: chatCost,
+        metadata: { messageCount: body.messages.length },
+      })
+
+      return jsonResponse(200, {
+        success: true,
+        content: chatResult.content,
+        usage: {
+          inputTokens: chatResult.inputTokens,
+          outputTokens: chatResult.outputTokens,
+          estimatedCostCents: chatCost,
+        },
+      }, corsHeaders)
+    }
+
+    // Handle analyze_voice action — extract writing voice from past posts
+    if (action === 'analyze_voice') {
+      if (!body.posts || !Array.isArray(body.posts) || body.posts.length === 0) {
+        return jsonResponse(400, { success: false, error: 'Posts array is required for analyze_voice action' }, corsHeaders)
+      }
+
+      const postsText = body.posts
+        .map((p: { hook: string; content_body: string }, i: number) => `Post ${i + 1}:\n${p.hook || ''}\n${p.content_body || ''}`)
+        .join('\n\n---\n\n')
+
+      const voicePrompt = `Analyze the following LinkedIn posts written by the same person. Extract their writing voice profile as a JSON object with these fields:
+- summary: 2-3 sentence description of their overall writing voice
+- tone: array of 3-5 tone descriptors (e.g., "direct", "conversational", "authoritative")
+- sentence_style: { avg_length: "short"|"medium"|"long", variety: "low"|"medium"|"high", uses_fragments: boolean }
+- formatting: { uses_emojis: boolean, uses_bullet_points: boolean, uses_line_breaks_for_emphasis: boolean, paragraph_length: "1-2 sentences"|"2-3 sentences"|"3+ sentences" }
+- vocabulary: { preferred_words: array of 10-15 frequently used terms, avoided_words: array, technical_level: "low"|"moderate"|"high" }
+- hook_style: description of how they typically open posts
+- cta_style: description of how they typically close posts
+- signature_patterns: array of 3-5 notable patterns unique to their writing
+
+Posts to analyze:
+${postsText}
+
+Return ONLY the JSON object, no additional text.`
+
+      let voiceResult: { content: string; inputTokens: number; outputTokens: number }
+      if (aiConfig.provider === 'openai') {
+        voiceResult = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, voicePrompt)
+      } else {
+        voiceResult = await callAnthropic(aiConfig.api_key_encrypted, aiConfig.model_preference, voicePrompt)
+      }
+
+      const voiceCost = estimateCostCents(aiConfig.provider, aiConfig.model_preference, voiceResult.inputTokens, voiceResult.outputTokens)
+
+      await supabaseAdmin.from('ai_usage_metrics').insert({
+        profile_id: profileId,
+        provider: aiConfig.provider,
+        model: aiConfig.model_preference,
+        action: 'analyze_voice',
+        input_tokens: voiceResult.inputTokens,
+        output_tokens: voiceResult.outputTokens,
+        estimated_cost_cents: voiceCost,
+        metadata: { postsCount: body.posts.length },
+      })
+
+      return jsonResponse(200, {
+        success: true,
+        content: voiceResult.content,
+        usage: {
+          inputTokens: voiceResult.inputTokens,
+          outputTokens: voiceResult.outputTokens,
+          estimatedCostCents: voiceCost,
         },
       }, corsHeaders)
     }

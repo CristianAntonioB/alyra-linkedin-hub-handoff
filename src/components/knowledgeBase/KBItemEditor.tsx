@@ -124,6 +124,10 @@ export function KBItemEditor({ item, onSave, onClose }: KBItemEditorProps) {
             file_size: fileSize,
             file_mime_type: fileMimeType,
             tags,
+            is_swipe_file: false,
+            source_url: null,
+            source_author: null,
+            inspiration_notes: null,
             created_by: profile.id,
           })
         }

@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react'
-import { Plus, Search, BookOpen, FileText, File, Image, Link2 } from 'lucide-react'
+import { Plus, Search, BookOpen, FileText, File, Image, Link2, Sparkles } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
@@ -8,6 +8,8 @@ import { KBItemCard } from '@/components/knowledgeBase/KBItemCard'
 import { KBItemEditor } from '@/components/knowledgeBase/KBItemEditor'
 import { KBItemViewer } from '@/components/knowledgeBase/KBItemViewer'
 import { KBTagFilter } from '@/components/knowledgeBase/KBTagFilter'
+import { SwipeFilePanel } from '@/components/swipe/SwipeFilePanel'
+import { SwipeFileQuickAdd } from '@/components/swipe/SwipeFileQuickAdd'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 type TypeFilter = 'all' | KBItemType
@@ -20,8 +22,13 @@ const typeFilterOptions: { value: TypeFilter; label: string; icon: typeof FileTe
   { value: 'link', label: 'Links', icon: Link2 },
 ]
 
+type ViewTab = 'library' | 'swipe'
+
 export function KnowledgeBase() {
   const { items, loading, error, refetch } = useKnowledgeBase()
+
+  // Tab state
+  const [activeTab, setActiveTab] = useState<ViewTab>('library')
 
   // Local UI state
   const [searchQuery, setSearchQuery] = useState('')
@@ -34,6 +41,7 @@ export function KnowledgeBase() {
   const [viewingItem, setViewingItem] = useState<KnowledgeBaseItem | null>(null)
   const [deleteConfirm, setDeleteConfirm] = useState<KnowledgeBaseItem | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [swipeAddOpen, setSwipeAddOpen] = useState(false)
 
   // Client-side filtering
   const filteredItems = useMemo(() => {
@@ -163,16 +171,72 @@ export function KnowledgeBase() {
       title="Knowledge Base"
       subtitle="Upload stories, brand assets, and context for AI-powered content creation"
       actions={
-        <button
-          onClick={handleAdd}
-          className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 inline-flex items-center gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Add Item
-        </button>
+        <div className="flex items-center gap-2">
+          {activeTab === 'swipe' && (
+            <button
+              onClick={() => setSwipeAddOpen(true)}
+              className="px-4 py-2 text-sm font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg hover:bg-amber-100 inline-flex items-center gap-2"
+            >
+              <Sparkles className="h-4 w-4" />
+              Quick Add
+            </button>
+          )}
+          <button
+            onClick={handleAdd}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 inline-flex items-center gap-2"
+          >
+            <Plus className="h-4 w-4" />
+            Add Item
+          </button>
+        </div>
       }
     >
       <div className="space-y-5">
+        {/* Tab Switcher */}
+        <div className="flex gap-1 border-b border-gray-200">
+          <button
+            onClick={() => setActiveTab('library')}
+            className={cn(
+              'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px',
+              activeTab === 'library'
+                ? 'border-primary-600 text-primary-700'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            )}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <BookOpen className="h-4 w-4" />
+              Library
+            </span>
+          </button>
+          <button
+            onClick={() => setActiveTab('swipe')}
+            className={cn(
+              'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px',
+              activeTab === 'swipe'
+                ? 'border-amber-500 text-amber-700'
+                : 'border-transparent text-gray-500 hover:text-gray-700'
+            )}
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Sparkles className="h-4 w-4" />
+              Swipe File
+              {items.filter(i => i.is_swipe_file).length > 0 && (
+                <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">
+                  {items.filter(i => i.is_swipe_file).length}
+                </span>
+              )}
+            </span>
+          </button>
+        </div>
+
+        {activeTab === 'swipe' ? (
+          <SwipeFilePanel
+            items={items}
+            loading={loading}
+            onViewItem={handleView}
+          />
+        ) : (
+        <>
         {/* Search + type filter */}
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search bar */}
@@ -245,7 +309,16 @@ export function KnowledgeBase() {
             ))}
           </div>
         )}
+        </>
+        )}
       </div>
+
+      {/* Swipe File Quick Add */}
+      <SwipeFileQuickAdd
+        isOpen={swipeAddOpen}
+        onClose={() => setSwipeAddOpen(false)}
+        onSaved={refetch}
+      />
 
       {/* Editor modal */}
       {editorOpen && (

@@ -119,7 +119,7 @@ export function Leads() {
           </p>
           <button
             onClick={() => handleAddClick('new')}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700 transition-colors"
           >
             <Plus className="h-4 w-4" />
             Add Your First Lead

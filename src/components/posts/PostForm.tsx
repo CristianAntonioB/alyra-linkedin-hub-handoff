@@ -2,9 +2,11 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
+import { usePostFramework } from '@/hooks/usePostFrameworks'
 import { PostContentEditor } from '@/components/posts/PostContentEditor'
-import { FileText, Calendar, Target } from 'lucide-react'
-import type { Post, PostStatus, CTAType, CTATypeInfo } from '@/lib/types'
+import { FrameworkPicker } from '@/components/posts/FrameworkPicker'
+import { FileText, Calendar, Target, Layers } from 'lucide-react'
+import type { Post, PostStatus, CTAType, CTATypeInfo, PostFramework } from '@/lib/types'
 
 interface PostFormProps {
   post?: Post
@@ -27,6 +29,16 @@ export function PostForm({ post, mode }: PostFormProps) {
 
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [showFrameworkPicker, setShowFrameworkPicker] = useState(false)
+  const [selectedFramework, setSelectedFramework] = useState<PostFramework | null>(null)
+
+  // Load framework if editing a post that has one
+  const { framework: loadedFramework } = usePostFramework(post?.framework_id)
+  useEffect(() => {
+    if (loadedFramework && !selectedFramework) {
+      setSelectedFramework(loadedFramework)
+    }
+  }, [loadedFramework, selectedFramework])
 
   const [formData, setFormData] = useState({
     post_date: post?.post_date || new Date().toISOString().split('T')[0],
@@ -44,6 +56,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     experiment_tag: post?.experiment_tag || '',
     status: (post?.status || 'Planned') as PostStatus,
     owner_id: post?.owner_id || profile?.id || null,
+    framework_id: post?.framework_id || null as string | null,
   })
 
   useEffect(() => {
@@ -158,6 +171,34 @@ export function PostForm({ post, mode }: PostFormProps) {
             />
           </div>
 
+          {/* Framework Selector */}
+          <div className="md:col-span-2">
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-sm font-medium text-gray-700">
+                Post Framework
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowFrameworkPicker(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-600 bg-gray-50 rounded-lg hover:bg-amber-50 hover:text-amber-700 transition-colors"
+              >
+                <Layers className="h-3.5 w-3.5" />
+                {selectedFramework ? 'Change Framework' : 'Choose Framework'}
+              </button>
+            </div>
+            {selectedFramework ? (
+              <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-lg text-sm">
+                <Layers className="h-4 w-4 text-amber-600 shrink-0" />
+                <span className="font-medium text-amber-800">{selectedFramework.name}</span>
+                <span className="text-amber-600">— {selectedFramework.description}</span>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-400">
+                Optional — choose a framework to guide your post structure (AIDA, PAS, Story, etc.)
+              </p>
+            )}
+          </div>
+
           <div className="md:col-span-2">
             <PostContentEditor
               hook={formData.hook || ''}
@@ -179,6 +220,13 @@ export function PostForm({ post, mode }: PostFormProps) {
                   : ''
               }
               draftLink={formData.draft_link || ''}
+              postId={post?.id}
+              existingSessionId={post?.ai_chat_session_id}
+              selectedFramework={selectedFramework}
+              onClearFramework={() => {
+                setSelectedFramework(null)
+                setFormData(prev => ({ ...prev, framework_id: null }))
+              }}
             />
           </div>
 
@@ -403,6 +451,18 @@ export function PostForm({ post, mode }: PostFormProps) {
           {saving ? 'Saving...' : mode === 'create' ? 'Create Post' : 'Save Changes'}
         </button>
       </div>
+
+      {/* Framework Picker Modal */}
+      <FrameworkPicker
+        isOpen={showFrameworkPicker}
+        onClose={() => setShowFrameworkPicker(false)}
+        onSelect={(fw) => {
+          setSelectedFramework(fw)
+          setFormData(prev => ({ ...prev, framework_id: fw?.id ?? null }))
+          setShowFrameworkPicker(false)
+        }}
+        selectedFrameworkId={formData.framework_id}
+      />
     </form>
   )
 }

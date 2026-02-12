@@ -62,7 +62,7 @@ export async function getLastSyncTime(profileId: string): Promise<Date | null> {
     .eq('status', 'completed')
     .order('completed_at', { ascending: false })
     .limit(1)
-    .single()
+    .maybeSingle()
 
   return data?.completed_at ? new Date(data.completed_at) : null
 }

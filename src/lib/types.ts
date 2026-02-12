@@ -56,6 +56,9 @@ export type Database = {
           auto_schedule_enabled?: boolean
           linkedin_post_content?: string | null
           post_failure_reason?: string | null
+          // Phase 28 fields
+          ai_chat_session_id?: string | null
+          framework_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -85,6 +88,9 @@ export type Database = {
           auto_schedule_enabled?: boolean
           linkedin_post_content?: string | null
           post_failure_reason?: string | null
+          // Phase 28 fields
+          ai_chat_session_id?: string | null
+          framework_id?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -813,6 +819,67 @@ export type Database = {
           },
         ]
       }
+      // Phase 28 tables
+      post_frameworks: {
+        Row: PostFramework
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: []
+      }
+      ai_chat_messages: {
+        Row: AIChatMessage
+        Insert: {
+          id?: string
+          post_id?: string | null
+          session_id: string
+          profile_id: string
+          role: AIChatRole
+          content: string
+          metadata?: Record<string, unknown>
+          created_at?: string
+        }
+        Update: {
+          post_id?: string | null
+          content?: string
+          metadata?: Record<string, unknown>
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ai_chat_messages_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
+      voice_profiles: {
+        Row: VoiceProfile
+        Insert: {
+          id?: string
+          profile_id: string
+          voice_data: VoiceProfileData
+          posts_analyzed?: number
+          last_trained_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          voice_data?: VoiceProfileData
+          posts_analyzed?: number
+          last_trained_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'voice_profiles_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: true
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
     }
     Views: EmptySchema
     Functions: {
@@ -932,6 +999,9 @@ export type Post = {
   auto_schedule_enabled: boolean
   linkedin_post_content: string | null
   post_failure_reason: string | null
+  // Phase 28 fields
+  ai_chat_session_id: string | null
+  framework_id: string | null
   created_at: string
   updated_at: string
 }
@@ -1189,9 +1259,13 @@ export type HookTemplate = {
   id: string
   category: string
   template_text: string
+  formula: string | null
+  variables: string[]
   example_usage: string | null
+  persuasion_principle: string | null
   performance_score: number | null
   times_used: number
+  sort_order: number
   is_active: boolean
   created_by: string | null
   created_at: string
@@ -1235,7 +1309,7 @@ export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | '
 // AI Usage Metrics Types (Phase 8)
 // ============================================
 
-export type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url'
+export type AIAction = 'content' | 'hooks' | 'ctas' | 'repurpose' | 'extract_url' | 'chat' | 'analyze_voice'
 
 export type AIUsageMetric = {
   id: string
@@ -1464,6 +1538,10 @@ export type KnowledgeBaseItem = {
   file_size: number | null
   file_mime_type: string | null
   tags: string[]
+  is_swipe_file: boolean
+  source_url: string | null
+  source_author: string | null
+  inspiration_notes: string | null
   created_by: string
   created_at: string
   updated_at: string
@@ -1472,3 +1550,72 @@ export type KnowledgeBaseItem = {
 export type KnowledgeBaseItemInsert = Omit<KnowledgeBaseItem, 'id' | 'created_at' | 'updated_at'>
 
 export type KnowledgeBaseItemUpdate = Partial<Omit<KnowledgeBaseItem, 'id' | 'created_by' | 'created_at' | 'updated_at'>>
+
+// ============================================
+// AI Chat Types (Phase 28)
+// ============================================
+
+export type AIChatRole = 'user' | 'assistant' | 'system'
+
+export type AIChatMessage = {
+  id: string
+  post_id: string | null
+  session_id: string
+  profile_id: string
+  role: AIChatRole
+  content: string
+  metadata: Record<string, unknown>
+  created_at: string
+}
+
+export type AIChatMessageInsert = Omit<AIChatMessage, 'id' | 'created_at'>
+
+// ============================================
+// Post Framework Types (Phase 28)
+// ============================================
+
+export type PostFrameworkSection = {
+  section: string
+  placeholder: string
+  guidance: string
+}
+
+export type PostFramework = {
+  id: string
+  name: string
+  description: string
+  category: string
+  structure: PostFrameworkSection[]
+  example_post: string | null
+  effectiveness: string | null
+  hook_types: string[]
+  recommended_length_words: number
+  sort_order: number
+  is_active: boolean
+  created_at: string
+}
+
+// ============================================
+// Voice Profile Types (Phase 28)
+// ============================================
+
+export type VoiceProfileData = {
+  summary: string
+  tone: string[]
+  sentence_style: { avg_length: string; variety: string; uses_fragments: boolean }
+  formatting: { uses_emojis: boolean; uses_bullet_points: boolean; uses_line_breaks_for_emphasis: boolean; paragraph_length: string }
+  vocabulary: { preferred_words: string[]; avoided_words: string[]; technical_level: string }
+  hook_style: string
+  cta_style: string
+  signature_patterns: string[]
+}
+
+export type VoiceProfile = {
+  id: string
+  profile_id: string
+  voice_data: VoiceProfileData
+  posts_analyzed: number
+  last_trained_at: string | null
+  created_at: string
+  updated_at: string
+}

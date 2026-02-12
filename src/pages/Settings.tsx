@@ -6,12 +6,13 @@
 
 import { useState, useEffect } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle, User as UserIcon, ExternalLink } from 'lucide-react'
+import { Settings as SettingsIcon, Bot, Key, Cpu, AlertCircle, CheckCircle2, Loader2, Users, Linkedin, Unlink, AlertTriangle, User as UserIcon, ExternalLink, Mic, RefreshCw } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
 import { useUserManagement } from '@/hooks/useUserManagement'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { useLinkedInAppConfig } from '@/hooks/useLinkedInAppConfig'
+import { useVoiceProfile } from '@/hooks/useVoiceProfile'
 import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
@@ -66,6 +67,20 @@ export function Settings() {
     save: saveLinkedInConfig,
     message: linkedInConfigMessage,
   } = useLinkedInAppConfig()
+
+  const {
+    voiceData,
+    postsAnalyzed,
+    lastTrainedAt,
+    loading: voiceLoading,
+    error: voiceError,
+    isTraining,
+    retrain,
+    eligiblePostCount,
+    MIN_POSTS_FOR_ANALYSIS,
+  } = useVoiceProfile()
+
+  const canTrain = eligiblePostCount !== null && eligiblePostCount >= MIN_POSTS_FOR_ANALYSIS
 
   // LinkedIn API config form state
   const [liClientId, setLiClientId] = useState('')
@@ -504,6 +519,118 @@ export function Settings() {
               )}
             </button>
           </div>
+        </section>
+
+        {/* Voice Profile Section */}
+        <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="p-2 bg-amber-100 rounded-lg">
+              <Mic className="h-5 w-5 text-amber-600" />
+            </div>
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">Voice Profile</h2>
+              <p className="text-sm text-gray-500">Train AI to write in your unique voice and style</p>
+            </div>
+          </div>
+
+          {voiceLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin text-amber-500" />
+            </div>
+          ) : voiceData ? (
+            <div className="space-y-4">
+              {/* Voice Summary */}
+              <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                <p className="text-sm text-amber-900 font-medium mb-1">Your Writing Voice</p>
+                <p className="text-sm text-amber-800">{voiceData.summary}</p>
+              </div>
+
+              {/* Voice Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {voiceData.tone && voiceData.tone.length > 0 && (
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <p className="text-xs font-medium text-gray-500 mb-1">Tone</p>
+                    <div className="flex flex-wrap gap-1">
+                      {voiceData.tone.map((t: string) => (
+                        <span key={t} className="px-2 py-0.5 text-xs bg-white border border-gray-200 rounded-md text-gray-700">{t}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {voiceData.sentence_style && (
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <p className="text-xs font-medium text-gray-500 mb-1">Sentence Style</p>
+                    <p className="text-sm text-gray-700">
+                      {voiceData.sentence_style.avg_length} length, {voiceData.sentence_style.variety} variety
+                      {voiceData.sentence_style.uses_fragments ? ', uses fragments' : ''}
+                    </p>
+                  </div>
+                )}
+                {voiceData.hook_style && (
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <p className="text-xs font-medium text-gray-500 mb-1">Hook Style</p>
+                    <p className="text-sm text-gray-700">{voiceData.hook_style}</p>
+                  </div>
+                )}
+                {voiceData.cta_style && (
+                  <div className="p-3 bg-gray-50 rounded-lg">
+                    <p className="text-xs font-medium text-gray-500 mb-1">CTA Style</p>
+                    <p className="text-sm text-gray-700">{voiceData.cta_style}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Stats */}
+              <div className="flex items-center gap-4 p-3 rounded-lg bg-gray-50 border border-gray-100 text-sm">
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-500">Posts analyzed:</span>
+                  <span className="font-medium text-gray-700">{postsAnalyzed}</span>
+                </div>
+                {lastTrainedAt && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500">Last trained:</span>
+                    <span className="font-medium text-gray-700">{formatDate(lastTrainedAt)}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-6">
+              <p className="text-sm text-gray-500 mb-2">
+                No voice profile yet. Train one from your published posts so AI-generated content matches your unique writing style.
+              </p>
+              {eligiblePostCount !== null && (
+                <p className={`text-sm ${canTrain ? 'text-green-600' : 'text-amber-600'}`}>
+                  {eligiblePostCount} of {MIN_POSTS_FOR_ANALYSIS} required posts with content available for analysis.
+                </p>
+              )}
+            </div>
+          )}
+
+          {voiceError && (
+            <div className="flex items-center gap-2 p-3 rounded-lg mt-4 bg-red-50 text-red-700">
+              <AlertCircle className="h-5 w-5" />
+              {voiceError}
+            </div>
+          )}
+
+          <button
+            onClick={retrain}
+            disabled={isTraining || !canTrain}
+            className="mt-4 flex items-center justify-center gap-2 w-full sm:w-auto px-6 py-2 bg-amber-500 text-white rounded-lg font-medium hover:bg-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {isTraining ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analyzing your posts...
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4" />
+                {voiceData ? 'Retrain Voice Profile' : 'Train Voice Profile'}
+              </>
+            )}
+          </button>
         </section>
 
         {/* LinkedIn API Configuration Section */}

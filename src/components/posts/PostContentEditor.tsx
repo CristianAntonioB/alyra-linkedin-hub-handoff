@@ -1,26 +1,31 @@
 /**
- * Post Content Editor (Phase 5)
+ * Post Content Editor (Phase 5 + Phase 28)
  *
  * Combined editor with:
  * - Edit/Preview mode toggle
  * - RichTextEditor for editing
  * - LinkedIn-style PostPreview
  * - Hashtag suggestions panel
+ * - AI Chat panel (Phase 28 — replaces AI Assist)
+ * - Framework guide (Phase 28)
+ * - Hook template gallery (Phase 28)
  */
 
 import { useState } from 'react'
-import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles } from 'lucide-react'
+import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { PostPreview } from '@/components/posts/PostPreview'
 import { ContentQualityPanel } from '@/components/posts/ContentQualityPanel'
-import { AIAssistantPanel } from '@/components/posts/AIAssistantPanel'
+import { AIChatPanel } from '@/components/posts/AIChatPanel'
+import { FrameworkGuide } from '@/components/posts/FrameworkGuide'
+import { HookTemplateGallery } from '@/components/posts/HookTemplateGallery'
 import {
   useHashtagSuggestions,
   useHashtagAnalysis,
   formatHashtagForInsertion,
 } from '@/hooks/useHashtags'
 import { useContentQuality } from '@/hooks/useContentQuality'
-import type { CTAType } from '@/lib/types'
+import type { CTAType, PostFramework } from '@/lib/types'
 
 interface PostContentEditorProps {
   hook: string
@@ -36,6 +41,10 @@ interface PostContentEditorProps {
   pillarName?: string
   postTypeName?: string
   draftLink?: string
+  postId?: string
+  existingSessionId?: string | null
+  selectedFramework?: PostFramework | null
+  onClearFramework?: () => void
 }
 
 export function PostContentEditor({
@@ -52,11 +61,16 @@ export function PostContentEditor({
   pillarName,
   postTypeName,
   draftLink,
+  postId,
+  existingSessionId,
+  selectedFramework,
+  onClearFramework,
 }: PostContentEditorProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
   const [showQualityPanel, setShowQualityPanel] = useState(false)
   const [showAIPanel, setShowAIPanel] = useState(false)
+  const [showHookGallery, setShowHookGallery] = useState(false)
 
   // Content quality analysis
   const qualityScore = useContentQuality(hook, content, ctaType)
@@ -79,6 +93,14 @@ export function PostContentEditor({
 
   return (
     <div className="space-y-4">
+      {/* Framework Guide (Phase 28) */}
+      {selectedFramework && onClearFramework && (
+        <FrameworkGuide
+          framework={selectedFramework}
+          onClear={onClearFramework}
+        />
+      )}
+
       {/* Mode Toggle */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
@@ -126,7 +148,7 @@ export function PostContentEditor({
             }`}
           >
             <Sparkles className="h-4 w-4" />
-            AI Assist
+            AI Chat
           </button>
           <button
             type="button"
@@ -201,9 +223,19 @@ export function PostContentEditor({
             <div className="space-y-4">
               {/* Hook Editor */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Hook (First Line)
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-sm font-medium text-gray-700">
+                    Hook (First Line)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowHookGallery(true)}
+                    className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-500 bg-gray-50 rounded-lg hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                  >
+                    <Type className="h-3 w-3" />
+                    Hook Templates
+                  </button>
+                </div>
                 <textarea
                   value={hook}
                   onChange={e => onHookChange(e.target.value)}
@@ -336,10 +368,10 @@ export function PostContentEditor({
           </div>
         )}
 
-        {/* AI Assistant Panel */}
+        {/* AI Chat Panel (Phase 28 — replaces AI Assist) */}
         {showAIPanel && (
           <div className="lg:col-span-1">
-            <AIAssistantPanel
+            <AIChatPanel
               topic={topic ?? ''}
               pillarName={pillarName ?? ''}
               postTypeName={postTypeName ?? ''}
@@ -354,10 +386,28 @@ export function PostContentEditor({
                 onContentChange(newBody)
               }}
               disabled={disabled}
+              postId={postId}
+              existingSessionId={existingSessionId}
+              frameworkName={selectedFramework?.name}
+              frameworkStructure={selectedFramework?.structure}
             />
           </div>
         )}
       </div>
+
+      {/* Hook Template Gallery Modal (Phase 28) */}
+      <HookTemplateGallery
+        isOpen={showHookGallery}
+        onClose={() => setShowHookGallery(false)}
+        onSelectTemplate={() => {
+          // TODO: Could send template to AI chat for topic-specific generation
+          setShowHookGallery(false)
+        }}
+        onInsertHook={(hookText) => {
+          onHookChange(hookText)
+          setShowHookGallery(false)
+        }}
+      />
     </div>
   )
 }

@@ -7,13 +7,14 @@
  */
 
 import { useState } from 'react'
-import { BookOpen, FileText, Image, File, Link2, Search, ChevronDown, ChevronUp } from 'lucide-react'
+import { BookOpen, FileText, Image, File, Link2, Search, ChevronDown, ChevronUp, Sparkles } from 'lucide-react'
 import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 interface KBItemPickerProps {
   selectedItems: KnowledgeBaseItem[]
   onSelectionChange: (items: KnowledgeBaseItem[]) => void
+  compact?: boolean
 }
 
 function getTypeIcon(itemType: KBItemType) {
@@ -31,18 +32,26 @@ function getTypeIcon(itemType: KBItemType) {
   }
 }
 
-export function KBItemPicker({ selectedItems, onSelectionChange }: KBItemPickerProps) {
-  const [open, setOpen] = useState(false)
+export function KBItemPicker({ selectedItems, onSelectionChange, compact }: KBItemPickerProps) {
+  const [open, setOpen] = useState(compact === true)
   const [search, setSearch] = useState('')
+  const [swipeOnly, setSwipeOnly] = useState(false)
   const { items, loading } = useKnowledgeBase()
 
   const selectedIds = new Set(selectedItems.map(i => i.id))
 
-  const filteredItems = search.trim()
-    ? items.filter(item =>
+  const filteredItems = (() => {
+    let result = items
+    if (swipeOnly) {
+      result = result.filter(item => item.is_swipe_file)
+    }
+    if (search.trim()) {
+      result = result.filter(item =>
         item.title.toLowerCase().includes(search.toLowerCase())
       )
-    : items
+    }
+    return result
+  })()
 
   const toggleItem = (item: KnowledgeBaseItem) => {
     if (selectedIds.has(item.id)) {
@@ -75,8 +84,8 @@ export function KBItemPicker({ selectedItems, onSelectionChange }: KBItemPickerP
 
       {open && (
         <div className="mt-2 bg-white rounded-lg border border-gray-200 overflow-hidden">
-          {/* Search */}
-          <div className="p-2 border-b border-gray-100">
+          {/* Search + swipe filter */}
+          <div className="p-2 border-b border-gray-100 space-y-1.5">
             <div className="relative">
               <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
               <input
@@ -87,6 +96,18 @@ export function KBItemPicker({ selectedItems, onSelectionChange }: KBItemPickerP
                 className="w-full pl-7 pr-2 py-1.5 text-xs border border-gray-200 rounded-md focus:ring-1 focus:ring-amber-300 focus:border-amber-300"
               />
             </div>
+            <button
+              type="button"
+              onClick={() => setSwipeOnly(!swipeOnly)}
+              className={`flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md transition-colors ${
+                swipeOnly
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-gray-50 text-gray-500 hover:bg-gray-100'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              Swipe file only
+            </button>
           </div>
 
           {/* Item list */}
