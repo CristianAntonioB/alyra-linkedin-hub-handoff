@@ -5,7 +5,7 @@ import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 import { createLinkedInPost, tryUploadPostImage } from '../_shared/linkedinMedia.ts'
 
-type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled'
+type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled' | 'delete_post'
 
 interface LinkedInConnectionRow {
   id: string
@@ -448,6 +448,41 @@ async function syncAnalytics(
   }
 }
 
+interface DeletePostResult {
+  success: boolean
+  error?: string
+}
+
+async function deleteLinkedInPost(
+  accessToken: string,
+  postUrn: string
+): Promise<DeletePostResult> {
+  const encodedUrn = encodeURIComponent(postUrn)
+  const response = await fetch(`https://api.linkedin.com/rest/posts/${encodedUrn}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'LinkedIn-Version': '202601',
+      'X-Restli-Protocol-Version': '2.0.0',
+    },
+  })
+
+  // 404 means the post is already gone — treat as success
+  if (response.status === 404) {
+    return { success: true }
+  }
+
+  if (!response.ok) {
+    const errorBody = await response.text().catch(() => 'unknown error')
+    return {
+      success: false,
+      error: `LinkedIn delete failed (${response.status}): ${errorBody}`,
+    }
+  }
+
+  return { success: true }
+}
+
 serve(async (req) => {
   // Handle CORS preflight and origin validation
   const corsCheck = handleCorsPreflightOrReject(req)
@@ -579,6 +614,60 @@ serve(async (req) => {
       }
 
       return jsonResponse(200, { success: true, result }, corsHeaders)
+    }
+
+    if (action === 'delete_post') {
+      const postId = typeof body.postId === 'string' ? body.postId : ''
+      if (!postId) {
+        return jsonResponse(400, { success: false, error: 'Missing postId.' }, corsHeaders)
+      }
+
+      const { data: post, error: postError } = await supabaseAdmin
+        .from('posts')
+        .select('id, owner_id, linkedin_post_urn, status')
+        .eq('id', postId)
+        .eq('owner_id', profileId)
+        .single()
+
+      if (postError || !post) {
+        return jsonResponse(404, { success: false, error: 'Post not found or access denied.' }, corsHeaders)
+      }
+
+      if (!post.linkedin_post_urn) {
+        return jsonResponse(400, { success: false, error: 'Post has no LinkedIn URN.' }, corsHeaders)
+      }
+
+      if (isTokenExpired(connection.token_expires_at)) {
+        connection = await refreshLinkedInToken(connection, supabaseAdmin)
+      }
+
+      const deleteResult = await deleteLinkedInPost(connection.access_token, post.linkedin_post_urn)
+
+      // Log status history regardless of outcome
+      await supabaseAdmin.from('status_history').insert({
+        post_id: post.id,
+        previous_status: post.status,
+        new_status: post.status,
+        notes: deleteResult.success
+          ? `Deleted from LinkedIn: ${post.linkedin_post_urn}`
+          : `LinkedIn delete attempted but failed: ${deleteResult.error}`,
+      })
+
+      // Clear the URN on success so the post is no longer linked
+      if (deleteResult.success) {
+        await supabaseAdmin
+          .from('posts')
+          .update({ linkedin_post_urn: null })
+          .eq('id', post.id)
+      }
+
+      return jsonResponse(200, {
+        success: true,
+        result: {
+          linkedInDeleted: deleteResult.success,
+          error: deleteResult.error || undefined,
+        },
+      }, corsHeaders)
     }
 
     return jsonResponse(400, { success: false, error: `Unsupported action: ${action}` }, corsHeaders)

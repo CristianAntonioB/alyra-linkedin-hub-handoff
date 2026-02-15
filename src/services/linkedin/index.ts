@@ -22,10 +22,12 @@ export {
 export {
   processScheduledPosts,
   publishPostNow,
+  deletePostFromLinkedIn,
   enableAutoSchedule,
   disableAutoSchedule,
   type ScheduledPostResult,
   type ProcessScheduledPostsResult,
+  type DeleteFromLinkedInResult,
 } from './schedulingService'
 
 export {

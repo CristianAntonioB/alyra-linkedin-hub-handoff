@@ -7,11 +7,12 @@ import { StatusHistory } from './StatusHistory'
 import { PostComments } from './PostComments'
 import { PostAnalyticsCard } from './PostAnalyticsCard'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
+import { LinkedInDeleteConfirmDialog } from '@/components/common/LinkedInDeleteConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
-import { publishPostNow, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
+import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { getPostImageUrl } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
@@ -43,6 +44,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [linkedInDeleteError, setLinkedInDeleteError] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
 
@@ -99,7 +101,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Approved', userId: profile.id, notes: feedback || undefined, ...optimisticCallbacks })
-      navigate('/calendar')
+      onUpdate()
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to approve post.')
     } finally {
@@ -193,6 +195,28 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
   }
 
+  const handlePublishScheduledNow = async () => {
+    if (!profile) return
+    setIsPublishing(true)
+    setPublishError(null)
+    setPublishWarning(null)
+    try {
+      const result = await publishPostNow(post.id)
+      if (!result.success) {
+        setPublishError(result.error || 'Failed to publish to LinkedIn')
+        return
+      }
+      if (post.image_path && result.imageIncluded === false) {
+        setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
+      }
+      onUpdate()
+    } catch (err) {
+      setPublishError(err instanceof Error ? err.message : 'Failed to publish to LinkedIn')
+    } finally {
+      setIsPublishing(false)
+    }
+  }
+
   const handleMoveToScheduled = async () => {
     if (!profile) return
     if (!canTransitionTo(post.status, 'Scheduled')) {
@@ -200,15 +224,44 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       return
     }
     setLoading(true)
+    setIsPublishing(true)
+    setPublishError(null)
     setStatusError(null)
 
     try {
+      // Save linkedin_post_content before scheduling (same as handlePostToLinkedIn)
+      if (canPublishToLinkedIn) {
+        const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+        await updatePost(post.id, { linkedin_post_content: linkedInContent })
+      }
+
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
+
+      // Enable auto-scheduling so the cron job publishes at the scheduled time
+      if (canPublishToLinkedIn) {
+        if (isImmediatePost) {
+          const result = await publishPostNow(post.id)
+          if (!result.success) {
+            setPublishError(result.error || 'Failed to publish to LinkedIn')
+            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+            return
+          }
+        } else {
+          const success = await enableAutoSchedule(post.id)
+          if (!success) {
+            setPublishError('Failed to schedule for LinkedIn.')
+            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+            return
+          }
+        }
+      }
+
       onUpdate()
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to schedule post.')
     } finally {
       setLoading(false)
+      setIsPublishing(false)
     }
   }
 
@@ -279,15 +332,36 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
   }
 
-  const handleDelete = async () => {
+  const isPublishedOnLinkedIn = !!post.linkedin_post_urn
+
+  const handleDeleteWithLinkedIn = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    setLinkedInDeleteError(null)
+    try {
+      const result = await deletePostFromLinkedIn(post.id)
+      if (!result.linkedInDeleted) {
+        setLinkedInDeleteError(result.error || 'LinkedIn deletion failed')
+        setDeleting(false)
+        return
+      }
+      await deletePost(post.id)
+      setShowDeleteConfirm(false)
+      onDeleted?.()
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete post')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleDeleteLocalOnly = async () => {
     setDeleting(true)
     setDeleteError(null)
     try {
       await deletePost(post.id)
       setShowDeleteConfirm(false)
-      if (onDeleted) {
-        onDeleted()
-      }
+      onDeleted?.()
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : 'Failed to delete post')
     } finally {
@@ -726,15 +800,60 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             <div className="space-y-3">
               {/* Auto-schedule indicator */}
               {post.auto_schedule_enabled && !post.linkedin_post_urn && (
-                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <Linkedin className="h-4 w-4 text-[#0a66c2] flex-shrink-0 mt-0.5" />
-                  <div className="text-sm text-blue-700">
-                    <p className="font-medium">Scheduled for LinkedIn</p>
+                <div className={`flex items-start gap-2 p-3 rounded-lg ${isImmediatePost ? 'bg-amber-50 border border-amber-200' : 'bg-blue-50 border border-blue-200'}`}>
+                  {isImmediatePost ? (
+                    <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  ) : (
+                    <Linkedin className="h-4 w-4 text-[#0a66c2] flex-shrink-0 mt-0.5" />
+                  )}
+                  <div className={`text-sm ${isImmediatePost ? 'text-amber-700' : 'text-blue-700'}`}>
+                    <p className="font-medium">
+                      {isImmediatePost ? 'Overdue — not yet auto-published' : 'Scheduled for LinkedIn'}
+                    </p>
                     <p className="mt-0.5">
-                      Will auto-publish on {formatDate(post.post_date)} at {formatTime(post.scheduled_time)}
+                      {isImmediatePost
+                        ? `Was scheduled for ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)}. You can publish it manually below.`
+                        : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)}`}
                     </p>
                   </div>
                 </div>
+              )}
+
+              {/* Publish Error */}
+              {publishError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                  <span className="text-sm text-red-700">{publishError}</span>
+                </div>
+              )}
+
+              {/* Publish Warning (e.g. image dropped) */}
+              {publishWarning && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">{publishWarning}</span>
+                </div>
+              )}
+
+              {/* Publish Now — for overdue scheduled posts or manual trigger */}
+              {post.auto_schedule_enabled && !post.linkedin_post_urn && canPublishToLinkedIn && canPublishLinkedIn && (
+                <button
+                  onClick={handlePublishScheduledNow}
+                  disabled={loading || isPublishing}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] disabled:opacity-50 transition-colors"
+                >
+                  {isPublishing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Publishing to LinkedIn...
+                    </>
+                  ) : (
+                    <>
+                      <Linkedin className="h-4 w-4" />
+                      Publish to LinkedIn Now
+                    </>
+                  )}
+                </button>
               )}
 
               <button
@@ -846,14 +965,28 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       </div>
 
       {/* Delete Confirmation Dialog */}
-      <DeleteConfirmDialog
-        isOpen={showDeleteConfirm}
-        title="Delete Post?"
-        message="Are you sure you want to delete this post? This action cannot be undone."
-        loading={deleting}
-        onConfirm={handleDelete}
-        onCancel={() => setShowDeleteConfirm(false)}
-      />
+      {isPublishedOnLinkedIn ? (
+        <LinkedInDeleteConfirmDialog
+          isOpen={showDeleteConfirm}
+          loading={deleting}
+          linkedInDeleteError={linkedInDeleteError}
+          onDeleteFromLinkedIn={handleDeleteWithLinkedIn}
+          onDeleteLocalOnly={handleDeleteLocalOnly}
+          onCancel={() => {
+            setShowDeleteConfirm(false)
+            setLinkedInDeleteError(null)
+          }}
+        />
+      ) : (
+        <DeleteConfirmDialog
+          isOpen={showDeleteConfirm}
+          title="Delete Post?"
+          message="Are you sure you want to delete this post? This action cannot be undone."
+          loading={deleting}
+          onConfirm={handleDeleteLocalOnly}
+          onCancel={() => setShowDeleteConfirm(false)}
+        />
+      )}
     </div>
   )
 }

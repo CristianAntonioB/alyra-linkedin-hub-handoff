@@ -1,17 +1,18 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight, ChevronDown, ChevronUp, Linkedin, Loader2, AlertTriangle } from 'lucide-react'
+import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight, ChevronDown, ChevronUp, Linkedin, Loader2, AlertTriangle, CheckCircle, Send } from 'lucide-react'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { PillarBadge } from '@/components/posts/PillarBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { RoleBadge } from '@/components/common/RoleBadge'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
+import { LinkedInDeleteConfirmDialog } from '@/components/common/LinkedInDeleteConfirmDialog'
 import { PostComments } from '@/components/posts/PostComments'
 import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { deletePost, updatePost } from '@/hooks/usePosts'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
-import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
+import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule } from '@/services/linkedin'
 import { formatDate, formatTime, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
@@ -24,22 +25,27 @@ interface PostDetailModalProps {
 
 export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetailModalProps) {
   const navigate = useNavigate()
-  const { profile, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
+  const { profile, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn, canApprovePost, canMoveToReview } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [linkedInDeleteError, setLinkedInDeleteError] = useState<string | null>(null)
   const [showComments, setShowComments] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
   const [publishWarning, setPublishWarning] = useState<string | null>(null)
+  const [statusLoading, setStatusLoading] = useState(false)
+  const [statusError, setStatusError] = useState<string | null>(null)
 
-  // Reset publish state when post changes
+  // Reset state when post changes
   useEffect(() => {
     setPublishError(null)
     setPublishWarning(null)
     setIsPublishing(false)
+    setStatusError(null)
+    setStatusLoading(false)
   }, [post?.id])
 
   if (!isOpen || !post) return null
@@ -54,7 +60,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
   const isImmediatePost = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget && !deleting && !isPublishing) {
+    if (e.target === e.currentTarget && !deleting && !isPublishing && !statusLoading) {
       onClose()
     }
   }
@@ -63,7 +69,31 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
     navigate(`/posts/${post.id}`)
   }
 
-  const handleDelete = async () => {
+  const isPublishedOnLinkedIn = !!post.linkedin_post_urn
+
+  const handleDeleteWithLinkedIn = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    setLinkedInDeleteError(null)
+    try {
+      const result = await deletePostFromLinkedIn(post.id)
+      if (!result.linkedInDeleted) {
+        setLinkedInDeleteError(result.error || 'LinkedIn deletion failed')
+        setDeleting(false)
+        return
+      }
+      await deletePost(post.id)
+      setShowDeleteConfirm(false)
+      onDeleted()
+      onClose()
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete post')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleDeleteLocalOnly = async () => {
     setDeleting(true)
     setDeleteError(null)
     try {
@@ -75,6 +105,24 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
       setDeleteError(err instanceof Error ? err.message : 'Failed to delete post')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  const handleAdvanceStatus = async (newStatus: 'Review' | 'Approved') => {
+    if (!profile) return
+    if (!canTransitionTo(post.status, newStatus)) {
+      setStatusError(`Cannot move to "${newStatus}" from "${post.status}".`)
+      return
+    }
+    setStatusLoading(true)
+    setStatusError(null)
+    try {
+      await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus, userId: profile.id })
+      onDeleted() // Refresh Kanban data + close modal
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : `Failed to move post to ${newStatus}.`)
+    } finally {
+      setStatusLoading(false)
     }
   }
 
@@ -144,7 +192,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
             <h2 className="text-lg font-semibold text-gray-900">Post Details</h2>
             <button
               onClick={onClose}
-              disabled={deleting || isPublishing}
+              disabled={deleting || isPublishing || statusLoading}
               className="text-gray-400 hover:text-gray-600 disabled:opacity-50"
             >
               <X className="h-5 w-5" />
@@ -279,6 +327,38 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
 
           {/* Footer Actions */}
           <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 space-y-3">
+            {/* Status error */}
+            {statusError && (
+              <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-shrink-0" />
+                <span className="text-xs text-red-700">{statusError}</span>
+              </div>
+            )}
+
+            {/* Workflow: Drafting → Review */}
+            {post.status === 'Drafting' && canMoveToReview && (
+              <button
+                onClick={() => handleAdvanceStatus('Review')}
+                disabled={statusLoading || deleting}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+              >
+                {statusLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                Submit for Review
+              </button>
+            )}
+
+            {/* Workflow: Review → Approved */}
+            {post.status === 'Review' && canApprovePost && (
+              <button
+                onClick={() => handleAdvanceStatus('Approved')}
+                disabled={statusLoading || deleting}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+              >
+                {statusLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
+                Approve
+              </button>
+            )}
+
             {/* LinkedIn Actions for Approved posts */}
             {post.status === 'Approved' && (
               <div className="space-y-2">
@@ -384,14 +464,28 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
       </div>
 
       {/* Delete Confirmation Dialog */}
-      <DeleteConfirmDialog
-        isOpen={showDeleteConfirm}
-        title="Delete Post?"
-        message="Are you sure you want to delete this post? This action cannot be undone."
-        loading={deleting}
-        onConfirm={handleDelete}
-        onCancel={() => setShowDeleteConfirm(false)}
-      />
+      {isPublishedOnLinkedIn ? (
+        <LinkedInDeleteConfirmDialog
+          isOpen={showDeleteConfirm}
+          loading={deleting}
+          linkedInDeleteError={linkedInDeleteError}
+          onDeleteFromLinkedIn={handleDeleteWithLinkedIn}
+          onDeleteLocalOnly={handleDeleteLocalOnly}
+          onCancel={() => {
+            setShowDeleteConfirm(false)
+            setLinkedInDeleteError(null)
+          }}
+        />
+      ) : (
+        <DeleteConfirmDialog
+          isOpen={showDeleteConfirm}
+          title="Delete Post?"
+          message="Are you sure you want to delete this post? This action cannot be undone."
+          loading={deleting}
+          onConfirm={handleDeleteLocalOnly}
+          onCancel={() => setShowDeleteConfirm(false)}
+        />
+      )}
     </>
   )
 }

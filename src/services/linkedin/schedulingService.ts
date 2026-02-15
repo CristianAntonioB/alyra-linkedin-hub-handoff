@@ -168,6 +168,45 @@ export async function publishPostNow(postId: string): Promise<ScheduledPostResul
   }))
 }
 
+export interface DeleteFromLinkedInResult {
+  success: boolean
+  linkedInDeleted: boolean
+  error?: string
+}
+
+/**
+ * Delete a post from LinkedIn via the edge function.
+ * Wrapped with retry (2 attempts) for network resilience.
+ */
+export async function deletePostFromLinkedIn(postId: string): Promise<DeleteFromLinkedInResult> {
+  return withRetry(async () => {
+    const { data, error } = await invokeLinkedInAction<DeleteFromLinkedInResult>({
+      action: 'delete_post',
+      postId,
+    })
+
+    if (error) {
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(error as { message?: string; context?: unknown }, 'Failed to delete from LinkedIn')
+      throw new Error(msg)
+    }
+
+    if (!data?.success || !data.result) {
+      throw new Error(data?.error || 'Failed to delete from LinkedIn')
+    }
+
+    return {
+      success: true,
+      linkedInDeleted: data.result.linkedInDeleted,
+      error: data.result.error,
+    }
+  }, { maxRetries: 2, backoff: 1000 }).catch((err) => ({
+    success: false,
+    linkedInDeleted: false,
+    error: err instanceof Error ? err.message : 'LinkedIn delete failed after retries',
+  }))
+}
+
 /**
  * Enable auto-scheduling for a post.
  */

@@ -218,17 +218,6 @@ export class LinkedInApiClient {
   }
 
   /**
-   * Delete a post from LinkedIn
-   * Useful for testing or if a scheduled post needs to be removed
-   */
-  async deletePost(postUrn: string): Promise<void> {
-    const encodedUrn = encodeURIComponent(postUrn)
-    await this.fetch(`${LINKEDIN_API_BASE}/ugcPosts/${encodedUrn}`, {
-      method: 'DELETE',
-    })
-  }
-
-  /**
    * Get the member ID for this client
    */
   getMemberId(): string {

@@ -6,11 +6,15 @@ interface ContentQualityPanelProps {
   score: ContentQualityScore
 }
 
-const SUB_SCORES: { key: keyof Pick<ContentQualityScore, 'hookStrength' | 'lengthOptimality' | 'readability' | 'ctaClarity'>; label: string }[] = [
+const SUB_SCORES: { key: keyof Pick<ContentQualityScore, 'hookStrength' | 'structure' | 'readability' | 'originality' | 'formatting' | 'lengthOptimality' | 'ctaClarity' | 'hashtagQuality'>; label: string }[] = [
   { key: 'hookStrength', label: 'Hook Strength' },
-  { key: 'lengthOptimality', label: 'Length' },
+  { key: 'structure', label: 'Structure' },
   { key: 'readability', label: 'Readability' },
+  { key: 'originality', label: 'Originality' },
+  { key: 'formatting', label: 'Formatting' },
+  { key: 'lengthOptimality', label: 'Length' },
   { key: 'ctaClarity', label: 'CTA Clarity' },
+  { key: 'hashtagQuality', label: 'Hashtags' },
 ]
 
 function getScoreColor(score: number): string {

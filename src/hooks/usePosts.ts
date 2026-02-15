@@ -73,6 +73,33 @@ export function usePosts(filters?: PostFilters) {
     fetchPosts()
   }, [fetchPosts])
 
+  // Realtime subscription — auto-refetch when any post changes (debounced)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    const channel = supabase
+      .channel('posts-list-changes')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'posts',
+        },
+        () => {
+          clearTimeout(debounceTimerRef.current)
+          debounceTimerRef.current = setTimeout(() => {
+            fetchPosts()
+          }, 500)
+        }
+      )
+      .subscribe()
+
+    return () => {
+      clearTimeout(debounceTimerRef.current)
+      supabase.removeChannel(channel)
+    }
+  }, [fetchPosts])
+
   return { posts, loading, error, refetch: fetchPosts }
 }
 
@@ -122,6 +149,36 @@ export function usePost(postId: string | undefined) {
     hasFetchedRef.current = false
     fetchPost()
   }, [fetchPost])
+
+  // Realtime subscription — auto-refetch when this specific post changes (debounced)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout>>()
+  useEffect(() => {
+    if (!postId) return
+
+    const channel = supabase
+      .channel(`post-detail-${postId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'posts',
+          filter: `id=eq.${postId}`,
+        },
+        () => {
+          clearTimeout(debounceTimerRef.current)
+          debounceTimerRef.current = setTimeout(() => {
+            fetchPost()
+          }, 500)
+        }
+      )
+      .subscribe()
+
+    return () => {
+      clearTimeout(debounceTimerRef.current)
+      supabase.removeChannel(channel)
+    }
+  }, [postId, fetchPost])
 
   return { post, loading, error, refetch: fetchPost }
 }

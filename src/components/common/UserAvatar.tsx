@@ -25,11 +25,12 @@ export function UserAvatar({ profile, size = 'md', showName = false, className =
 
   // Get initials from name
   const getInitials = (name: string) => {
-    const parts = name.trim().split(' ')
+    const cleaned = name.replace(/\s*\([^)]*\)/g, '').trim()
+    const parts = cleaned.split(' ')
     if (parts.length >= 2) {
       return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
     }
-    return name.substring(0, 2).toUpperCase()
+    return cleaned.substring(0, 2).toUpperCase()
   }
 
   const initials = getInitials(profile.name)

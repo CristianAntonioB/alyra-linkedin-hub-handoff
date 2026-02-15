@@ -1515,6 +1515,10 @@ export type ContentQualityScore = {
   readability: number
   ctaClarity: number
   lengthOptimality: number
+  structure: number
+  hashtagQuality: number
+  formatting: number
+  originality: number
   wordCount: number
   readTimeMinutes: number
   issues: ContentQualityIssue[]
@@ -1523,7 +1527,7 @@ export type ContentQualityScore = {
 
 export type ContentQualityIssue = {
   type: 'warning' | 'info' | 'success'
-  category: 'hook' | 'length' | 'readability' | 'cta' | 'structure'
+  category: 'hook' | 'length' | 'readability' | 'cta' | 'structure' | 'hashtags' | 'formatting' | 'originality'
   message: string
 }
 

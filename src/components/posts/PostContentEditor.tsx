@@ -87,7 +87,13 @@ export function PostContentEditor({
   const [pendingAIPrompt, setPendingAIPrompt] = useState<string | null>(null)
 
   // Content quality analysis
-  const qualityScore = useContentQuality(hook, content, ctaType)
+  const qualityScore = useContentQuality({
+    hook,
+    content,
+    ctaType,
+    hasImage: !!imagePreviewUrl,
+    selectedFramework,
+  })
 
   // Full content for analysis
   const fullContent = `${hook}\n\n${content}`
