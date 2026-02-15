@@ -11,6 +11,49 @@ type SupabaseEdgeClient = any
 const STORAGE_BUCKET = 'post-images'
 const LINKEDIN_API_VERSION = '202401'
 
+// --- Unicode Mathematical Bold/Italic → plain ASCII reverse map ---
+// The RichTextEditor uses SMP characters (U+1D400+) for bold/italic formatting.
+// LinkedIn's API may mishandle these multi-byte characters, so we strip them
+// before sending the commentary field.
+
+const REVERSE_UNICODE = new Map<string, string>()
+
+// Bold A-Z (U+1D400–U+1D419)
+for (let i = 0; i < 26; i++) {
+  REVERSE_UNICODE.set(String.fromCodePoint(0x1d400 + i), String.fromCharCode(65 + i))
+}
+// Bold a-z (U+1D41A–U+1D433)
+for (let i = 0; i < 26; i++) {
+  REVERSE_UNICODE.set(String.fromCodePoint(0x1d41a + i), String.fromCharCode(97 + i))
+}
+// Bold 0-9 (U+1D7CE–U+1D7D7)
+for (let i = 0; i < 10; i++) {
+  REVERSE_UNICODE.set(String.fromCodePoint(0x1d7ce + i), String.fromCharCode(48 + i))
+}
+// Italic A-Z (U+1D434–U+1D44D)
+for (let i = 0; i < 26; i++) {
+  REVERSE_UNICODE.set(String.fromCodePoint(0x1d434 + i), String.fromCharCode(65 + i))
+}
+// Italic a-z (U+1D44E–U+1D467, except 'h' which is at U+210E)
+for (let i = 0; i < 26; i++) {
+  const italic = i === 7
+    ? String.fromCodePoint(0x210e)
+    : String.fromCodePoint(0x1d44e + i)
+  REVERSE_UNICODE.set(italic, String.fromCharCode(97 + i))
+}
+
+/**
+ * Strip Unicode Mathematical Bold/Italic characters back to plain ASCII.
+ * Preserves all other characters (emojis, punctuation, etc.) unchanged.
+ */
+function stripUnicodeFormatting(text: string): string {
+  let result = ''
+  for (const char of text) {
+    result += REVERSE_UNICODE.get(char) ?? char
+  }
+  return result
+}
+
 const SUPPORTED_CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
@@ -66,7 +109,7 @@ export async function uploadImageToLinkedIn(
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
+        'Content-Type': 'application/json; charset=utf-8',
         'LinkedIn-Version': LINKEDIN_API_VERSION,
         'X-Restli-Protocol-Version': '2.0.0',
       },
@@ -129,9 +172,22 @@ export async function createLinkedInPost(
 ): Promise<string> {
   const authorUrn = `urn:li:person:${memberId}`
 
+  // Strip Unicode Mathematical Bold/Italic back to plain ASCII before sending
+  // to LinkedIn — SMP characters may cause their API to truncate content.
+  const cleanText = stripUnicodeFormatting(text)
+
+  // Diagnostic logging — content pipeline verification
+  const textBytes = new TextEncoder().encode(cleanText).length
+  console.log(`[LinkedIn Publish] commentary: ${cleanText.length} chars, ${textBytes} bytes`)
+  console.log(`[LinkedIn Publish] first 200 chars: ${cleanText.slice(0, 200)}`)
+  if (cleanText.length > 200) {
+    console.log(`[LinkedIn Publish] last 200 chars: ${cleanText.slice(-200)}`)
+  }
+  console.log(`[LinkedIn Publish] imageUrn: ${imageUrn ?? 'none'}`)
+
   const payload: Record<string, unknown> = {
     author: authorUrn,
-    commentary: text,
+    commentary: cleanText,
     visibility: 'PUBLIC',
     distribution: {
       feedDistribution: 'MAIN_FEED',
@@ -147,16 +203,21 @@ export async function createLinkedInPost(
     }
   }
 
+  const jsonBody = JSON.stringify(payload)
+  console.log(`[LinkedIn Publish] JSON body length: ${jsonBody.length}`)
+
   const response = await fetch('https://api.linkedin.com/rest/posts', {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=utf-8',
       'LinkedIn-Version': LINKEDIN_API_VERSION,
       'X-Restli-Protocol-Version': '2.0.0',
     },
-    body: JSON.stringify(payload),
+    body: jsonBody,
   })
+
+  console.log(`[LinkedIn Publish] response status: ${response.status}`)
 
   if (!response.ok) {
     const errorBody = await response.json().catch(async () => ({
@@ -174,6 +235,7 @@ export async function createLinkedInPost(
     throw new Error('LinkedIn response did not include a post URN.')
   }
 
+  console.log(`[LinkedIn Publish] success — URN: ${linkedInUrn}`)
   return linkedInUrn
 }
 
