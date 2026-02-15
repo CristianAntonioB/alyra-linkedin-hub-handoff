@@ -48,8 +48,8 @@ export function PostForm({ post, mode }: PostFormProps) {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [showRemixDropdown, setShowRemixDropdown] = useState(false)
-  const [linkedInMode, setLinkedInMode] = useState<LinkedInMode>('save_only')
   const [isPublishing, setIsPublishing] = useState(false)
+  const [activeLinkedInMode, setActiveLinkedInMode] = useState<LinkedInMode>('save_only')
   const [publishError, setPublishError] = useState<string | null>(null)
   const [publishWarning, setPublishWarning] = useState<string | null>(null)
   const chatSessionIdRef = useRef<string | null>(post?.ai_chat_session_id || null)
@@ -202,15 +202,12 @@ export function PostForm({ post, mode }: PostFormProps) {
   const showLinkedInOptions = isOAuthReady && !['Scheduled', 'Posted'].includes(formData.status)
 
   const submitButtonText = useMemo(() => {
+    if (saving && !isPublishing) return 'Saving...'
     if (saving && isPublishing) {
-      return linkedInMode === 'publish_now' ? 'Publishing...' : 'Scheduling...'
+      return activeLinkedInMode === 'publish_now' ? 'Publishing...' : 'Scheduling...'
     }
-    if (saving) return 'Saving...'
-    const base = mode === 'create' ? 'Create' : 'Save'
-    if (linkedInMode === 'publish_now') return `${base} & Publish Now`
-    if (linkedInMode === 'schedule') return `${base} & Schedule`
     return mode === 'create' ? 'Create Post' : 'Save Changes'
-  }, [saving, isPublishing, linkedInMode, mode])
+  }, [saving, isPublishing, activeLinkedInMode, mode])
 
   const handleQuickSave = async () => {
     setSaving(true)
@@ -270,9 +267,10 @@ export function PostForm({ post, mode }: PostFormProps) {
     Posted: [],
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent, linkedInMode: LinkedInMode = 'save_only') => {
     e.preventDefault()
     setSaving(true)
+    setActiveLinkedInMode(linkedInMode)
     setError(null)
     setPublishError(null)
     setPublishWarning(null)
@@ -595,7 +593,7 @@ export function PostForm({ post, mode }: PostFormProps) {
           </div>
         </div>
 
-        {/* LinkedIn Publishing */}
+        {/* LinkedIn Publishing Status */}
         {showLinkedInOptions && (
           <div className="mt-6 pt-5 border-t border-gray-100">
             <div className="flex items-center gap-2 mb-3">
@@ -603,41 +601,6 @@ export function PostForm({ post, mode }: PostFormProps) {
               <span className="text-xs font-semibold text-gray-900 uppercase tracking-wide">LinkedIn Publishing</span>
             </div>
 
-            {/* Mode selector */}
-            <div className="flex rounded-lg border border-gray-200 overflow-hidden mb-3">
-              {(['save_only', 'schedule', 'publish_now'] as const).map((m) => {
-                const labels: Record<LinkedInMode, string> = {
-                  save_only: 'Save Only',
-                  schedule: 'Schedule for LinkedIn',
-                  publish_now: 'Publish Now',
-                }
-                const isDisabled = m !== 'save_only' && !canPublishToLinkedIn
-                const isSelected = linkedInMode === m
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    disabled={isDisabled}
-                    onClick={() => setLinkedInMode(m)}
-                    className={cn(
-                      'flex-1 px-3 py-2 text-xs font-medium transition-colors',
-                      isSelected
-                        ? m === 'publish_now'
-                          ? 'bg-[#0a66c2] text-white'
-                          : m === 'schedule'
-                            ? 'bg-accent-50 text-accent-700'
-                            : 'bg-gray-100 text-gray-900'
-                        : 'bg-white text-gray-500 hover:bg-gray-50',
-                      isDisabled && 'opacity-40 cursor-not-allowed',
-                    )}
-                  >
-                    {labels[m]}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Connection status info boxes */}
             {!isTeamConnected && (
               <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 mb-2">
                 <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
@@ -653,13 +616,13 @@ export function PostForm({ post, mode }: PostFormProps) {
                 <span className="text-sm text-amber-700">LinkedIn token expired. <Link to="/settings" className="underline font-medium">Reconnect in Settings</Link>.</span>
               </div>
             )}
-            {isTeamConnected && !hasLinkedInContent && linkedInMode !== 'save_only' && (
+            {isTeamConnected && !hasLinkedInContent && (
               <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-2">
                 <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
                 <span className="text-sm text-amber-700">Add content body to enable LinkedIn publishing.</span>
               </div>
             )}
-            {formData.image_path && canPublishToLinkedIn && linkedInMode !== 'save_only' && (
+            {formData.image_path && canPublishToLinkedIn && (
               <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg mb-2">
                 <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
                 <span className="text-sm text-green-700">Image will be published with this post on LinkedIn.</span>
@@ -828,7 +791,7 @@ export function PostForm({ post, mode }: PostFormProps) {
       {/* Actions */}
       <div className="flex items-center justify-end gap-3 sticky bottom-0 z-10 -mx-1 px-1 py-3 mt-2 bg-white/80 backdrop-blur-xl rounded-xl border border-gray-100 shadow-lg">
         {isDirty && (
-          <span className="flex items-center gap-1.5 text-xs text-amber-600 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-amber-600 animate-fade-in mr-auto">
             <span className="h-2 w-2 rounded-full bg-amber-500" />
             Unsaved changes
           </span>
@@ -840,18 +803,42 @@ export function PostForm({ post, mode }: PostFormProps) {
         >
           Cancel
         </button>
+        {showLinkedInOptions && (
+          <>
+            <button
+              type="button"
+              disabled={!canPublishToLinkedIn || saving || isPublishing}
+              onClick={(e) => handleSubmit(e as unknown as React.FormEvent, 'schedule')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+            >
+              {saving && isPublishing && activeLinkedInMode === 'schedule' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Linkedin className="h-4 w-4" />
+              )}
+              Schedule
+            </button>
+            <button
+              type="button"
+              disabled={!canPublishToLinkedIn || saving || isPublishing}
+              onClick={(e) => handleSubmit(e as unknown as React.FormEvent, 'publish_now')}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+            >
+              {saving && isPublishing && activeLinkedInMode === 'publish_now' ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Linkedin className="h-4 w-4" />
+              )}
+              Publish Now
+            </button>
+          </>
+        )}
         <button
           type="submit"
           disabled={saving || isPublishing}
-          className={cn(
-            'inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white rounded-lg shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200',
-            linkedInMode !== 'save_only'
-              ? 'bg-[#0a66c2] hover:bg-[#004182]'
-              : 'bg-gradient-brand hover:opacity-90 hover:shadow-glow-brand',
-          )}
+          className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white rounded-lg shadow-sm bg-gradient-brand hover:opacity-90 hover:shadow-glow-brand disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
         >
-          {(saving || isPublishing) && <Loader2 className="h-4 w-4 animate-spin" />}
-          {linkedInMode !== 'save_only' && !saving && !isPublishing && <Linkedin className="h-4 w-4" />}
+          {saving && !isPublishing && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitButtonText}
         </button>
       </div>

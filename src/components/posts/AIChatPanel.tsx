@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { extractApplicableContent, type ExpectedContentFormat } from '@/services/ai/chatService'
 import { useAIConfig } from '@/hooks/useAI'
+import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
 import { KBItemPicker } from './KBItemPicker'
 import type { UseAIChatReturn } from '@/hooks/useAIChat'
 import type { CTAType, PostFrameworkSection, ContentQualityIssue } from '@/lib/types'
@@ -402,6 +403,7 @@ export function AIChatPanel({
   chatState,
 }: AIChatPanelProps) {
   const { isConfigured, loading: configLoading } = useAIConfig()
+  const { items: kbItems, loading: kbLoading } = useKnowledgeBase()
   const {
     messages,
     isLoading,
@@ -528,6 +530,8 @@ export function AIChatPanel({
           <KBItemPicker
             selectedItems={selectedKBItems}
             onSelectionChange={setSelectedKBItems}
+            items={kbItems}
+            loading={kbLoading}
             compact
           />
           <button

@@ -8,12 +8,13 @@
 
 import { useState } from 'react'
 import { BookOpen, FileText, Image, File, Link2, Search, ChevronDown, ChevronUp, Sparkles } from 'lucide-react'
-import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 interface KBItemPickerProps {
   selectedItems: KnowledgeBaseItem[]
   onSelectionChange: (items: KnowledgeBaseItem[]) => void
+  items: KnowledgeBaseItem[]
+  loading: boolean
   compact?: boolean
 }
 
@@ -32,11 +33,10 @@ function getTypeIcon(itemType: KBItemType) {
   }
 }
 
-export function KBItemPicker({ selectedItems, onSelectionChange, compact }: KBItemPickerProps) {
+export function KBItemPicker({ selectedItems, onSelectionChange, items, loading, compact }: KBItemPickerProps) {
   const [open, setOpen] = useState(compact === true)
   const [search, setSearch] = useState('')
   const [swipeOnly, setSwipeOnly] = useState(false)
-  const { items, loading } = useKnowledgeBase()
 
   const selectedIds = new Set(selectedItems.map(i => i.id))
 
