@@ -132,6 +132,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       return
     }
     setLoading(true)
+    setIsPublishing(true)
     setPublishError(null)
     setPublishWarning(null)
     setStatusError(null)
@@ -141,11 +142,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
       await updatePost(post.id, { linkedin_post_content: linkedInContent })
 
-      // Update status to Scheduled
+      // Update status to Scheduled (with history logging)
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
-
-      // Publish to LinkedIn
-      setIsPublishing(true)
 
       if (isImmediatePost) {
         // Publish immediately
@@ -154,12 +152,19 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           setPublishError(result.error || 'Failed to publish to LinkedIn')
           // Revert status back to Approved so the user can retry
           await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
-        } else if (post.image_path && result.imageIncluded === false) {
+          return
+        }
+        if (post.image_path && result.imageIncluded === false) {
           setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
         }
       } else {
         // Schedule for future publishing via cron
-        await enableAutoSchedule(post.id)
+        const success = await enableAutoSchedule(post.id)
+        if (!success) {
+          setPublishError('Failed to schedule for LinkedIn.')
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+          return
+        }
       }
 
       onUpdate()

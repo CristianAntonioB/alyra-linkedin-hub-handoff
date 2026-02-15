@@ -349,10 +349,13 @@ export function PostForm({ post, mode }: PostFormProps) {
             setPublishWarning('Post published but image could not be uploaded.')
           }
         } else {
-          // schedule mode: enableAutoSchedule handles Approved → Scheduled
+          // schedule mode: explicit status transition + flag toggle
+          await updatePostStatus({ postId, currentStatus: 'Approved', newStatus: 'Scheduled', userId: profile.id })
           const success = await enableAutoSchedule(postId)
           if (!success) {
             setPublishError('Failed to schedule for LinkedIn. The post was saved.')
+            // Revert Scheduled → Approved so user can retry
+            await updatePostStatus({ postId, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
             setIsPublishing(false)
             setSaving(false)
             return // Stay on form to show error

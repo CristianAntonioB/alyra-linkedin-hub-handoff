@@ -176,7 +176,6 @@ export async function enableAutoSchedule(postId: string): Promise<boolean> {
     .from('posts')
     .update({
       auto_schedule_enabled: true,
-      status: 'Scheduled',
     })
     .eq('id', postId)
 

@@ -9,7 +9,7 @@
 type SupabaseEdgeClient = any
 
 const STORAGE_BUCKET = 'post-images'
-const LINKEDIN_API_VERSION = '202401'
+const LINKEDIN_API_VERSION = '202601'
 
 const SUPPORTED_CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',

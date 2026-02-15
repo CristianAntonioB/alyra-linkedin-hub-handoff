@@ -12,7 +12,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { deletePost, updatePost } from '@/hooks/usePosts'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
-import { formatDate, formatTime } from '@/lib/utils'
+import { formatDate, formatTime, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface PostDetailModalProps {
@@ -80,6 +80,10 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
 
   const handlePostToLinkedIn = async () => {
     if (!profile) return
+    if (!canTransitionTo(post.status, 'Scheduled')) {
+      setPublishError(`Cannot schedule a post in "${post.status}" status.`)
+      return
+    }
     setIsPublishing(true)
     setPublishError(null)
     setPublishWarning(null)
@@ -89,9 +93,11 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
       const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
       await updatePost(post.id, { linkedin_post_content: linkedInContent } as Parameters<typeof updatePost>[1])
 
+      // Update status to Scheduled (with history logging)
+      await updatePostStatus({ postId: post.id, currentStatus: 'Approved', newStatus: 'Scheduled', userId: profile.id })
+
       if (isImmediatePost) {
-        // Approved → Scheduled, then publishPostNow handles Scheduled → Posted
-        await updatePostStatus({ postId: post.id, currentStatus: 'Approved', newStatus: 'Scheduled', userId: profile.id })
+        // Publish immediately
         const result = await publishPostNow(post.id)
         if (!result.success) {
           setPublishError(result.error || 'Failed to publish to LinkedIn')
@@ -103,10 +109,12 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
           setPublishWarning('Post published to LinkedIn, but the image could not be uploaded.')
         }
       } else {
-        // enableAutoSchedule handles Approved → Scheduled
+        // Enable auto-schedule flag for cron pickup
         const success = await enableAutoSchedule(post.id)
         if (!success) {
           setPublishError('Failed to schedule for LinkedIn.')
+          // Revert Scheduled → Approved so user can retry
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
           return // Stay on modal to show error
         }
       }
