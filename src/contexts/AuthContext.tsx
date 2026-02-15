@@ -85,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let isMounted = true
     const mounted = () => isMounted
 
-    if (import.meta.env.DEV) console.log('🔐 Setting up auth listener...')
+    console.log('[AUTH] Setting up auth listener...')
 
     // Cleanup legacy key used by older builds to avoid cross-account/project bleed.
     if (typeof window !== 'undefined') {
@@ -95,9 +95,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Listen for auth changes first to avoid missing events during bootstrap.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (event, session) => {
-        if (import.meta.env.DEV) console.log('🔔 Auth event:', event, session ? 'has session' : 'no session')
+        console.log('[AUTH] onAuthStateChange:', event, session ? 'has session' : 'no session')
         await applySession(session, mounted)
         if (!mounted()) return
+        console.log('[AUTH] onAuthStateChange: setLoading(false)')
         setLoading(false)
       }
     )
@@ -105,7 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Explicit bootstrap to avoid relying solely on INITIAL_SESSION timing.
     ;(async () => {
       try {
+        console.log('[AUTH] Calling getSession()...')
         const { data, error: sessionError } = await supabase.auth.getSession()
+        console.log('[AUTH] getSession() returned:', data.session ? 'has session' : 'no session', sessionError)
         if (sessionError) {
           throw sessionError
         }
@@ -132,6 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null)
         setProfile(null)
       } finally {
+        console.log('[AUTH] IIFE finally block, mounted:', mounted())
         if (mounted()) setLoading(false)
       }
     })()
