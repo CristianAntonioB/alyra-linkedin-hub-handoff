@@ -9,7 +9,7 @@
 type SupabaseEdgeClient = any
 
 const STORAGE_BUCKET = 'post-images'
-const LINKEDIN_API_VERSION = '202401'
+const LINKEDIN_API_VERSION = '202501'
 
 // --- Unicode Mathematical Bold/Italic → plain ASCII reverse map ---
 // The RichTextEditor uses SMP characters (U+1D400+) for bold/italic formatting.
