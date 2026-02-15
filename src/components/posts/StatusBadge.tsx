@@ -10,17 +10,28 @@ const statusBgColors: Record<PostStatus, string> = {
   Posted: 'bg-indigo-50 text-indigo-700',
 }
 
+const statusDarkBgColors: Record<PostStatus, string> = {
+  Planned: 'bg-white/20 text-white',
+  Drafting: 'bg-blue-400/30 text-blue-100',
+  Review: 'bg-yellow-400/30 text-yellow-100',
+  Approved: 'bg-green-400/30 text-green-100',
+  Scheduled: 'bg-purple-400/30 text-purple-100',
+  Posted: 'bg-indigo-400/30 text-indigo-100',
+}
+
 interface StatusBadgeProps {
   status: PostStatus
   size?: 'sm' | 'md'
+  variant?: 'light' | 'dark'
 }
 
-export function StatusBadge({ status, size = 'md' }: StatusBadgeProps) {
+export function StatusBadge({ status, size = 'md', variant = 'light' }: StatusBadgeProps) {
+  const colorMap = variant === 'dark' ? statusDarkBgColors : statusBgColors
   return (
     <span
       className={cn(
         'inline-flex items-center rounded-full font-medium',
-        statusBgColors[status],
+        colorMap[status],
         size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-sm'
       )}
     >

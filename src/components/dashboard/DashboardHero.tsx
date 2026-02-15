@@ -115,14 +115,14 @@ function ProgressRing({ percentage, loading }: { percentage: number; loading: bo
         style={{ width: RING_SIZE, height: RING_SIZE }}
       >
         {loading ? (
-          <span className="text-white/60 text-sm">…</span>
+          <span className="text-white/70 text-sm">…</span>
         ) : percentage >= 0 ? (
           <span className="text-2xl font-bold text-white tabular-nums">{animatedPct}%</span>
         ) : (
-          <span className="text-white/60 text-lg">—</span>
+          <span className="text-white/70 text-lg">—</span>
         )}
       </div>
-      <span className="text-xs font-medium text-white/70 tracking-wide uppercase">
+      <span className="text-xs font-medium text-white/80 tracking-wide uppercase">
         Pipeline Ready
       </span>
     </div>
@@ -173,7 +173,8 @@ export function DashboardHero({
                 className={cn(
                   'inline-flex items-center gap-2 mt-4 px-5 py-2.5 rounded-xl',
                   'bg-white text-primary-700 font-semibold text-sm',
-                  'shadow-sm hover:shadow-md hover:scale-[1.03] active:scale-[0.98]',
+                  'shadow-md shadow-black/15 ring-1 ring-white/50',
+                  'hover:shadow-lg hover:shadow-black/20 hover:scale-[1.03] active:scale-[0.98]',
                   'transition-all duration-200'
                 )}
               >
@@ -191,29 +192,31 @@ export function DashboardHero({
         </div>
 
         {/* Bottom: Stat Chips */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/15">
           {/* Today chip */}
           <Link
             to={`/calendar?date=${today}`}
             className={cn(
               'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-              'bg-white/10 hover:bg-white/20 transition-colors duration-200'
+              'bg-white/15 backdrop-blur-md border border-white/20',
+              'hover:bg-white/25 hover:border-white/30 hover:shadow-lg hover:shadow-black/10',
+              'transition-all duration-200'
             )}
           >
             <div className="h-2 w-2 rounded-full bg-white animate-pulse" />
             <span>{format(new Date(), 'EEEE')}</span>
-            <span className="text-white/60">·</span>
+            <span className="text-white/70">·</span>
             {todaysPosts.length === 0 ? (
-              <span className="text-white/60">No posts</span>
+              <span className="text-white/70">No posts</span>
             ) : (
               <span className="flex items-center gap-1.5">
                 {todaysPosts.length} post{todaysPosts.length > 1 ? 's' : ''}
                 <span className="flex gap-0.5">
                   {todaysPosts.slice(0, 3).map((p) => (
-                    <StatusBadge key={p.id} status={p.status} size="sm" />
+                    <StatusBadge key={p.id} status={p.status} size="sm" variant="dark" />
                   ))}
                   {todaysPosts.length > 3 && (
-                    <span className="text-xs text-white/50">+{todaysPosts.length - 3}</span>
+                    <span className="text-xs text-white/70">+{todaysPosts.length - 3}</span>
                   )}
                 </span>
               </span>
@@ -225,7 +228,9 @@ export function DashboardHero({
             to="/calendar?status=Review"
             className={cn(
               'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-              'bg-white/10 hover:bg-white/20 transition-colors duration-200'
+              'bg-white/15 backdrop-blur-md border border-white/20',
+              'hover:bg-white/25 hover:border-white/30 hover:shadow-lg hover:shadow-black/10',
+              'transition-all duration-200'
             )}
           >
             <div className="h-2 w-2 rounded-full bg-amber-300" />
@@ -233,8 +238,8 @@ export function DashboardHero({
             <span className={cn(
               'inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold',
               stats.awaitingApprovalCount > 0
-                ? 'bg-amber-400/30 text-amber-100'
-                : 'bg-white/10 text-white/50'
+                ? 'bg-amber-400/40 text-white'
+                : 'bg-white/15 text-white/70'
             )}>
               {loading ? '–' : stats.awaitingApprovalCount}
             </span>
@@ -246,17 +251,19 @@ export function DashboardHero({
               to="/next-7-days"
               className={cn(
                 'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-                'bg-red-500/20 hover:bg-red-500/30 transition-colors duration-200'
+                'bg-red-500/25 backdrop-blur-md border border-red-400/30',
+                'hover:bg-red-500/35 hover:border-red-400/50 hover:shadow-lg hover:shadow-red-900/20',
+                'transition-all duration-200'
               )}
             >
               <Flame className="h-3.5 w-3.5 text-red-300" />
               <span>At Risk</span>
-              <span className="inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold bg-red-400/30 text-red-100">
+              <span className="inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold bg-red-400/40 text-white">
                 {stats.atRiskCount}
               </span>
             </Link>
           ) : (
-            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/20 text-emerald-100">
+            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/25 backdrop-blur-md border border-emerald-400/25 text-emerald-50">
               <CheckCircle2 className="h-3.5 w-3.5" />
               All Clear
             </span>
