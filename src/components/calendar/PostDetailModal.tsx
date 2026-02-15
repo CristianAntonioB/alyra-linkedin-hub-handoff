@@ -14,6 +14,7 @@ import { deletePost, updatePost } from '@/hooks/usePosts'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule } from '@/services/linkedin'
 import { formatDate, formatTime, canTransitionTo } from '@/lib/utils'
+import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations } from '@/lib/types'
 
 interface PostDetailModalProps {
@@ -54,10 +55,10 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
   const hasLinkedInContent = !!post.content_body
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
 
-  const scheduledDateTime = post.post_date && post.scheduled_time
-    ? new Date(`${post.post_date}T${post.scheduled_time}`)
+  const scheduledDateTimeUTC = post.post_date && post.scheduled_time
+    ? toUTCDate(post.post_date, post.scheduled_time, post.timezone || 'America/New_York')
     : new Date()
-  const isImmediatePost = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
+  const isImmediatePost = scheduledDateTimeUTC <= new Date(Date.now() + 1 * 60 * 1000)
 
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget && !deleting && !isPublishing && !statusLoading) {
@@ -228,7 +229,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
               </div>
               <div className="flex items-center gap-2 text-gray-600">
                 <Clock className="h-4 w-4" />
-                <span>{formatTime(post.scheduled_time)}</span>
+                <span>{formatTime(post.scheduled_time)} {getTimezoneAbbreviation(post.timezone || 'America/New_York')}</span>
               </div>
               {post.content_pillar && (
                 <div className="flex items-center gap-2">

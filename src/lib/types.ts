@@ -34,6 +34,7 @@ export type Database = {
           id?: string
           post_date: string
           scheduled_time?: string | null
+          timezone?: string
           topic: string
           hook?: string | null
           content_body?: string | null
@@ -68,6 +69,7 @@ export type Database = {
           id?: string
           post_date?: string
           scheduled_time?: string | null
+          timezone?: string
           topic?: string
           hook?: string | null
           content_body?: string | null
@@ -988,6 +990,7 @@ export type Post = {
   id: string
   post_date: string
   scheduled_time: string | null
+  timezone: string
   topic: string
   hook: string | null
   content_body: string | null       // Full post content (Phase 9)

@@ -4,6 +4,7 @@ import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 import { createLinkedInPost, tryUploadPostImage } from '../_shared/linkedinMedia.ts'
+import { toUTCDate } from '../_shared/timezone.ts'
 
 type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled' | 'delete_post'
 
@@ -572,7 +573,7 @@ serve(async (req) => {
 
       const { data: posts, error: postsError } = await supabaseAdmin
         .from('posts')
-        .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time, image_path')
+        .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time, timezone, image_path')
         .eq('owner_id', profileId)
         .eq('status', 'Scheduled')
         .eq('auto_schedule_enabled', true)
@@ -589,9 +590,10 @@ serve(async (req) => {
         linkedin_post_content: string | null
         post_date: string
         scheduled_time: string | null
+        timezone: string | null
       }) => {
         if (!post.post_date || !post.scheduled_time) return false
-        const scheduledAt = new Date(`${post.post_date}T${post.scheduled_time}`)
+        const scheduledAt = toUTCDate(post.post_date, post.scheduled_time, post.timezone || 'America/New_York')
         return scheduledAt.getTime() <= now.getTime()
       })
 

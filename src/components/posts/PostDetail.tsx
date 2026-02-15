@@ -15,6 +15,7 @@ import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { getPostImageUrl } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
+import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
 interface PostDetailProps {
@@ -52,11 +53,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const hasLinkedInContent = !!post.content_body
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
 
-  // Determine if the scheduled time is "now" (within 5 minutes) for button label
-  const scheduledDateTime = post.post_date && post.scheduled_time
-    ? new Date(`${post.post_date}T${post.scheduled_time}`)
+  // Determine if the scheduled time is "now" (within 1 minute) for button label
+  const scheduledDateTimeUTC = post.post_date && post.scheduled_time
+    ? toUTCDate(post.post_date, post.scheduled_time, post.timezone || 'America/New_York')
     : new Date()
-  const isImmediatePost = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
+  const isImmediatePost = scheduledDateTimeUTC <= new Date(Date.now() + 1 * 60 * 1000)
 
   // Clear optimistic overlay when actual post data refreshes
   useEffect(() => {
@@ -387,6 +388,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         draft_link: post.draft_link,
         experiment_tag: post.experiment_tag,
         scheduled_time: post.scheduled_time,
+        timezone: post.timezone,
         owner_id: profile.id,
         status: 'Planned',
         post_date: today,
@@ -461,7 +463,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
             <div className="flex items-center gap-2 text-gray-600">
               <Clock className="h-4 w-4" />
-              <span>{formatTime(post.scheduled_time)}</span>
+              <span>{formatTime(post.scheduled_time)} {getTimezoneAbbreviation(post.timezone || 'America/New_York')}</span>
             </div>
             {post.owner && (
               <div className="flex items-center gap-2 text-gray-600">
@@ -812,8 +814,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                     </p>
                     <p className="mt-0.5">
                       {isImmediatePost
-                        ? `Was scheduled for ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)}. You can publish it manually below.`
-                        : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)}`}
+                        ? `Was scheduled for ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}. You can publish it manually below.`
+                        : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}`}
                     </p>
                   </div>
                 </div>

@@ -15,6 +15,7 @@ import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin } from 'lucide-react'
 import { cn, cardBase, formatDate, formatTime } from '@/lib/utils'
+import { US_TIMEZONE_OPTIONS, detectUserTimezone, toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import { uploadPostImage, getPostImageUrl, deletePostImage } from '@/services/postImages'
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
 import RemixDropdown from '@/components/posts/RemixDropdown'
@@ -86,6 +87,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     owner_id: post?.owner_id || profile?.id || null,
     framework_id: post?.framework_id || null as string | null,
     image_path: post?.image_path || null as string | null,
+    timezone: post?.timezone || detectUserTimezone(),
   })
 
   useEffect(() => {
@@ -112,6 +114,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     owner_id: post?.owner_id || profile?.id || null,
     framework_id: post?.framework_id || null,
     image_path: post?.image_path || null,
+    timezone: post?.timezone || detectUserTimezone(),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [post?.id, profile?.id])
 
@@ -204,11 +207,11 @@ export function PostForm({ post, mode }: PostFormProps) {
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
   const showLinkedInOptions = isOAuthReady && !['Scheduled', 'Posted'].includes(formData.status) && (canPublishLinkedIn || canScheduleLinkedIn)
 
-  // Determine if the scheduled date/time is in the past (or within 5 minutes)
-  const scheduledDateTime = formData.post_date && formData.scheduled_time
-    ? new Date(`${formData.post_date}T${formData.scheduled_time}`)
+  // Determine if the scheduled date/time is in the past (or within 1 minute)
+  const scheduledDateTimeUTC = formData.post_date && formData.scheduled_time
+    ? toUTCDate(formData.post_date, formData.scheduled_time, formData.timezone)
     : new Date()
-  const isScheduledInPast = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
+  const isScheduledInPast = scheduledDateTimeUTC <= new Date(Date.now() + 1 * 60 * 1000)
 
   const submitButtonText = useMemo(() => {
     if (saving && !isPublishing) return 'Saving...'
@@ -597,7 +600,7 @@ export function PostForm({ post, mode }: PostFormProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div>
             <label htmlFor="post_date" className="block text-xs font-medium text-gray-600 mb-1.5">
               Post Date *
@@ -625,6 +628,25 @@ export function PostForm({ post, mode }: PostFormProps) {
               onChange={handleChange}
               className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
             />
+          </div>
+
+          <div>
+            <label htmlFor="timezone" className="block text-xs font-medium text-gray-600 mb-1.5">
+              Timezone
+            </label>
+            <select
+              id="timezone"
+              name="timezone"
+              value={formData.timezone}
+              onChange={handleChange}
+              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+            >
+              {US_TIMEZONE_OPTIONS.map((tz) => (
+                <option key={tz.value} value={tz.value}>
+                  {tz.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
@@ -865,7 +887,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         postTopic={formData.topic}
         scheduledDateLabel={
           !isScheduledInPast && formData.post_date
-            ? `${formatDate(formData.post_date)} at ${formatTime(formData.scheduled_time)}`
+            ? `${formatDate(formData.post_date)} at ${formatTime(formData.scheduled_time)} ${getTimezoneAbbreviation(formData.timezone)}`
             : undefined
         }
         onCancel={() => setPendingLinkedInMode(null)}
