@@ -1,5 +1,6 @@
+/* eslint-disable react-refresh/only-export-components */
 import { lazy, Suspense, type ReactNode } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
@@ -74,7 +75,11 @@ function RouteLoadingState() {
   )
 }
 
-function ProtectedRoute({ children }: { children: ReactNode }) {
+function SuspenseWrapper({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<RouteLoadingState />}>{children}</Suspense>
+}
+
+function ProtectedLayout() {
   const { user, loading, error } = useAuth()
 
   if (loading) {
@@ -109,163 +114,38 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   return (
     <ErrorBoundary>
-      <AppLayout>{children}</AppLayout>
+      <AppLayout>
+        <Outlet />
+      </AppLayout>
     </ErrorBoundary>
   )
 }
 
-function App() {
-  return (
-    <Suspense fallback={<RouteLoadingState />}>
-      <Routes>
-        {/* Public route */}
-        <Route path="/login" element={<Login />} />
-
-        {/* Protected routes */}
-        <Route
-          path="/"
-          element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/calendar"
-          element={
-            <ProtectedRoute>
-              <ContentCalendar />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/next-7-days"
-          element={
-            <ProtectedRoute>
-              <NextSevenDays />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/posts/new"
-          element={
-            <ProtectedRoute>
-              <CreatePost />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/posts/:id"
-          element={
-            <ProtectedRoute>
-              <PostDetailPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/posts/:id/edit"
-          element={
-            <ProtectedRoute>
-              <EditPost />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/growth-loop"
-          element={
-            <ProtectedRoute>
-              <GrowthLoop />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/analytics"
-          element={
-            <ProtectedRoute>
-              <Analytics />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* LinkedIn OAuth callback */}
-        <Route
-          path="/auth/linkedin/callback"
-          element={
-            <ProtectedRoute>
-              <LinkedInCallback />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Phase 5 routes */}
-        <Route
-          path="/leads"
-          element={
-            <ProtectedRoute>
-              <Leads />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/leads/:id"
-          element={
-            <ProtectedRoute>
-              <LeadDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/repurpose"
-          element={
-            <ProtectedRoute>
-              <Repurpose />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/content-tools"
-          element={
-            <ProtectedRoute>
-              <ContentTools />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Knowledge Base */}
-        <Route
-          path="/knowledge-base"
-          element={
-            <ProtectedRoute>
-              <KnowledgeBase />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Phase 7 routes */}
-        <Route
-          path="/audit"
-          element={
-            <ProtectedRoute>
-              <AuditLog />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Phase 8 routes */}
-        <Route
-          path="/settings"
-          element={
-            <ProtectedRoute>
-              <Settings />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Catch all - 404 page */}
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-    </Suspense>
-  )
-}
-
-export default App
+export const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: <SuspenseWrapper><Login /></SuspenseWrapper>,
+  },
+  {
+    element: <ProtectedLayout />,
+    children: [
+      { path: '/', element: <SuspenseWrapper><Dashboard /></SuspenseWrapper> },
+      { path: '/calendar', element: <SuspenseWrapper><ContentCalendar /></SuspenseWrapper> },
+      { path: '/next-7-days', element: <SuspenseWrapper><NextSevenDays /></SuspenseWrapper> },
+      { path: '/posts/new', element: <SuspenseWrapper><CreatePost /></SuspenseWrapper> },
+      { path: '/posts/:id', element: <SuspenseWrapper><PostDetailPage /></SuspenseWrapper> },
+      { path: '/posts/:id/edit', element: <SuspenseWrapper><EditPost /></SuspenseWrapper> },
+      { path: '/growth-loop', element: <SuspenseWrapper><GrowthLoop /></SuspenseWrapper> },
+      { path: '/analytics', element: <SuspenseWrapper><Analytics /></SuspenseWrapper> },
+      { path: '/auth/linkedin/callback', element: <SuspenseWrapper><LinkedInCallback /></SuspenseWrapper> },
+      { path: '/leads', element: <SuspenseWrapper><Leads /></SuspenseWrapper> },
+      { path: '/leads/:id', element: <SuspenseWrapper><LeadDetail /></SuspenseWrapper> },
+      { path: '/repurpose', element: <SuspenseWrapper><Repurpose /></SuspenseWrapper> },
+      { path: '/content-tools', element: <SuspenseWrapper><ContentTools /></SuspenseWrapper> },
+      { path: '/knowledge-base', element: <SuspenseWrapper><KnowledgeBase /></SuspenseWrapper> },
+      { path: '/audit', element: <SuspenseWrapper><AuditLog /></SuspenseWrapper> },
+      { path: '/settings', element: <SuspenseWrapper><Settings /></SuspenseWrapper> },
+    ],
+  },
+  { path: '*', element: <SuspenseWrapper><NotFound /></SuspenseWrapper> },
+])

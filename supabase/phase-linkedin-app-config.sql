@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- LinkedIn App Configuration (Phase — LinkedIn Integration)
 --
 -- Stores LinkedIn Developer App credentials (Client ID, Client Secret, Redirect URI)

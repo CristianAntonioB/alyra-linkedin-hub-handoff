@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- Alyra LinkedIn Content Hub - Phase 4: Analytics & Reporting
 -- Run this migration AFTER the main schema.sql
 

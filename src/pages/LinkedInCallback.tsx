@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
 import { Loader2, CheckCircle, AlertCircle } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -16,19 +16,41 @@ export function LinkedInCallback() {
 
   const [state, setState] = useState<CallbackState>('loading')
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [isTeamConnection, setIsTeamConnection] = useState(false)
+  const processedRef = useRef(false)
 
   useEffect(() => {
     let cancelled = false
 
     async function handleCallback() {
+      // Prevent duplicate execution in React StrictMode
+      if (processedRef.current) return
+      processedRef.current = true
+
       const code = searchParams.get('code')
       const incomingState = searchParams.get('state')
       const savedState = sessionStorage.getItem('linkedin_oauth_state')
 
+      // Check for LinkedIn error parameters (sent on some failures like user-denied consent)
+      const linkedInError = searchParams.get('error')
+      const linkedInErrorDesc = searchParams.get('error_description')
+
       // Validate params
       if (!code || !incomingState) {
         if (!cancelled) {
-          setErrorMessage('Missing authorization code or state parameter from LinkedIn.')
+          if (linkedInError) {
+            setErrorMessage(
+              `LinkedIn rejected the request: ${linkedInErrorDesc || linkedInError}. ` +
+              'Check that your LinkedIn app has the required products enabled ' +
+              '(Share on LinkedIn, Sign In with LinkedIn using OpenID Connect) in the LinkedIn Developer Portal.'
+            )
+          } else {
+            setErrorMessage(
+              'LinkedIn did not return an authorization code. This usually means LinkedIn rejected the request. ' +
+              'Verify in the LinkedIn Developer Portal that your app has "Share on LinkedIn" and ' +
+              '"Sign In with LinkedIn using OpenID Connect" products approved, and that the Redirect URI matches exactly.'
+            )
+          }
           setState('error')
         }
         return
@@ -51,27 +73,24 @@ export function LinkedInCallback() {
         return
       }
 
-      try {
-        // Check if this is a team connection
-        const isTeamConnection = sessionStorage.getItem('linkedin_oauth_team') === 'true'
+      // Capture team flag before the exchange
+      const isTeam = sessionStorage.getItem('linkedin_oauth_team') === 'true'
+      if (!cancelled) setIsTeamConnection(isTeam)
 
+      try {
         // Exchange code for tokens and store connection server-side
-        if (isTeamConnection) {
+        if (isTeam) {
           await exchangeCodeForTeamTokens(code)
         } else {
           await exchangeCodeForTokens(code)
         }
-
-        // Clear the stored state and team flag
-        sessionStorage.removeItem('linkedin_oauth_state')
-        sessionStorage.removeItem('linkedin_oauth_team')
 
         if (!cancelled) {
           setState('success')
         }
 
         // Redirect to settings (for team) or analytics (for personal) after a brief moment
-        const redirectTo = isTeamConnection ? '/settings' : '/analytics'
+        const redirectTo = isTeam ? '/settings' : '/analytics'
         setTimeout(() => {
           if (!cancelled) navigate(redirectTo)
         }, 1500)
@@ -80,6 +99,11 @@ export function LinkedInCallback() {
           setErrorMessage(err instanceof Error ? err.message : 'An unexpected error occurred.')
           setState('error')
         }
+      } finally {
+        // Clean up sessionStorage and strip URL params to prevent code reuse on reload
+        sessionStorage.removeItem('linkedin_oauth_state')
+        sessionStorage.removeItem('linkedin_oauth_team')
+        window.history.replaceState({}, '', window.location.pathname)
       }
     }
 
@@ -115,10 +139,10 @@ export function LinkedInCallback() {
             <p className="text-gray-800 font-semibold text-lg">Connection Failed</p>
             <p className="text-sm text-red-600 mt-2">{errorMessage}</p>
             <Link
-              to="/analytics"
+              to={isTeamConnection ? '/settings' : '/analytics'}
               className="inline-block mt-6 text-sm text-[#0a66c2] hover:underline"
             >
-              Back to Analytics
+              Back to {isTeamConnection ? 'Settings' : 'Analytics'}
             </Link>
           </div>
         )}

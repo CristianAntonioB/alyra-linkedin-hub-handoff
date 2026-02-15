@@ -80,7 +80,7 @@ export function useHookTemplates(filters?: HookTemplateFilters) {
         .order('times_used', { ascending: false })
 
       if (filters?.category) {
-        query = query.eq('category', filters.category)
+        query = query.ilike('category', filters.category)
       }
       if (filters?.isActive !== null && filters?.isActive !== undefined) {
         query = query.eq('is_active', filters.isActive)
@@ -125,7 +125,7 @@ export function useHookCategories() {
         .eq('is_active', true)
 
       if (data) {
-        const unique = [...new Set(data.map(d => d.category))]
+        const unique = [...new Set(data.map(d => d.category.toLowerCase()))]
         setCategories(unique.sort())
       }
       setLoading(false)

@@ -35,7 +35,7 @@ export function usePosts(filters?: PostFilters) {
         owner:profiles!posts_owner_id_fkey(*),
         approver:profiles!posts_approved_by_fkey(*)
       `)
-      .order('post_date', { ascending: true })
+      .order('post_date', { ascending: false })
 
     // Apply filters
     if (filters?.status) {

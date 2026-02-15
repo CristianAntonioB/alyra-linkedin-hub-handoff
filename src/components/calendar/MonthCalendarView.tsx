@@ -13,6 +13,7 @@ import {
   format,
 } from 'date-fns'
 import { MiniPostCard } from './MiniPostCard'
+import { cn, cardBase } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface MonthCalendarViewProps {
@@ -58,7 +59,7 @@ export function MonthCalendarView({
   const handleToday = () => onDateChange(new Date())
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-card overflow-hidden">
+    <div className={cn(cardBase, 'overflow-hidden')}>
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
         <div className="flex items-center gap-4">

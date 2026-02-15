@@ -1,115 +1,199 @@
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import {
-  LayoutDashboard,
+  Home,
   Calendar,
   Clock,
-  Repeat,
+  RefreshCw,
   BarChart3,
   Users,
-  Recycle,
-  Sparkles,
+  Archive,
+  Puzzle,
   BookOpen,
-  Shield,
+  FileText,
   Settings,
   Plus,
   LogOut,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import type { LucideIcon } from 'lucide-react'
 
-const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard },
-  { name: 'Content Calendar', href: '/calendar', icon: Calendar },
-  { name: 'Next 7 Days', href: '/next-7-days', icon: Clock },
-  { name: 'Growth Loop', href: '/growth-loop', icon: Repeat },
-  { name: 'Analytics', href: '/analytics', icon: BarChart3 },
-  { name: 'Leads', href: '/leads', icon: Users },
-  { name: 'Repurpose', href: '/repurpose', icon: Recycle },
-  { name: 'Content Tools', href: '/content-tools', icon: Sparkles },
-  { name: 'Knowledge Base', href: '/knowledge-base', icon: BookOpen },
+interface NavItem {
+  name: string
+  href: string
+  icon: LucideIcon
+  color: string
+}
+
+const planAndCreate: NavItem[] = [
+  { name: 'Dashboard',        href: '/',               icon: Home,     color: 'from-primary-500 to-primary-700' },
+  { name: 'Content Calendar', href: '/calendar',       icon: Calendar, color: 'from-violet-500 to-purple-700' },
+  { name: 'Next 7 Days',      href: '/next-7-days',    icon: Clock,    color: 'from-amber-400 to-orange-600' },
+  { name: 'Content Tools',    href: '/content-tools',  icon: Puzzle,   color: 'from-fuchsia-400 to-purple-600' },
+  { name: 'Knowledge Base',   href: '/knowledge-base', icon: BookOpen, color: 'from-teal-400 to-teal-700' },
 ]
+
+const growAndMeasure: NavItem[] = [
+  { name: 'Growth Loop', href: '/growth-loop', icon: RefreshCw, color: 'from-emerald-400 to-green-600' },
+  { name: 'Analytics',   href: '/analytics',   icon: BarChart3,  color: 'from-cyan-400 to-blue-600' },
+  { name: 'Leads',       href: '/leads',       icon: Users,      color: 'from-rose-400 to-pink-600' },
+  { name: 'Repurpose',   href: '/repurpose',   icon: Archive,    color: 'from-indigo-400 to-indigo-700' },
+]
+
+function NavItemLink({ item }: { item: NavItem }) {
+  return (
+    <NavLink
+      to={item.href}
+      end={item.href === '/'}
+      className={({ isActive }) =>
+        cn(
+          'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+          isActive
+            ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
+            : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <div
+            className={cn(
+              'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br shadow-sm transition-all duration-200',
+              item.color,
+              isActive
+                ? 'opacity-100 scale-110 shadow-md'
+                : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
+            )}
+          >
+            <item.icon className="h-4 w-4 text-white" />
+          </div>
+          <span>{item.name}</span>
+        </>
+      )}
+    </NavLink>
+  )
+}
 
 export function Sidebar() {
   const { profile, signOut, canCreatePost, isAdmin, canAccessSettings } = useAuth()
 
   return (
-    <div className="flex h-screen w-64 flex-col bg-white border-r border-gray-100 shadow-sm">
+    <div className="flex h-screen w-64 flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700">
       {/* Logo */}
-      <div className="flex h-16 items-center px-6 border-b border-gray-100">
+      <div className="flex h-16 items-center px-6 border-b border-gray-200/40">
         <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">Alyra</span>
-        <span className="ml-2 text-sm text-gray-500">LinkedIn Hub</span>
+        <span className="ml-2 text-xs font-medium text-gray-400 tracking-wide uppercase">LinkedIn Hub</span>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 py-4 space-y-1">
-        {navigation.map((item) => (
-          <NavLink
-            key={item.name}
-            to={item.href}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200',
-                isActive
-                  ? 'bg-primary-50 text-primary-700 shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              )
-            }
-          >
-            <item.icon className="h-5 w-5" />
-            {item.name}
-          </NavLink>
-        ))}
+      <nav className="flex-1 px-4 py-4 overflow-y-auto">
+        {/* Plan & Create */}
+        <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+          Plan & Create
+        </p>
+        <div className="space-y-1">
+          {planAndCreate.map((item) => (
+            <NavItemLink key={item.name} item={item} />
+          ))}
+        </div>
 
-        {isAdmin && (
-          <NavLink
-            to="/audit"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 mt-2',
-                isActive
-                  ? 'bg-primary-50 text-primary-700 shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              )
-            }
-          >
-            <Shield className="h-5 w-5" />
-            Audit Log
-          </NavLink>
-        )}
+        {/* Grow & Measure */}
+        <p className="px-3 mt-5 mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
+          Grow & Measure
+        </p>
+        <div className="space-y-1">
+          {growAndMeasure.map((item) => (
+            <NavItemLink key={item.name} item={item} />
+          ))}
+        </div>
 
-        {canAccessSettings && (
-          <NavLink
-            to="/settings"
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200',
-                isActive
-                  ? 'bg-primary-50 text-primary-700 shadow-sm'
-                  : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-              )
-            }
-          >
-            <Settings className="h-5 w-5" />
-            Settings
-          </NavLink>
-        )}
+        {/* Admin section */}
+        {(isAdmin || canAccessSettings) && (
+          <>
+            <div className="mx-3 mt-5 mb-3 border-t border-gray-200/60" />
+            <div className="space-y-1">
+              {isAdmin && (
+                <NavLink
+                  to="/audit"
+                  className={({ isActive }) =>
+                    cn(
+                      'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+                      isActive
+                        ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
+                        : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <div
+                        className={cn(
+                          'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-gray-500 to-gray-700 shadow-sm transition-all duration-200',
+                          isActive
+                            ? 'opacity-100 scale-110 shadow-md'
+                            : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
+                        )}
+                      >
+                        <FileText className="h-4 w-4 text-white" />
+                      </div>
+                      <span>Audit Log</span>
+                    </>
+                  )}
+                </NavLink>
+              )}
 
-        {canCreatePost && (
-          <NavLink
-            to="/posts/new"
-            className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium bg-primary-600 text-white hover:bg-primary-700 transition-colors duration-200 mt-4"
-          >
-            <Plus className="h-5 w-5" />
-            Create Post
-          </NavLink>
+              {canAccessSettings && (
+                <NavLink
+                  to="/settings"
+                  className={({ isActive }) =>
+                    cn(
+                      'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+                      isActive
+                        ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
+                        : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
+                    )
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <div
+                        className={cn(
+                          'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-slate-400 to-slate-600 shadow-sm transition-all duration-200',
+                          isActive
+                            ? 'opacity-100 scale-110 shadow-md'
+                            : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
+                        )}
+                      >
+                        <Settings className="h-4 w-4 text-white" />
+                      </div>
+                      <span>Settings</span>
+                    </>
+                  )}
+                </NavLink>
+              )}
+            </div>
+          </>
         )}
       </nav>
 
+      {/* Create Post */}
+      {canCreatePost && (
+        <div className="p-4 mt-auto">
+          <NavLink
+            to="/posts/new"
+            className="group w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-gradient-brand text-white shadow-glow-brand transition-all duration-200 hover:shadow-lg hover:scale-[1.03] active:scale-[0.98]"
+          >
+            <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
+            Create Post
+          </NavLink>
+        </div>
+      )}
+
       {/* User section */}
-      <div className="border-t border-gray-100 p-4">
+      <div className="border-t border-gray-200/40 p-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-primary-100 flex items-center justify-center">
-            <span className="text-sm font-medium text-primary-700">
+          <div className="h-10 w-10 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white shadow-sm">
+            <span className="text-sm font-medium text-white">
               {profile?.name?.charAt(0).toUpperCase() || 'U'}
             </span>
           </div>
@@ -117,16 +201,16 @@ export function Sidebar() {
             <p className="text-sm font-medium text-gray-900 truncate">
               {profile?.name || 'User'}
             </p>
-            <p className="text-xs text-gray-500 capitalize">
+            <p className="text-xs text-gray-400 capitalize">
               {profile?.role?.replace('_', ' ') || 'Content Lead'}
             </p>
           </div>
           <button
             onClick={signOut}
-            className="p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100 transition-colors duration-200"
+            className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors duration-200"
             title="Sign out"
           >
-            <LogOut className="h-5 w-5" />
+            <LogOut className="h-4 w-4" />
           </button>
         </div>
       </div>

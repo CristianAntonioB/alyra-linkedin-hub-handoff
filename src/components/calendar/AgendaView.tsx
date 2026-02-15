@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { format, parseISO, isToday, isTomorrow, addDays, startOfDay } from 'date-fns'
 import { PostCard } from '@/components/posts/PostCard'
-import { getDayOfWeek } from '@/lib/utils'
+import { getDayOfWeek, cn, cardBase } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface AgendaViewProps {
@@ -53,7 +53,7 @@ export function AgendaView({ posts }: AgendaViewProps) {
   }, [filteredPosts])
 
   // Sort dates
-  const sortedDates = Object.keys(postsByDate).sort()
+  const sortedDates = Object.keys(postsByDate).sort().reverse()
 
   const getDateLabel = (dateStr: string) => {
     const date = parseISO(dateStr)
@@ -65,7 +65,7 @@ export function AgendaView({ posts }: AgendaViewProps) {
   return (
     <div className="space-y-6">
       {/* Date Range Selector */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+      <div className={cn(cardBase, 'p-4')}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-medium text-gray-700">Show:</span>
           {DATE_RANGES.map(({ id, label }) => (
@@ -88,7 +88,7 @@ export function AgendaView({ posts }: AgendaViewProps) {
 
       {/* Posts by Date */}
       {sortedDates.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-12 text-center">
+        <div className={cn(cardBase, 'p-12 text-center')}>
           <p className="text-gray-500">No posts found in this date range</p>
         </div>
       ) : (

@@ -11,21 +11,24 @@
  * - Hook template gallery (Phase 28)
  */
 
-import { useState } from 'react'
-import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type, ImageIcon, X, Loader2 } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { PostPreview } from '@/components/posts/PostPreview'
 import { ContentQualityPanel } from '@/components/posts/ContentQualityPanel'
 import { AIChatPanel } from '@/components/posts/AIChatPanel'
 import { FrameworkGuide } from '@/components/posts/FrameworkGuide'
+import { FileUploadZone } from '@/components/knowledgeBase/FileUploadZone'
 import { HookTemplateGallery } from '@/components/posts/HookTemplateGallery'
 import {
   useHashtagSuggestions,
   useHashtagAnalysis,
+  useAIHashtagSuggestions,
   formatHashtagForInsertion,
 } from '@/hooks/useHashtags'
 import { useContentQuality } from '@/hooks/useContentQuality'
-import type { CTAType, PostFramework } from '@/lib/types'
+import { useAIChat } from '@/hooks/useAIChat'
+import type { CTAType, PostFramework, HookTemplate } from '@/lib/types'
 
 interface PostContentEditorProps {
   hook: string
@@ -45,6 +48,11 @@ interface PostContentEditorProps {
   existingSessionId?: string | null
   selectedFramework?: PostFramework | null
   onClearFramework?: () => void
+  onSessionIdChange?: (sessionId: string) => void
+  imagePreviewUrl?: string | null
+  onImageSelect?: (file: File) => void
+  onImageRemove?: () => void
+  uploadingImage?: boolean
 }
 
 export function PostContentEditor({
@@ -65,12 +73,18 @@ export function PostContentEditor({
   existingSessionId,
   selectedFramework,
   onClearFramework,
+  onSessionIdChange,
+  imagePreviewUrl,
+  onImageSelect,
+  onImageRemove,
+  uploadingImage,
 }: PostContentEditorProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
   const [showQualityPanel, setShowQualityPanel] = useState(false)
   const [showAIPanel, setShowAIPanel] = useState(false)
   const [showHookGallery, setShowHookGallery] = useState(false)
+  const [pendingAIPrompt, setPendingAIPrompt] = useState<string | null>(null)
 
   // Content quality analysis
   const qualityScore = useContentQuality(hook, content, ctaType)
@@ -81,6 +95,23 @@ export function PostContentEditor({
   // Hashtag analysis and suggestions
   const hashtagAnalysis = useHashtagAnalysis(fullContent)
   const { suggestions, loading: suggestionsLoading } = useHashtagSuggestions(fullContent, 8)
+
+  // AI-powered hashtag suggestions
+  const {
+    aiSuggestions,
+    loading: aiHashtagsLoading,
+    error: aiHashtagsError,
+    generate: generateAIHashtags,
+    isAIAvailable,
+  } = useAIHashtagSuggestions()
+
+  // AI Chat state — lifted here so it persists across tab switches
+  const aiChat = useAIChat(postId, existingSessionId)
+
+  // Bubble the session ID up to the parent (PostForm) so it can link it on save
+  useEffect(() => {
+    onSessionIdChange?.(aiChat.sessionId)
+  }, [aiChat.sessionId, onSessionIdChange])
 
   // Insert hashtag at end of content
   const insertHashtag = (tag: string) => {
@@ -103,14 +134,14 @@ export function PostContentEditor({
 
       {/* Mode Toggle */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 bg-gray-100 rounded-lg p-1">
+        <div className="flex items-center gap-1 bg-gray-100/70 rounded-lg p-0.5">
           <button
             type="button"
             onClick={() => setMode('edit')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               mode === 'edit'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             <Edit3 className="h-4 w-4" />
@@ -119,10 +150,10 @@ export function PostContentEditor({
           <button
             type="button"
             onClick={() => setMode('preview')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               mode === 'preview'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             <Eye className="h-4 w-4" />
@@ -141,14 +172,17 @@ export function PostContentEditor({
                 setShowHashtagPanel(false)
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showAIPanel
-                ? 'bg-amber-100 text-amber-700'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-gray-900 text-white'
+                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
             }`}
           >
             <Sparkles className="h-4 w-4" />
             AI Chat
+            {!showAIPanel && aiChat.messages.length > 0 && (
+              <span className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            )}
           </button>
           <button
             type="button"
@@ -159,10 +193,10 @@ export function PostContentEditor({
                 setShowAIPanel(false)
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showQualityPanel
-                ? 'bg-purple-100 text-purple-700'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-gray-900 text-white'
+                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
             }`}
           >
             <BarChart3 className="h-4 w-4" />
@@ -171,10 +205,10 @@ export function PostContentEditor({
               <span
                 className={`ml-1 px-1.5 py-0.5 rounded text-xs ${
                   qualityScore.overall >= 0.7
-                    ? 'bg-green-100 text-green-700'
+                    ? 'bg-green-500/20 text-green-700'
                     : qualityScore.overall >= 0.4
-                      ? 'bg-amber-100 text-amber-700'
-                      : 'bg-gray-200 text-gray-600'
+                      ? 'bg-amber-500/20 text-amber-700'
+                      : 'bg-gray-500/15 text-gray-600'
                 }`}
               >
                 {Math.round(qualityScore.overall * 100)}
@@ -190,10 +224,10 @@ export function PostContentEditor({
                 setShowAIPanel(false)
               }
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showHashtagPanel
-                ? 'bg-blue-100 text-blue-700'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                ? 'bg-gray-900 text-white'
+                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
             }`}
           >
             <Hash className="h-4 w-4" />
@@ -202,10 +236,10 @@ export function PostContentEditor({
               <span
                 className={`ml-1 px-1.5 py-0.5 rounded text-xs ${
                   hashtagAnalysis.isWithinRecommended
-                    ? 'bg-green-100 text-green-700'
+                    ? 'bg-green-500/20 text-green-700'
                     : hashtagAnalysis.isAboveRecommended
-                      ? 'bg-orange-100 text-orange-700'
-                      : 'bg-gray-200 text-gray-600'
+                      ? 'bg-orange-500/20 text-orange-700'
+                      : 'bg-gray-500/15 text-gray-600'
                 }`}
               >
                 {hashtagAnalysis.count}
@@ -216,7 +250,7 @@ export function PostContentEditor({
       </div>
 
       {/* Main Content Area */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Editor/Preview */}
         <div className={(showHashtagPanel || showQualityPanel || showAIPanel) ? 'lg:col-span-2' : 'lg:col-span-3'}>
           {mode === 'edit' ? (
@@ -224,13 +258,13 @@ export function PostContentEditor({
               {/* Hook Editor */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-xs font-medium text-gray-500">
                     Hook (First Line)
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowHookGallery(true)}
-                    className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-500 bg-gray-50 rounded-lg hover:bg-amber-50 hover:text-amber-700 transition-colors"
+                    className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-gray-400 bg-transparent border border-gray-200 rounded hover:bg-gray-50 hover:border-gray-300 hover:text-gray-600 transition-all"
                   >
                     <Type className="h-3 w-3" />
                     Hook Templates
@@ -242,7 +276,7 @@ export function PostContentEditor({
                   disabled={disabled}
                   rows={2}
                   placeholder="The attention-grabbing first line of your post..."
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2 bg-gray-50/50 border border-gray-200 rounded-lg text-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-accent-500/30 focus:border-accent-400 transition-colors disabled:bg-gray-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -255,6 +289,52 @@ export function PostContentEditor({
                 rows={10}
                 placeholder="Write the full content of your LinkedIn post here..."
               />
+
+              {/* Image Upload */}
+              {onImageSelect && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                    <span className="flex items-center gap-1.5">
+                      <ImageIcon className="h-4 w-4" />
+                      Post Image
+                    </span>
+                  </label>
+                  <p className="mb-2 text-xs text-blue-600 bg-blue-50/60 border border-blue-100 rounded-md px-2.5 py-1.5">
+                    Images will be published to LinkedIn with your post. Supported formats: JPG, PNG, GIF (max 5MB).
+                  </p>
+                  {imagePreviewUrl ? (
+                    <div className="relative rounded-lg overflow-hidden border border-gray-200">
+                      <img
+                        src={imagePreviewUrl}
+                        alt="Post image preview"
+                        className="w-full max-h-64 object-cover"
+                      />
+                      {uploadingImage && (
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                          <div className="h-6 w-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                        </div>
+                      )}
+                      {onImageRemove && (
+                        <button
+                          type="button"
+                          onClick={onImageRemove}
+                          className="absolute top-2 right-2 p-1.5 bg-black/60 hover:bg-black/80 text-white rounded-full transition-colors"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <FileUploadZone
+                      onFileSelect={onImageSelect}
+                      accept="image/jpeg,image/png,image/gif"
+                      maxSizeMB={5}
+                      disabled={disabled}
+                      hint="JPG, PNG, GIF"
+                    />
+                  )}
+                </div>
+              )}
             </div>
           ) : (
             <PostPreview
@@ -264,6 +344,7 @@ export function PostContentEditor({
               authorName={authorName}
               authorTitle={authorTitle}
               authorAvatar={authorAvatar}
+              imageUrl={imagePreviewUrl || undefined}
             />
           )}
         </div>
@@ -278,10 +359,10 @@ export function PostContentEditor({
         {/* Hashtag Panel */}
         {showHashtagPanel && (
           <div className="lg:col-span-1">
-            <div className="bg-gray-50 rounded-xl p-4 sticky top-4">
+            <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 border border-gray-100 sticky top-4 shadow-card">
               <div className="flex items-center gap-2 mb-3">
-                <TrendingUp className="h-4 w-4 text-gray-500" />
-                <h4 className="text-sm font-medium text-gray-900">Suggested Hashtags</h4>
+                <TrendingUp className="h-3.5 w-3.5 text-gray-400" />
+                <h4 className="text-xs font-semibold text-gray-900 uppercase tracking-wide">Suggested Hashtags</h4>
               </div>
 
               {/* Current Hashtags */}
@@ -292,7 +373,7 @@ export function PostContentEditor({
                     {hashtagAnalysis.hashtags.map(tag => (
                       <span
                         key={tag}
-                        className="inline-flex items-center px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded-md"
+                        className="inline-flex items-center px-2 py-0.5 text-xs bg-blue-50 text-blue-600 rounded-md border border-blue-100"
                       >
                         #{tag}
                       </span>
@@ -336,7 +417,7 @@ export function PostContentEditor({
                         type="button"
                         onClick={() => insertHashtag(suggestion.tag)}
                         disabled={disabled}
-                        className="w-full flex items-center justify-between px-3 py-2 text-left text-sm bg-white border border-gray-200 rounded-lg hover:border-blue-300 hover:bg-blue-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed group"
+                        className="w-full flex items-center justify-between px-3 py-1.5 text-left text-sm bg-white/70 border border-gray-200 rounded-lg hover:border-gray-300 hover:bg-gray-50 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed group"
                       >
                         <span className="text-gray-700 group-hover:text-blue-700">
                           #{suggestion.tag}
@@ -357,8 +438,73 @@ export function PostContentEditor({
                 )}
               </div>
 
+              {/* AI-Powered Suggestions */}
+              {isAIAvailable && (
+                <div className="mt-4 pt-4 border-t border-gray-100">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-xs text-gray-500 flex items-center gap-1">
+                      <Sparkles className="h-3 w-3 text-amber-500" />
+                      AI suggestions
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => generateAIHashtags({
+                        hook,
+                        content,
+                        topic: topic ?? undefined,
+                        pillarName: pillarName ?? undefined,
+                      })}
+                      disabled={disabled || aiHashtagsLoading || (!hook.trim() && !content.trim())}
+                      className="flex items-center gap-1 text-xs font-medium text-amber-600 hover:text-amber-800 disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                      {aiHashtagsLoading && <Loader2 className="h-3 w-3 animate-spin" />}
+                      {aiHashtagsLoading ? 'Generating...' : aiSuggestions.length > 0 ? 'Regenerate' : 'Generate'}
+                    </button>
+                  </div>
+
+                  {aiHashtagsLoading && (
+                    <div className="space-y-2">
+                      {[1, 2, 3].map(i => (
+                        <div key={i} className="h-8 bg-amber-50 rounded-md animate-pulse" />
+                      ))}
+                    </div>
+                  )}
+
+                  {aiHashtagsError && (
+                    <p className="text-xs text-red-500 mb-2">{aiHashtagsError}</p>
+                  )}
+
+                  {!aiHashtagsLoading && aiSuggestions.length > 0 && (
+                    <div className="space-y-1.5">
+                      {aiSuggestions
+                        .filter(tag => !hashtagAnalysis.hashtags.includes(tag.toLowerCase()))
+                        .map(tag => (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() => insertHashtag(tag)}
+                            disabled={disabled}
+                            className="w-full flex items-center justify-between px-3 py-1.5 text-left text-sm bg-white/70 border border-gray-200 rounded-lg hover:border-gray-300 hover:bg-gray-50 transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed group"
+                          >
+                            <span className="text-gray-700 group-hover:text-amber-700">
+                              #{tag}
+                            </span>
+                            <Plus className="h-3.5 w-3.5 text-gray-400 group-hover:text-amber-600" />
+                          </button>
+                        ))}
+                    </div>
+                  )}
+
+                  {!aiHashtagsLoading && aiSuggestions.length === 0 && !aiHashtagsError && (
+                    <p className="text-xs text-gray-400 italic">
+                      Click Generate to get AI-powered hashtag suggestions based on your post content.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Tips */}
-              <div className="mt-4 pt-4 border-t border-gray-200">
+              <div className="mt-4 pt-4 border-t border-gray-100">
                 <p className="text-xs text-gray-500">
                   <strong>Tip:</strong> LinkedIn recommends 3-5 hashtags per post for optimal reach.
                   Mix popular and niche hashtags.
@@ -380,16 +526,35 @@ export function PostContentEditor({
               existingHook={hook}
               existingContent={content}
               onInsertHook={onHookChange}
-              onInsertContent={onContentChange}
+              onInsertContent={(insertedText) => {
+                const trimmed = insertedText.trim()
+                if (!trimmed) return
+                const newContent = content.trim()
+                  ? `${content.trim()}\n\n${trimmed}`
+                  : trimmed
+                onContentChange(newContent)
+              }}
               onInsertFullPost={(newHook, newBody) => {
                 onHookChange(newHook)
                 onContentChange(newBody)
               }}
+              onInsertHashtags={(hashtags) => {
+                const hashtagStr = hashtags
+                  .map(t => t.startsWith('#') ? t : `#${t}`)
+                  .join(' ')
+                const newContent = content.trim()
+                  ? `${content.trim()}\n\n${hashtagStr}`
+                  : hashtagStr
+                onContentChange(newContent)
+              }}
               disabled={disabled}
-              postId={postId}
-              existingSessionId={existingSessionId}
               frameworkName={selectedFramework?.name}
               frameworkStructure={selectedFramework?.structure}
+              qualityIssues={qualityScore.issues}
+              qualityOverall={qualityScore.overall}
+              externalPrompt={pendingAIPrompt}
+              onExternalPromptConsumed={() => setPendingAIPrompt(null)}
+              chatState={aiChat}
             />
           </div>
         )}
@@ -399,8 +564,16 @@ export function PostContentEditor({
       <HookTemplateGallery
         isOpen={showHookGallery}
         onClose={() => setShowHookGallery(false)}
-        onSelectTemplate={() => {
-          // TODO: Could send template to AI chat for topic-specific generation
+        onSelectTemplate={(template: HookTemplate) => {
+          const varList = template.variables.length > 0
+            ? `\nVariables to fill: ${template.variables.join(', ')}`
+            : ''
+          setPendingAIPrompt(
+            `Fill in this hook template for my topic "${topic || 'my post'}":\n\nTemplate: "${template.template_text}"${varList}\n\nGenerate 3 topic-specific variations. Mark each with [HOOK].`
+          )
+          setShowAIPanel(true)
+          setShowQualityPanel(false)
+          setShowHashtagPanel(false)
           setShowHookGallery(false)
         }}
         onInsertHook={(hookText) => {

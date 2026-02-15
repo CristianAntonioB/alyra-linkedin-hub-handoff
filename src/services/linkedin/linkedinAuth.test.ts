@@ -17,7 +17,7 @@ const sampleConnection = {
   profile_id: 'profile-1',
   linkedin_member_id: 'member-1',
   token_expires_at: '2026-02-05T00:00:00.000Z',
-  scopes: ['r_member_social'],
+  scopes: ['w_member_social', 'openid', 'profile'],
   is_active: true,
   created_at: '2026-02-04T00:00:00.000Z',
   updated_at: '2026-02-04T00:00:00.000Z',
@@ -46,8 +46,9 @@ describe('getAuthorizationUrl', () => {
     expect(url.searchParams.get('client_id')).toBe('client-id')
     expect(url.searchParams.get('redirect_uri')).toBe('https://app.example.com/auth/linkedin/callback')
     expect(url.searchParams.get('state')).toBe('csrf-state')
-    expect(url.searchParams.get('scope')).toContain('r_member_social')
     expect(url.searchParams.get('scope')).toContain('w_member_social')
+    expect(url.searchParams.get('scope')).toContain('openid')
+    expect(url.searchParams.get('scope')).not.toContain('r_member_social')
   })
 
   it('throws when OAuth client env vars are missing', async () => {
@@ -87,15 +88,53 @@ describe('edge-function auth actions', () => {
     })
   })
 
-  it('throws with the edge-function error when token exchange fails', async () => {
+  it('extracts the actual error from the edge function response body', async () => {
     invokeMock.mockResolvedValue({
       data: null,
-      error: { message: 'bad request' },
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: {
+          json: vi.fn().mockResolvedValue({
+            success: false,
+            error: 'LinkedIn authentication failed. Please try again.',
+          }),
+        },
+      },
     })
 
     const { exchangeCodeForTokens } = await loadModule()
     await expect(exchangeCodeForTokens('oauth-code')).rejects.toThrow(
-      'Failed to exchange authorization code: bad request'
+      'LinkedIn authentication failed. Please try again.'
+    )
+  })
+
+  it('falls back to a default message when context parsing fails', async () => {
+    invokeMock.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: { json: vi.fn().mockRejectedValue(new Error('body consumed')) },
+      },
+    })
+
+    const { exchangeCodeForTokens } = await loadModule()
+    await expect(exchangeCodeForTokens('oauth-code')).rejects.toThrow(
+      'LinkedIn authorization failed. Please try again.'
+    )
+  })
+
+  it('uses error.message for network-level failures', async () => {
+    invokeMock.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Failed to send a request to the Edge Function',
+        context: new TypeError('Failed to fetch'),
+      },
+    })
+
+    const { exchangeCodeForTokens } = await loadModule()
+    await expect(exchangeCodeForTokens('oauth-code')).rejects.toThrow(
+      'Failed to send a request to the Edge Function'
     )
   })
 

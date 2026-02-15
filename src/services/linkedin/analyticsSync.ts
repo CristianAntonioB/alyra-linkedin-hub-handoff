@@ -28,6 +28,10 @@ interface SyncActionResponse {
  */
 export async function syncAllPostAnalytics(): Promise<SyncResult> {
   return withRetry(async () => {
+    // Ensure session is fresh before calling the edge function
+    const { error: sessionError } = await supabase.auth.getSession()
+    if (sessionError) throw new Error('Session expired. Please sign in again.')
+
     const { data, error } = await supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
       body: {
         action: 'sync_analytics',
@@ -35,7 +39,9 @@ export async function syncAllPostAnalytics(): Promise<SyncResult> {
     })
 
     if (error) {
-      throw new Error(error.message)
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(error, 'Failed to sync analytics')
+      throw new Error(msg)
     }
 
     if (!data?.success || !data.result) {

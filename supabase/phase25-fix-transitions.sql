@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- ============================================
 -- Phase 25: Fix Status Transition Rules
 -- ============================================

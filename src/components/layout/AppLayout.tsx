@@ -11,7 +11,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   useTokenRefresh()
 
   return (
-    <div className="flex h-screen bg-[#fcfcfd]">
+    <div className="flex h-screen bg-transparent">
       <Sidebar />
       <div className="flex-1 flex flex-col overflow-hidden">
         <LinkedInBanner />

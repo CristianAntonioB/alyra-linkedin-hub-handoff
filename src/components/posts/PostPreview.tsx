@@ -19,6 +19,7 @@ interface PostPreviewProps {
   authorName?: string
   authorTitle?: string
   authorAvatar?: string
+  imageUrl?: string
   maxLength?: number
 }
 
@@ -71,6 +72,7 @@ export function PostPreview({
   authorName = 'Your Name',
   authorTitle = 'Your Title • 1st',
   authorAvatar,
+  imageUrl,
   maxLength = LINKEDIN_MAX_CHARS,
 }: PostPreviewProps) {
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop')
@@ -109,15 +111,15 @@ export function PostPreview({
     <div className="space-y-4">
       {/* View Mode Toggle */}
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium text-gray-700">Preview</h3>
-        <div className="flex items-center gap-1 bg-gray-100 rounded-lg p-1">
+        <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Preview</h3>
+        <div className="flex items-center gap-1 bg-gray-100/70 rounded-lg p-0.5">
           <button
             type="button"
             onClick={() => setViewMode('desktop')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               viewMode === 'desktop'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             <Monitor className="h-4 w-4" />
@@ -126,10 +128,10 @@ export function PostPreview({
           <button
             type="button"
             onClick={() => setViewMode('mobile')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               viewMode === 'mobile'
-                ? 'bg-white text-gray-900 shadow-sm'
-                : 'text-gray-600 hover:text-gray-900'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                : 'text-gray-500 hover:text-gray-700'
             }`}
           >
             <Smartphone className="h-4 w-4" />
@@ -140,7 +142,7 @@ export function PostPreview({
 
       {/* LinkedIn Post Mockup */}
       <div
-        className={`bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden transition-all ${
+        className={`bg-white border border-gray-200/80 rounded-xl shadow-card overflow-hidden transition-all ${
           viewMode === 'mobile' ? 'max-w-[375px] mx-auto' : 'max-w-[555px]'
         }`}
       >
@@ -220,8 +222,19 @@ export function PostPreview({
           )}
         </div>
 
+        {/* Post Image */}
+        {imageUrl && (
+          <div className="w-full">
+            <img
+              src={imageUrl}
+              alt="Post attachment"
+              className="w-full object-cover"
+            />
+          </div>
+        )}
+
         {/* Engagement Bar (static mockup) */}
-        <div className="px-4 py-2 border-t border-gray-100">
+        <div className="px-4 py-2 border-t border-gray-100/80">
           <div className="flex items-center justify-between text-xs text-gray-500">
             <div className="flex items-center gap-1">
               <div className="flex -space-x-1">
@@ -239,13 +252,13 @@ export function PostPreview({
         </div>
 
         {/* Action Buttons (static mockup) */}
-        <div className="px-2 py-1 border-t border-gray-100">
+        <div className="px-2 py-1 border-t border-gray-100/80">
           <div className="flex items-center justify-around">
             {['Like', 'Comment', 'Repost', 'Send'].map(action => (
               <button
                 key={action}
                 type="button"
-                className="flex-1 flex items-center justify-center gap-1 py-3 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                className="flex-1 flex items-center justify-center gap-1 py-2.5 text-sm font-semibold text-gray-500 hover:bg-gray-50 rounded-lg transition-colors"
                 disabled
               >
                 {action}
@@ -258,7 +271,7 @@ export function PostPreview({
       {/* Stats Bar */}
       <div className="grid grid-cols-2 gap-4">
         {/* Character Count */}
-        <div className="bg-gray-50 rounded-lg p-3">
+        <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-gray-600">Characters</span>
             <span
@@ -273,7 +286,7 @@ export function PostPreview({
               {charCount.toLocaleString()} / {maxLength.toLocaleString()}
             </span>
           </div>
-          <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+          <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
             <div
               className={`h-full transition-all ${
                 isOverLimit
@@ -296,7 +309,7 @@ export function PostPreview({
         </div>
 
         {/* Hashtag Count */}
-        <div className="bg-gray-50 rounded-lg p-3">
+        <div className="bg-white/80 backdrop-blur-sm rounded-lg p-3 border border-gray-100 shadow-sm">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-medium text-gray-600 flex items-center gap-1">
               <Hash className="h-3 w-3" />
@@ -320,7 +333,7 @@ export function PostPreview({
               hashtagAnalysis.hashtags.slice(0, 5).map(tag => (
                 <span
                   key={tag}
-                  className="inline-flex items-center px-2 py-0.5 text-xs bg-blue-100 text-blue-700 rounded"
+                  className="inline-flex items-center px-2 py-0.5 text-xs bg-blue-50 text-blue-600 rounded border border-blue-100"
                 >
                   #{tag}
                 </span>

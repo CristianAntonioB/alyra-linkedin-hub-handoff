@@ -88,7 +88,9 @@ export async function analyzeVoice(profileId: string): Promise<VoiceProfileData>
     })
 
     if (fnError) {
-      throw new Error(fnError.message || 'Voice analysis failed')
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(fnError, 'Voice analysis failed')
+      throw new Error(msg)
     }
     if (!data?.success) {
       throw new Error(data?.error || 'Voice analysis returned an unexpected response')

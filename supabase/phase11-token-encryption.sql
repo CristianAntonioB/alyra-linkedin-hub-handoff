@@ -1,4 +1,10 @@
 -- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
+-- ============================================================================
 -- Phase 11: Token Encryption for LinkedIn Connections
 -- Run AFTER phase11-security-patches.sql
 --

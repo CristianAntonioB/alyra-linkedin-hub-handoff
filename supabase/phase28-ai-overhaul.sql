@@ -1,3 +1,10 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Canonical migration: supabase/migrations/20260211000001_phase28_ai_overhaul_fix.sql
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- Phase 28: AI Overhaul — Conversational Chat, Post Frameworks, Enhanced Hooks, Voice Profiles, Swipe File
 --
 -- This migration covers:

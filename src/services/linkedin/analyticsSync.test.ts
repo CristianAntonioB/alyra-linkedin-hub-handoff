@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { invokeMock, fromMock } = vi.hoisted(() => ({
+const { invokeMock, fromMock, getSessionMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   fromMock: vi.fn(),
+  getSessionMock: vi.fn().mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null }),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -11,6 +12,9 @@ vi.mock('@/lib/supabase', () => ({
       invoke: invokeMock,
     },
     from: fromMock,
+    auth: {
+      getSession: getSessionMock,
+    },
   },
 }))
 
@@ -21,6 +25,7 @@ async function loadModule() {
 beforeEach(() => {
   invokeMock.mockReset()
   fromMock.mockReset()
+  getSessionMock.mockReset().mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null })
 })
 
 describe('syncAllPostAnalytics', () => {
@@ -61,10 +66,10 @@ describe('syncAllPostAnalytics', () => {
 
 describe('getLastSyncTime', () => {
   it('returns the latest completed sync date when available', async () => {
-    const singleMock = vi.fn().mockResolvedValue({
+    const maybeSingleMock = vi.fn().mockResolvedValue({
       data: { completed_at: '2026-02-04T12:34:56.000Z' },
     })
-    const limitMock = vi.fn().mockReturnValue({ single: singleMock })
+    const limitMock = vi.fn().mockReturnValue({ maybeSingle: maybeSingleMock })
     const orderMock = vi.fn().mockReturnValue({ limit: limitMock })
     const eqStatusMock = vi.fn().mockReturnValue({ order: orderMock })
     const eqProfileMock = vi.fn().mockReturnValue({ eq: eqStatusMock })
@@ -82,10 +87,10 @@ describe('getLastSyncTime', () => {
   })
 
   it('returns null when there is no completed sync', async () => {
-    const singleMock = vi.fn().mockResolvedValue({
+    const maybeSingleMock = vi.fn().mockResolvedValue({
       data: null,
     })
-    const limitMock = vi.fn().mockReturnValue({ single: singleMock })
+    const limitMock = vi.fn().mockReturnValue({ maybeSingle: maybeSingleMock })
     const orderMock = vi.fn().mockReturnValue({ limit: limitMock })
     const eqStatusMock = vi.fn().mockReturnValue({ order: orderMock })
     const eqProfileMock = vi.fn().mockReturnValue({ eq: eqStatusMock })

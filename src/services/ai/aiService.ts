@@ -155,7 +155,7 @@ export async function checkAIQuota(profileId: string): Promise<{ withinQuota: bo
  * Call the AI Edge Function
  * Uses supabase.functions.invoke() for correct gateway authentication.
  */
-async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> {
+export async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> {
   // Phase 22: enforce quota before calling the edge function
   const { data: authData } = await supabase.auth.getUser()
   const userId = authData?.user?.id
@@ -176,7 +176,9 @@ async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> 
     })
 
     if (error) {
-      throw new Error(error.message || `AI generation failed`)
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(error, 'AI generation failed')
+      throw new Error(msg)
     }
 
     if (!data?.success) {
@@ -296,6 +298,58 @@ export async function generateCTAs(
     }
   } catch (error) {
     console.error('AI CTA generation failed:', error)
+    throw error
+  }
+}
+
+/**
+ * Generate AI-powered hashtag suggestions based on post content
+ */
+export async function generateHashtagSuggestions(
+  profileId: string,
+  params: {
+    hook: string
+    content: string
+    topic?: string
+    pillarName?: string
+  }
+): Promise<GenerateArrayResult | null> {
+  const config = await getAIConfig(profileId)
+  if (!isAIConfigured(config)) return null
+
+  const contentSnippet = `${params.hook}\n${params.content}`.substring(0, 1000)
+  const topicRef = params.topic ? ` about "${params.topic}"` : ''
+  const pillarRef = params.pillarName ? ` in the "${params.pillarName}" content pillar` : ''
+
+  const promptTemplate = `Suggest 8 relevant LinkedIn hashtags for this post${topicRef}${pillarRef}.
+
+Post content:
+${contentSnippet}
+
+Mix popular high-reach hashtags (used by 100K+ people) with niche targeted hashtags (under 10K followers). Return only the hashtags, one per line, without the # symbol. No numbering, no explanation.`
+
+  try {
+    const result = await callAIEdgeFunction<{
+      success: boolean
+      content: string
+      usage: AIUsageMetrics
+    }>({
+      action: 'content',
+      promptTemplate,
+      variables: {},
+    })
+
+    const items = result.content
+      .split('\n')
+      .map(line => line.trim().replace(/^#/, '').replace(/^[\d]+[.)]\s*/, '').trim())
+      .filter(tag => tag.length > 0 && /^[a-zA-Z][a-zA-Z0-9_]*$/.test(tag))
+
+    return {
+      items,
+      usage: result.usage,
+    }
+  } catch (error) {
+    console.error('AI hashtag suggestion failed:', error)
     throw error
   }
 }

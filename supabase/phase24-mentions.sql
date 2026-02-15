@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- Phase 24: @Mentions in Comments
 -- Extends notification type CHECK constraint to include 'mention'
 -- Adds INSERT policy so authenticated users can create mention notifications

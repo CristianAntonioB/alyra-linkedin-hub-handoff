@@ -9,11 +9,15 @@
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
 
+const EDGE_INVOKE_TIMEOUT_MS = 20000
+
 export interface ScheduledPostResult {
   postId: string
   success: boolean
   linkedInUrn?: string
   error?: string
+  imageIncluded?: boolean
+  imageError?: string
 }
 
 export interface ProcessScheduledPostsResult {
@@ -29,20 +33,61 @@ interface LinkedInActionResponse<T> {
   error?: string
 }
 
+function timeoutAfter(ms: number, message: string): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => reject(new Error(message)), ms)
+  })
+}
+
+function isJwtError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const msg = String((error as { message?: string }).message || '')
+  return /Invalid JWT|JWT expired/i.test(msg)
+}
+
+async function invokeOnce<T>(
+  body: Record<string, unknown>
+): Promise<{ data: LinkedInActionResponse<T> | null; error: unknown }> {
+  return Promise.race([
+    supabase.functions.invoke<LinkedInActionResponse<T>>('linkedin-actions', { body }),
+    timeoutAfter(EDGE_INVOKE_TIMEOUT_MS, 'LinkedIn request timed out. Please try again.'),
+  ])
+}
+
+async function invokeLinkedInAction<T>(
+  body: Record<string, unknown>
+): Promise<{ data: LinkedInActionResponse<T> | null; error: unknown }> {
+  // Ensure session is fresh before calling the edge function
+  const { error: sessionError } = await supabase.auth.getSession()
+  if (sessionError) {
+    return { data: null, error: new Error('Session expired. Please sign in again.') }
+  }
+
+  const result = await invokeOnce<T>(body)
+
+  // On JWT error, refresh session once and retry
+  if (result.error && isJwtError(result.error)) {
+    const { error: refreshError } = await supabase.auth.refreshSession()
+    if (refreshError) {
+      return { data: null, error: new Error('Session expired. Please sign in again.') }
+    }
+    return invokeOnce<T>(body)
+  }
+
+  return result
+}
+
 /**
  * Process all scheduled posts owned by the current user that are ready to publish.
  */
 export async function processScheduledPosts(): Promise<ProcessScheduledPostsResult> {
-  const { data, error } = await supabase.functions.invoke<LinkedInActionResponse<ProcessScheduledPostsResult>>(
-    'linkedin-actions',
-    {
-      body: {
-        action: 'process_scheduled',
-      },
-    }
-  )
-
-  if (error) {
+  let invokeResult: { data: LinkedInActionResponse<ProcessScheduledPostsResult> | null; error: unknown }
+  try {
+    invokeResult = await invokeLinkedInAction<ProcessScheduledPostsResult>({
+      action: 'process_scheduled',
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to process scheduled posts'
     return {
       processed: 0,
       succeeded: 0,
@@ -51,7 +96,26 @@ export async function processScheduledPosts(): Promise<ProcessScheduledPostsResu
         {
           postId: 'unknown',
           success: false,
-          error: error.message,
+          error: msg,
+        },
+      ],
+    }
+  }
+
+  const { data, error } = invokeResult
+
+  if (error) {
+    const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+    const msg = await extractEdgeFunctionError(error as { message?: string; context?: unknown }, 'Failed to process scheduled posts')
+    return {
+      processed: 0,
+      succeeded: 0,
+      failed: 1,
+      results: [
+        {
+          postId: 'unknown',
+          success: false,
+          error: msg,
         },
       ],
     }
@@ -81,18 +145,15 @@ export async function processScheduledPosts(): Promise<ProcessScheduledPostsResu
  */
 export async function publishPostNow(postId: string): Promise<ScheduledPostResult> {
   return withRetry(async () => {
-    const { data, error } = await supabase.functions.invoke<LinkedInActionResponse<ScheduledPostResult>>(
-      'linkedin-actions',
-      {
-        body: {
-          action: 'publish_now',
-          postId,
-        },
-      }
-    )
+    const { data, error } = await invokeLinkedInAction<ScheduledPostResult>({
+      action: 'publish_now',
+      postId,
+    })
 
     if (error) {
-      throw new Error(error.message)
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(error as { message?: string; context?: unknown }, 'Failed to publish to LinkedIn')
+      throw new Error(msg)
     }
 
     if (!data?.success || !data.result) {

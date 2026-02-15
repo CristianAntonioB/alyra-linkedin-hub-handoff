@@ -26,11 +26,9 @@ A visual content management system for LinkedIn posts, built for Alyra Ventures.
 
 1. Create a new project at [supabase.com](https://supabase.com)
 2. Go to SQL Editor and run the schema from `supabase/schema.sql`
-3. Run feature migrations as needed:
-   - `supabase/phase4-analytics.sql`
-   - `supabase/phase5-features.sql`
-   - `supabase/phase6-security-hardening.sql`
-4. (Optional) Run `supabase/seed.sql` to add sample data
+3. Apply timestamped migrations from `supabase/migrations/` in order
+4. Legacy `supabase/phase*.sql` files are reference/manual-recovery scripts only (see `supabase/README.md`)
+5. (Optional) Run `supabase/seed.sql` to add sample data
 
 ### 2. Configure Environment
 

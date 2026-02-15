@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { FileText, Image, Link2, File, Edit3, Trash2, MoreVertical } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate, cardBase } from '@/lib/utils'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 interface KBItemCardProps {
@@ -58,7 +57,7 @@ export function KBItemCard({ item, onView, onEdit, onDelete }: KBItemCardProps) 
   return (
     <div
       onClick={() => onView(item)}
-      className="bg-white rounded-xl border border-gray-100 shadow-card hover:shadow-card-hover transition-shadow cursor-pointer p-4 flex flex-col gap-3"
+      className={cn(cardBase, 'cursor-pointer p-4 flex flex-col gap-3')}
     >
       {/* Header: badge + actions */}
       <div className="flex items-center justify-between">

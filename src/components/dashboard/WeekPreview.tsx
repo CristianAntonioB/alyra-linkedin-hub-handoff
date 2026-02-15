@@ -68,7 +68,7 @@ export function WeekPreview() {
       <div className={cn(cardBase, 'p-6')}>
         <div className="flex items-center gap-2 mb-4">
           <CalendarDays className="h-5 w-5 text-primary-600" />
-          <h3 className="text-lg font-medium text-gray-900">Week Ahead</h3>
+          <h3 className="text-lg font-semibold tracking-tight text-gray-900">Week Ahead</h3>
         </div>
         <div className="grid grid-cols-7 gap-2">
           {Array.from({ length: 7 }).map((_, i) => (
@@ -88,7 +88,7 @@ export function WeekPreview() {
     <div className={cn(cardBase, 'p-6')}>
       <div className="flex items-center gap-2 mb-4">
         <CalendarDays className="h-5 w-5 text-primary-600" />
-        <h3 className="text-lg font-medium text-gray-900">Week Ahead</h3>
+        <h3 className="text-lg font-semibold tracking-tight text-gray-900">Week Ahead</h3>
       </div>
       <div className="grid grid-cols-7 gap-2">
         {days.map((day) => {
@@ -98,40 +98,46 @@ export function WeekPreview() {
               key={day.dateStr}
               onClick={() => handleDayClick(day.dateStr)}
               className={cn(
-                'flex flex-col items-center rounded-lg py-2 px-1 transition-colors duration-150',
-                'hover:bg-primary-50 cursor-pointer',
+                'flex flex-col items-center rounded-xl py-2.5 px-1.5 transition-all duration-200',
+                'hover:scale-105 cursor-pointer',
                 isToday
-                  ? 'bg-primary-50 ring-1 ring-primary-200'
-                  : 'bg-gray-50'
+                  ? 'bg-gradient-brand text-white shadow-glow-brand'
+                  : day.posts.length > 0
+                    ? 'bg-white/80 border border-primary-100/50 hover:border-primary-200'
+                    : 'bg-gray-50/80 hover:bg-white/60'
               )}
             >
               <span className={cn(
-                'text-[10px] font-medium uppercase tracking-wide',
-                isToday ? 'text-primary-700' : 'text-gray-400'
+                'text-[10px] font-semibold uppercase tracking-wider',
+                isToday ? 'text-white/80' : 'text-gray-400'
               )}>
                 {format(day.date, 'EEE')}
               </span>
               <span className={cn(
-                'text-sm font-semibold mt-0.5',
-                isToday ? 'text-primary-700' : 'text-gray-700'
+                'text-sm font-bold mt-0.5',
+                isToday ? 'text-white' : 'text-gray-700'
               )}>
                 {format(day.date, 'd')}
               </span>
-              <div className="mt-2 min-h-[20px] flex flex-wrap gap-1 justify-center">
+              <div className="mt-2 min-h-[20px] flex flex-wrap gap-1.5 justify-center">
                 {day.posts.length === 0 ? (
-                  <span className="text-[10px] text-gray-300">—</span>
+                  <span className={cn('text-[10px]', isToday ? 'text-white/40' : 'text-gray-300')}>—</span>
                 ) : (
                   day.posts.map((p, i) => (
                     <span
                       key={i}
-                      className={cn('w-2 h-2 rounded-full', statusDotColors[p.status])}
+                      className={cn(
+                        'w-2.5 h-2.5 rounded-full ring-2',
+                        isToday ? 'ring-white/30' : 'ring-white',
+                        statusDotColors[p.status]
+                      )}
                       title={p.status}
                     />
                   ))
                 )}
               </div>
               {day.posts.length > 0 && (
-                <span className="text-[10px] text-gray-500 mt-1">
+                <span className={cn('text-[10px] mt-1', isToday ? 'text-white/70' : 'text-gray-500')}>
                   {day.posts.length}
                 </span>
               )}

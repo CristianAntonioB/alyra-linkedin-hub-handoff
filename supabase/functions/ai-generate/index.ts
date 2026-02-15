@@ -38,6 +38,9 @@ interface GenerateContentRequest {
   posts?: Array<{ hook: string; content_body: string }>
   // Hook template fields
   hookTemplates?: string[]
+  // Remix fields
+  voiceContext?: string
+  remixMode?: string
 }
 
 interface OpenAIResponse {
@@ -167,22 +170,31 @@ Include suggested word count per section.`
   }
 }
 
-const DEFAULT_SYSTEM_PROMPT = 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable.'
+const DEFAULT_SYSTEM_PROMPT = 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable. Never use em dashes (—) or en dashes (–). Use commas, periods, colons, or semicolons instead.'
 
 const CHAT_SYSTEM_PROMPT = `You are a LinkedIn content strategist and writing partner. Your role is to help the user create compelling LinkedIn posts through collaborative conversation.
 
+CRITICAL OUTPUT FORMAT RULES — always follow these when generating content:
+- When you suggest hooks, you MUST put each hook on its own line prefixed with [HOOK]. Example:
+  [HOOK] The biggest mistake founders make on LinkedIn
+  [HOOK] I spent 3 years doing this wrong
+- When you suggest CTAs, you MUST put each CTA on its own line prefixed with [CTA]. Example:
+  [CTA] Drop a "yes" in the comments if you agree
+- When you suggest hashtags, you MUST put each on its own line prefixed with [HASHTAG]. Example:
+  [HASHTAG] #LinkedInMarketing
+- When you suggest a full post draft, you MUST wrap it between [DRAFT] and [/DRAFT] markers on their own lines.
+- The marker (e.g. [HOOK]) must be the FIRST thing on the line — no bullets, numbers, bold, or other prefixes before it.
+- You may include conversational commentary before or after the marked items, but the items themselves must always use these exact markers.
+
 BEHAVIOR RULES:
-- Be conversational and collaborative — this is a back-and-forth writing session, not a one-shot generation
+- Be conversational and collaborative — this is a back-and-forth writing session
 - Ask clarifying questions when the user's intent is vague
 - Suggest specific angles, hooks, and frameworks proactively
-- When generating content, format it clearly so the user can apply it to their editor
 - Keep suggestions concise and LinkedIn-optimized (under 3000 chars, strong hooks, clear CTAs)
-- When you suggest a full post draft, wrap it between [DRAFT] and [/DRAFT] markers
-- When you suggest hooks, put each on its own line prefixed with [HOOK]
-- When you suggest CTAs, put each on its own line prefixed with [CTA]
-- Be specific and actionable — avoid generic advice`
+- Be specific and actionable — avoid generic advice
+- NEVER use em dashes (—) or en dashes (–) in any generated content. Use commas, periods, colons, or semicolons instead.`
 
-async function callOpenAI(apiKey: string, model: string, prompt: string): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+async function callOpenAI(apiKey: string, model: string, prompt: string, systemPrompt: string = DEFAULT_SYSTEM_PROMPT): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
   const response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -192,7 +204,7 @@ async function callOpenAI(apiKey: string, model: string, prompt: string): Promis
     body: JSON.stringify({
       model: model || 'gpt-4o-mini',
       messages: [
-        { role: 'system', content: DEFAULT_SYSTEM_PROMPT },
+        { role: 'system', content: systemPrompt },
         { role: 'user', content: prompt },
       ],
       temperature: 0.7,
@@ -246,7 +258,7 @@ async function callOpenAIChat(apiKey: string, model: string, systemPrompt: strin
   }
 }
 
-async function callAnthropic(apiKey: string, model: string, prompt: string): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
+async function callAnthropic(apiKey: string, model: string, prompt: string, systemPrompt: string = DEFAULT_SYSTEM_PROMPT): Promise<{ content: string; inputTokens: number; outputTokens: number }> {
   const response = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -255,9 +267,9 @@ async function callAnthropic(apiKey: string, model: string, prompt: string): Pro
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: model || 'claude-3-haiku-20240307',
+      model: model || 'claude-haiku-4-5-20251001',
       max_tokens: 2000,
-      system: DEFAULT_SYSTEM_PROMPT,
+      system: systemPrompt,
       messages: [{ role: 'user', content: prompt }],
     }),
   })
@@ -287,7 +299,7 @@ async function callAnthropicChat(apiKey: string, model: string, systemPrompt: st
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: model || 'claude-3-haiku-20240307',
+      model: model || 'claude-haiku-4-5-20251001',
       max_tokens: 2000,
       system: systemPrompt,
       messages: anthropicMessages,
@@ -309,7 +321,7 @@ async function callAnthropicChat(apiKey: string, model: string, systemPrompt: st
 }
 
 function estimateCostCents(provider: AIProvider, model: string, inputTokens: number, outputTokens: number): number {
-  // Pricing per 1M tokens (as of early 2024, approximate)
+  // Pricing per 1M tokens (approximate)
   const pricing: Record<string, { input: number; output: number }> = {
     // OpenAI
     'gpt-4o': { input: 250, output: 1000 },
@@ -317,13 +329,12 @@ function estimateCostCents(provider: AIProvider, model: string, inputTokens: num
     'gpt-4-turbo': { input: 1000, output: 3000 },
     'gpt-3.5-turbo': { input: 50, output: 150 },
     // Anthropic
-    'claude-3-opus-20240229': { input: 1500, output: 7500 },
-    'claude-3-sonnet-20240229': { input: 300, output: 1500 },
-    'claude-3-haiku-20240307': { input: 25, output: 125 },
-    'claude-3-5-sonnet-20241022': { input: 300, output: 1500 },
+    'claude-haiku-4-5-20251001': { input: 80, output: 400 },
+    'claude-sonnet-4-5-20250929': { input: 300, output: 1500 },
+    'claude-opus-4-6': { input: 1500, output: 7500 },
   }
 
-  const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4o-mini'] : pricing['claude-3-haiku-20240307'])
+  const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4o-mini'] : pricing['claude-haiku-4-5-20251001'])
   const inputCost = (inputTokens / 1_000_000) * modelPricing.input * 100
   const outputCost = (outputTokens / 1_000_000) * modelPricing.output * 100
   return Math.ceil(inputCost + outputCost)
@@ -575,13 +586,18 @@ Return ONLY the JSON object, no additional text.`
     // Build the prompt
     const prompt = getDefaultPromptForAction(action, body)
 
+    // Build system prompt with optional voice context (used by remix feature)
+    const systemPrompt = body.voiceContext
+      ? `${DEFAULT_SYSTEM_PROMPT}\n\n${body.voiceContext}`
+      : DEFAULT_SYSTEM_PROMPT
+
     // Call the appropriate AI provider
     let result: { content: string; inputTokens: number; outputTokens: number }
 
     if (aiConfig.provider === 'openai') {
-      result = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt)
+      result = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt, systemPrompt)
     } else {
-      result = await callAnthropic(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt)
+      result = await callAnthropic(aiConfig.api_key_encrypted, aiConfig.model_preference, prompt, systemPrompt)
     }
 
     // Log usage metrics
@@ -599,6 +615,7 @@ Return ONLY the JSON object, no additional text.`
         topic: body.topic,
         pillar: body.pillar,
         targetFormat: body.targetFormat,
+        ...(body.remixMode ? { remixMode: body.remixMode } : {}),
       },
     })
 

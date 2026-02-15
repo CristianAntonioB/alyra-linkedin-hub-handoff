@@ -68,16 +68,20 @@ export function NotificationPanel() {
     <div ref={panelRef} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative p-2 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100"
+        className="relative p-1.5 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100/80 transition-colors duration-150"
       >
-        <Bell className="h-5 w-5" />
+        <Bell className="h-[18px] w-[18px]" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full" />
+          <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center
+                           h-4 min-w-[16px] px-1 text-[10px] font-semibold text-white
+                           bg-red-500 rounded-full ring-2 ring-white animate-scale-in">
+            {unreadCount > 9 ? '9+' : unreadCount}
+          </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-200 rounded-xl shadow-lg z-50">
+        <div className="absolute right-0 top-full mt-2 w-80 bg-white border border-gray-100 rounded-2xl shadow-card-elevated z-50">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
             <h3 className="text-sm font-semibold text-gray-900">

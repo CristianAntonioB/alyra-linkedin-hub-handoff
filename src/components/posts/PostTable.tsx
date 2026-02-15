@@ -22,14 +22,14 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
   const allSelected = hasBulk && posts.length > 0 && selectedIds!.size === posts.length
   const navigate = useNavigate()
   const [sortField, setSortField] = useState<SortField>('post_date')
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
       setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'))
     } else {
       setSortField(field)
-      setSortDirection('asc')
+      setSortDirection('desc')
     }
   }
 
@@ -230,7 +230,7 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
                           className="p-1 text-gray-400 hover:text-primary-600 rounded transition-colors duration-200"
-                          title="Open draft"
+                          title="View inspiration"
                         >
                           <ExternalLink className="h-4 w-4" />
                         </a>

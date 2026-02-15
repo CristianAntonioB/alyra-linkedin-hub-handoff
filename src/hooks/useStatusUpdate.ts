@@ -1,6 +1,9 @@
 import { supabase } from '@/lib/supabase'
 import type { Database, PostStatus } from '@/lib/types'
 
+const STATUS_UPDATE_TIMEOUT_MS = 15000
+const STATUS_HISTORY_TIMEOUT_MS = 10000
+
 interface StatusUpdateOptions {
   postId: string
   currentStatus: PostStatus
@@ -15,6 +18,12 @@ interface StatusUpdateOptions {
 
 type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
 type StatusHistoryInsertPayload = Database['public']['Tables']['status_history']['Insert']
+
+function timeoutAfter(ms: number, message: string): Promise<never> {
+  return new Promise((_, reject) => {
+    setTimeout(() => reject(new Error(message)), ms)
+  })
+}
 
 export async function updatePostStatus({
   postId,
@@ -50,12 +59,17 @@ export async function updatePostStatus({
     updateData.notes = notes
   }
 
-  const { data, error } = await supabase
+  const statusUpdateRequest = supabase
     .from('posts')
     .update(updateData)
     .eq('id', postId)
     .select()
     .single()
+  const statusUpdateTimeout = timeoutAfter(
+    STATUS_UPDATE_TIMEOUT_MS,
+    'Status update timed out. Please try again.'
+  )
+  const { data, error } = await Promise.race([statusUpdateRequest, statusUpdateTimeout])
 
   if (error) {
     onRevert?.(currentStatus)
@@ -71,8 +85,17 @@ export async function updatePostStatus({
     notes: notes || null,
   }
 
-  const { error: historyError } = await supabase.from('status_history').insert(statusEntry)
-  if (historyError) {
+  try {
+    const historyInsertRequest = supabase.from('status_history').insert(statusEntry)
+    const historyInsertTimeout = timeoutAfter(
+      STATUS_HISTORY_TIMEOUT_MS,
+      'Status history logging timed out.'
+    )
+    const { error: historyError } = await Promise.race([historyInsertRequest, historyInsertTimeout])
+    if (historyError) {
+      console.error('Failed to log status history:', historyError)
+    }
+  } catch (historyError) {
     console.error('Failed to log status history:', historyError)
   }
 

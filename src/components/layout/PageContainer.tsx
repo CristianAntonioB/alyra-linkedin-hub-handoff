@@ -12,7 +12,7 @@ export function PageContainer({ title, subtitle, actions, children }: PageContai
   return (
     <div className="flex-1 flex flex-col min-h-screen">
       <Header title={title} subtitle={subtitle} actions={actions} />
-      <main className="flex-1 p-6 overflow-auto">
+      <main className="flex-1 p-6 overflow-auto scroll-smooth">
         <div className="max-w-7xl mx-auto">
           {children}
         </div>

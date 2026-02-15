@@ -13,6 +13,7 @@ import {
   sendChatMessage as sendChatMessageService,
   loadChatHistory,
   saveChatMessage,
+  deleteChatMessage,
   type ChatContext,
 } from '@/services/ai/chatService'
 import { getVoiceProfile } from '@/services/ai/voiceService'
@@ -40,6 +41,7 @@ export interface UseAIChatReturn {
     existingHook?: string
     existingContent?: string
   }) => Promise<void>
+  deleteMessage: (messageId: string) => void
   clearChat: () => void
   clearError: () => void
 }
@@ -53,6 +55,8 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
   const { isConfigured } = useAIConfig()
 
   const [messages, setMessages] = useState<AIChatMessage[]>([])
+  const messagesRef = useRef<AIChatMessage[]>([])
+  messagesRef.current = messages
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [selectedKBItems, setSelectedKBItems] = useState<KnowledgeBaseItem[]>([])
@@ -118,18 +122,14 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
         return
       }
 
-      // Prepare the user message
-      const userContent = quickAction
-        ? `${quickAction}: ${content}`
-        : content
-
       // Save user message to DB
       const userMsg = await saveChatMessage(
         profile.id,
         sessionId,
         postId || null,
         'user',
-        userContent
+        content,
+        quickAction ? { quickActionId: quickAction } : undefined
       )
 
       if (userMsg) {
@@ -142,8 +142,8 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
       try {
         // Build the full messages array for the API
         const allMessages = [
-          ...messages.map(m => ({ role: m.role, content: m.content })),
-          { role: 'user' as const, content: userContent },
+          ...messagesRef.current.map(m => ({ role: m.role, content: m.content })),
+          { role: 'user' as const, content },
         ]
 
         // Build context from whatever the caller provides
@@ -168,13 +168,14 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
           chatContext
         )
 
-        // Save assistant message to DB
+        // Save assistant message to DB (carry quickActionId so ChatBubble knows expected format)
         const assistantMsg = await saveChatMessage(
           profile.id,
           sessionId,
           postId || null,
           'assistant',
-          result.content
+          result.content,
+          quickAction ? { quickActionId: quickAction } : undefined
         )
 
         if (assistantMsg) {
@@ -186,8 +187,31 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
         setIsLoading(false)
       }
     },
-    [profile?.id, isConfigured, sessionId, postId, messages, selectedKBItems, voiceProfile]
+    [profile?.id, isConfigured, sessionId, postId, selectedKBItems, voiceProfile]
   )
+
+  // ------------------------------------------
+  // Delete individual message(s)
+  // ------------------------------------------
+  const deleteMessage = useCallback((messageId: string) => {
+    setMessages(prev => {
+      const idx = prev.findIndex(m => m.id === messageId)
+      if (idx === -1) return prev
+
+      const msg = prev[idx]
+      const idsToRemove = [msg.id]
+
+      // If deleting a user message, also remove the next assistant response
+      if (msg.role === 'user' && idx + 1 < prev.length && prev[idx + 1].role === 'assistant') {
+        idsToRemove.push(prev[idx + 1].id)
+      }
+
+      // Fire-and-forget DB deletes
+      idsToRemove.forEach(id => deleteChatMessage(id))
+
+      return prev.filter(m => !idsToRemove.includes(m.id))
+    })
+  }, [])
 
   // ------------------------------------------
   // Clear / Reset
@@ -209,6 +233,7 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
     selectedKBItems,
     setSelectedKBItems,
     sendMessage,
+    deleteMessage,
     clearChat,
     clearError,
   }

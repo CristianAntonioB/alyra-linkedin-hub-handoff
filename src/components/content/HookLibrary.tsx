@@ -15,9 +15,13 @@ interface HookLibraryProps {
 
 const categoryLabels: Record<string, string> = {
   contrarian: 'Contrarian',
+  creative: 'Creative',
   story: 'Story',
   statistic: 'Statistic',
   question: 'Question',
+  success: 'Success',
+  viral: 'Viral',
+  vulnerability: 'Vulnerability',
   bold_claim: 'Bold Claim',
   list: 'List',
   confession: 'Confession',
@@ -28,9 +32,13 @@ const categoryLabels: Record<string, string> = {
 
 const categoryColors: Record<string, string> = {
   contrarian: 'bg-red-100 text-red-700',
+  creative: 'bg-fuchsia-100 text-fuchsia-700',
   story: 'bg-blue-100 text-blue-700',
   statistic: 'bg-green-100 text-green-700',
   question: 'bg-purple-100 text-purple-700',
+  success: 'bg-emerald-100 text-emerald-700',
+  viral: 'bg-rose-100 text-rose-700',
+  vulnerability: 'bg-violet-100 text-violet-700',
   bold_claim: 'bg-orange-100 text-orange-700',
   list: 'bg-teal-100 text-teal-700',
   confession: 'bg-pink-100 text-pink-700',
@@ -82,7 +90,7 @@ export function HookLibrary({ onSelect }: HookLibraryProps) {
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search hooks..."
-            className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            className="w-full pl-10 pr-4 py-2.5 bg-white/80 backdrop-blur-sm border border-white/60 rounded-xl shadow-sm focus:ring-2 focus:ring-primary/20 focus:border-primary focus:shadow-glow-brand transition-all duration-200"
           />
         </div>
       </div>
@@ -91,9 +99,9 @@ export function HookLibrary({ onSelect }: HookLibraryProps) {
       <div className="flex gap-2 flex-wrap">
         <button
           onClick={() => setSelectedCategory(null)}
-          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
             selectedCategory === null
-              ? 'bg-primary text-white'
+              ? 'bg-gradient-brand text-white shadow-sm'
               : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
           }`}
         >
@@ -103,9 +111,9 @@ export function HookLibrary({ onSelect }: HookLibraryProps) {
           <button
             key={category}
             onClick={() => setSelectedCategory(category)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
               selectedCategory === category
-                ? 'bg-primary text-white'
+                ? 'bg-gradient-brand text-white shadow-sm'
                 : `${categoryColors[category] || 'bg-gray-100 text-gray-600'} hover:opacity-80`
             }`}
           >
@@ -152,17 +160,18 @@ function HookCard({
   onCopy: () => void
   onSelect?: () => void
 }) {
+  const cat = template.category.toLowerCase()
   return (
-    <div className="p-4 bg-white rounded-lg border border-gray-200 hover:border-gray-300 transition-colors">
+    <div className="p-4 bg-white/80 backdrop-blur-sm rounded-xl border border-white/60 shadow-card hover:shadow-card-hover hover:border-gray-200/80 transition-all duration-300">
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1 min-w-0">
           {/* Category badge */}
           <span
-            className={`inline-block px-2 py-0.5 rounded text-xs font-medium mb-2 ${
-              categoryColors[template.category] || 'bg-gray-100 text-gray-600'
+            className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium mb-2 ${
+              categoryColors[cat] || 'bg-gray-100 text-gray-600'
             }`}
           >
-            {categoryLabels[template.category] || template.category}
+            {categoryLabels[cat] || template.category}
           </span>
 
           {/* Template text */}
@@ -201,7 +210,7 @@ function HookCard({
           {onSelect && (
             <button
               onClick={onSelect}
-              className="px-3 py-1.5 bg-primary text-white text-sm rounded-lg hover:bg-primary/90 transition-colors"
+              className="px-3 py-1.5 text-sm font-medium text-white bg-gradient-brand rounded-lg shadow-sm hover:shadow-glow-brand hover:opacity-90 transition-all duration-200"
             >
               Use
             </button>

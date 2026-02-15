@@ -1,9 +1,13 @@
 import { spawnSync } from 'node:child_process'
+import { readdirSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 
-const edgeEntryPoints = [
-  'supabase/functions/linkedin-auth/index.ts',
-  'supabase/functions/linkedin-actions/index.ts',
-]
+const functionsDir = 'supabase/functions'
+const edgeEntryPoints = readdirSync(functionsDir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_') && !entry.name.startsWith('.'))
+  .map((entry) => join(functionsDir, entry.name, 'index.ts').replaceAll('\\', '/'))
+  .filter((entryPoint) => existsSync(entryPoint))
+  .sort()
 
 const denoCandidates = [
   'deno',

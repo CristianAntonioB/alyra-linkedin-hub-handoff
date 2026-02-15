@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- Phase 5: LinkedIn Direct Integration, Lead Tracking, AI Infrastructure, Repurpose Engine
 -- Run this in your Supabase SQL Editor after schema.sql and phase4-analytics.sql
 

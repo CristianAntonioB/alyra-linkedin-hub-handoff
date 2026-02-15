@@ -30,10 +30,13 @@ This guide explains how to configure LinkedIn OAuth for the Alyra LinkedIn Marke
 ### Request Product Access
 
 In the **Products** tab, request access to:
-- **Share on LinkedIn** (required for posting)
-- **Sign In with LinkedIn using OpenID Connect** (required for auth)
+- **Share on LinkedIn** (required for posting) — grants `w_member_social`
+- **Sign In with LinkedIn using OpenID Connect** (required for auth) — grants `openid`, `profile`, `email`
 
 Wait for approval (usually instant for OpenID, may take 1-2 days for Share).
+
+> **Note:** The "Community Management API" product is NOT required. It provides
+> the `r_member_social` scope for reading member posts, which this app does not need.
 
 ---
 
@@ -168,6 +171,13 @@ SELECT cron.unschedule('linkedin-scheduled-publisher');
 
 ## Troubleshooting
 
+### "Bummer, something went wrong" on LinkedIn authorization page
+- LinkedIn is rejecting the OAuth request before the user can authorize
+- Go to your LinkedIn Developer Portal → your app → **Products** tab
+- Verify that **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect** are both approved
+- If "Share on LinkedIn" shows "Review in progress", wait for approval (1-2 days)
+- Check the **Auth** tab → **OAuth 2.0 settings** → Redirect URLs include your exact redirect URI
+
 ### "No team LinkedIn connection found"
 - Ensure an admin/founder has connected a LinkedIn account in Settings
 - Check that `is_team_connection` is `true` in the `linkedin_connections` table
@@ -193,12 +203,15 @@ SELECT cron.unschedule('linkedin-scheduled-publisher');
 ## Required Scopes
 
 The LinkedIn app requires these OAuth scopes:
-- `r_member_social` - Read member posts
-- `w_member_social` - Write/create posts
-- `openid` - OpenID Connect authentication
-- `profile` - Basic profile info
+- `w_member_social` - Write/create posts (from "Share on LinkedIn" product)
+- `openid` - OpenID Connect authentication (from "Sign In with LinkedIn" product)
+- `profile` - Basic profile info (from "Sign In with LinkedIn" product)
 
 These are automatically requested during the OAuth flow.
+
+> **Note:** `r_member_social` is intentionally NOT requested. It requires the restricted
+> "Community Management API" product. Analytics sync uses post URNs stored in the database
+> and works with `w_member_social` alone.
 
 ---
 

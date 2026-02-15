@@ -2,7 +2,7 @@ import { Calendar, AlertTriangle, CheckCircle } from 'lucide-react'
 import { PillarBadge } from '@/components/posts/PillarBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { RoleBadge } from '@/components/common/RoleBadge'
-import { formatDate, isAtRisk, truncate, statusAccentColors } from '@/lib/utils'
+import { formatDate, isAtRisk, truncate, statusAccentColors, cn, cardBase } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface KanbanCardProps {
@@ -21,7 +21,7 @@ export function KanbanCard({ post, onClick }: KanbanCardProps) {
   return (
     <div
       onClick={handleClick}
-      className="block bg-white rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all duration-200 hover:border-gray-200 group cursor-pointer"
+      className={cn(cardBase, 'block group cursor-pointer')}
     >
       <div className="flex">
         <div

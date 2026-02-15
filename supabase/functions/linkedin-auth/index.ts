@@ -29,6 +29,14 @@ interface LinkedInConnectionSafe {
   updated_at: string
 }
 
+interface LinkedInConnectionAuthRow {
+  id: string
+  profile_id: string
+  refresh_token: string | null
+  scopes: string[] | null
+  is_team_connection: boolean
+}
+
 function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -39,7 +47,26 @@ function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders
   })
 }
 
-type SupabaseAdminClient = ReturnType<typeof createClient>
+// Keep edge-function client permissive because Deno check resolves esm.sh generics
+// without repository DB type context, which causes false-positive "never" inferences.
+type SupabaseAdminClient = any
+
+function canManageTeamConnections(role: string | null): boolean {
+  return role === 'admin' || role === 'founder'
+}
+
+async function getRequesterRole(
+  profileId: string,
+  supabaseAdmin: SupabaseAdminClient
+): Promise<string | null> {
+  const { data } = await supabaseAdmin
+    .from('profiles')
+    .select('role')
+    .eq('id', profileId)
+    .maybeSingle()
+
+  return typeof data?.role === 'string' ? data.role : null
+}
 
 async function getLinkedInConfig(supabaseAdmin?: SupabaseAdminClient) {
   // Try database-stored credentials first
@@ -176,6 +203,7 @@ serve(async (req) => {
     }
 
     const profileId = userData.user.id
+    const requesterRole = await getRequesterRole(profileId, supabaseAdmin)
 
     // Rate limiting
     const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['linkedin-auth'])
@@ -196,6 +224,9 @@ serve(async (req) => {
 
       if (!code) {
         return jsonResponse(400, { success: false, error: 'Missing authorization code.' }, corsHeaders)
+      }
+      if (isTeamConnection && !canManageTeamConnections(requesterRole)) {
+        return jsonResponse(403, { success: false, error: 'Only admins/founders can manage team connections.' }, corsHeaders)
       }
 
       const tokens = await exchangeCode(code, supabaseAdmin)
@@ -255,15 +286,44 @@ serve(async (req) => {
 
     if (action === 'refresh_token') {
       const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
+      let existingConnection: LinkedInConnectionAuthRow | null = null
 
-      // If connectionId provided, refresh that specific connection; otherwise use user's connection
-      const query = connectionId
-        ? supabaseAdmin.from('linkedin_connections').select('id, profile_id, refresh_token, scopes').eq('id', connectionId)
-        : supabaseAdmin.from('linkedin_connections').select('id, profile_id, refresh_token, scopes').eq('profile_id', profileId).eq('is_active', true)
+      if (connectionId) {
+        const { data: targetConnection, error: targetError } = await supabaseAdmin
+          .from('linkedin_connections')
+          .select('id, profile_id, refresh_token, scopes, is_team_connection')
+          .eq('id', connectionId)
+          .maybeSingle()
 
-      const { data: existingConnection, error: connectionError } = await query.single()
+        if (targetError || !targetConnection) {
+          return jsonResponse(404, { success: false, error: 'No active LinkedIn connection found.' }, corsHeaders)
+        }
 
-      if (connectionError || !existingConnection) {
+        if (targetConnection.is_team_connection) {
+          if (!canManageTeamConnections(requesterRole)) {
+            return jsonResponse(403, { success: false, error: 'Only admins/founders can refresh team connections.' }, corsHeaders)
+          }
+        } else if (targetConnection.profile_id !== profileId) {
+          return jsonResponse(403, { success: false, error: 'Access denied for this connection.' }, corsHeaders)
+        }
+
+        existingConnection = targetConnection as LinkedInConnectionAuthRow
+      } else {
+        const { data: ownConnection, error: ownError } = await supabaseAdmin
+          .from('linkedin_connections')
+          .select('id, profile_id, refresh_token, scopes, is_team_connection')
+          .eq('profile_id', profileId)
+          .eq('is_active', true)
+          .single()
+
+        if (ownError || !ownConnection) {
+          return jsonResponse(404, { success: false, error: 'No active LinkedIn connection found.' }, corsHeaders)
+        }
+
+        existingConnection = ownConnection as LinkedInConnectionAuthRow
+      }
+
+      if (!existingConnection) {
         return jsonResponse(404, { success: false, error: 'No active LinkedIn connection found.' }, corsHeaders)
       }
 
@@ -304,11 +364,42 @@ serve(async (req) => {
       const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
 
       // If connectionId provided, disconnect that specific connection
-      const query = connectionId
-        ? supabaseAdmin.from('linkedin_connections').delete().eq('id', connectionId)
-        : supabaseAdmin.from('linkedin_connections').delete().eq('profile_id', profileId).eq('is_team_connection', false)
+      if (connectionId) {
+        const { data: targetConnection, error: targetError } = await supabaseAdmin
+          .from('linkedin_connections')
+          .select('id, profile_id, is_team_connection')
+          .eq('id', connectionId)
+          .maybeSingle()
 
-      const { error: deleteError } = await query
+        if (targetError || !targetConnection) {
+          return jsonResponse(404, { success: false, error: 'Connection not found.' }, corsHeaders)
+        }
+
+        if (targetConnection.is_team_connection) {
+          if (!canManageTeamConnections(requesterRole)) {
+            return jsonResponse(403, { success: false, error: 'Only admins/founders can disconnect team connections.' }, corsHeaders)
+          }
+        } else if (targetConnection.profile_id !== profileId) {
+          return jsonResponse(403, { success: false, error: 'Access denied for this connection.' }, corsHeaders)
+        }
+
+        const { error: deleteError } = await supabaseAdmin
+          .from('linkedin_connections')
+          .delete()
+          .eq('id', connectionId)
+
+        if (deleteError) {
+          return jsonResponse(500, { success: false, error: deleteError.message }, corsHeaders)
+        }
+
+        return jsonResponse(200, { success: true }, corsHeaders)
+      }
+
+      const { error: deleteError } = await supabaseAdmin
+        .from('linkedin_connections')
+        .delete()
+        .eq('profile_id', profileId)
+        .eq('is_team_connection', false)
 
       if (deleteError) {
         return jsonResponse(500, { success: false, error: deleteError.message }, corsHeaders)
@@ -336,6 +427,10 @@ serve(async (req) => {
     }
 
     if (action === 'set_team_connection') {
+      if (!canManageTeamConnections(requesterRole)) {
+        return jsonResponse(403, { success: false, error: 'Only admins/founders can manage team connections.' }, corsHeaders)
+      }
+
       const connectionId = typeof body.connectionId === 'string' ? body.connectionId : null
       const isTeamConnection = body.isTeamConnection === true
 

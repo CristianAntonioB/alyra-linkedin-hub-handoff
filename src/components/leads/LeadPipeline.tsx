@@ -11,6 +11,7 @@ import type { ConversationWithDetails, ConversationStage } from '@/lib/types'
 
 interface LeadPipelineProps {
   conversations: ConversationWithDetails[]
+  visibleStages?: ConversationStage[] | null
   onCardClick?: (conversation: ConversationWithDetails) => void
   onAddClick?: (stage: ConversationStage) => void
 }
@@ -24,7 +25,7 @@ const stages: { key: ConversationStage; label: string; color: string }[] = [
   { key: 'closed_lost', label: 'Lost', color: 'bg-gray-400' },
 ]
 
-export function LeadPipeline({ conversations, onCardClick, onAddClick }: LeadPipelineProps) {
+export function LeadPipeline({ conversations, visibleStages, onCardClick, onAddClick }: LeadPipelineProps) {
   // Group conversations by stage
   const groupedConversations = useMemo(() => {
     const groups: Record<ConversationStage, ConversationWithDetails[]> = {
@@ -43,9 +44,13 @@ export function LeadPipeline({ conversations, onCardClick, onAddClick }: LeadPip
     return groups
   }, [conversations])
 
+  const filteredStages = visibleStages
+    ? stages.filter(s => visibleStages.includes(s.key))
+    : stages
+
   return (
     <div className="flex gap-4 overflow-x-auto pb-4 -mx-6 px-6">
-      {stages.map(stage => (
+      {filteredStages.map(stage => (
         <div
           key={stage.key}
           className="flex-shrink-0 w-72 bg-gray-50 rounded-xl border border-gray-200"

@@ -10,6 +10,9 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/hooks/useAuth'
+import { useAIConfig } from '@/hooks/useAI'
+import { generateHashtagSuggestions } from '@/services/ai/aiService'
 
 // LinkedIn recommends 3-5 hashtags per post
 const LINKEDIN_RECOMMENDED_MIN = 3
@@ -183,4 +186,53 @@ export function useHashtagSuggestions(content: string, maxSuggestions = 10) {
 export function formatHashtagForInsertion(tag: string): string {
   const cleanTag = tag.startsWith('#') ? tag.slice(1) : tag
   return `#${cleanTag}`
+}
+
+/**
+ * Hook for AI-powered hashtag suggestions based on post content
+ */
+export function useAIHashtagSuggestions() {
+  const { profile } = useAuth()
+  const { isConfigured, loading: configLoading } = useAIConfig()
+
+  const [aiSuggestions, setAISuggestions] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const generate = useCallback(async (params: {
+    hook: string
+    content: string
+    topic?: string
+    pillarName?: string
+  }) => {
+    if (!profile?.id || !isConfigured) return
+
+    setLoading(true)
+    setError(null)
+
+    try {
+      const result = await generateHashtagSuggestions(profile.id, params)
+      if (result) {
+        setAISuggestions(result.items)
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate hashtag suggestions')
+    } finally {
+      setLoading(false)
+    }
+  }, [profile?.id, isConfigured])
+
+  const clear = useCallback(() => {
+    setAISuggestions([])
+    setError(null)
+  }, [])
+
+  return {
+    aiSuggestions,
+    loading,
+    error,
+    generate,
+    clear,
+    isAIAvailable: !configLoading && isConfigured,
+  }
 }

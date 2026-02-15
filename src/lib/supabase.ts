@@ -18,7 +18,7 @@ export const isMissingEnvVars = !supabaseUrl || !supabaseAnonKey
 // Export the URL for debugging in UI
 export const supabaseUrlForDebug = supabaseUrl || 'MISSING'
 
-// Create client with lock disabled to prevent hanging
+// Use Supabase's built-in auth lock handling to avoid refresh races.
 export const supabase: SupabaseClient<Database> = createClient<Database>(
   supabaseUrl || 'https://placeholder.supabase.co',
   supabaseAnonKey || 'placeholder-key',
@@ -28,12 +28,6 @@ export const supabase: SupabaseClient<Database> = createClient<Database>(
       autoRefreshToken: true,
       detectSessionInUrl: true,
       flowType: 'implicit',
-      // Disable lock to prevent hanging on getSession()
-      lock: async <R>(_name: string, _acquireTimeout: number, fn: () => Promise<R>): Promise<R> => {
-        // No-op lock implementation - just run the function immediately
-        return fn()
-      },
-      storageKey: 'supabase-auth',
     }
   }
 )

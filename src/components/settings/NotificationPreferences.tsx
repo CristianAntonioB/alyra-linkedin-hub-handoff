@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Bell, BellOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { cn, cardBase } from '@/lib/utils'
 import type { NotificationPrefs, NotificationType } from '@/lib/types'
 
 type NotifToggle = {
@@ -105,10 +106,11 @@ export function NotificationPreferences({ userId, prefs, onUpdate }: Props) {
   }
 
   return (
-    <section className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+    <section className={cn(cardBase, 'p-6')}>
       <div className="flex items-center gap-3 mb-6">
-        <div className="p-2 bg-primary/10 rounded-lg">
-          <Bell className="h-5 w-5 text-primary" />
+        <div className="h-10 w-1 rounded-full bg-gradient-to-b from-primary-500 to-primary-700" />
+        <div className="p-2 bg-primary-50 rounded-lg">
+          <Bell className="h-5 w-5 text-primary-600" />
         </div>
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-gray-900">Notification Preferences</h2>

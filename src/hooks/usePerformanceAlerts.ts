@@ -68,32 +68,42 @@ async function checkPerformanceMilestones(userId: string) {
 
   if (!posts?.length) return
 
-  for (const post of posts) {
-    const analytics = Array.isArray(post.analytics) ? post.analytics[0] : post.analytics
-    if (!analytics?.engagement_rate) continue
+  // Filter to posts with good/excellent engagement
+  const candidates = posts
+    .map((post) => {
+      const analytics = Array.isArray(post.analytics) ? post.analytics[0] : post.analytics
+      if (!analytics?.engagement_rate) return null
+      const rate = analytics.engagement_rate
+      const tier = getPerformanceTier(rate)
+      if (tier !== 'excellent' && tier !== 'good') return null
+      return { ...post, rate, tier }
+    })
+    .filter(Boolean) as { id: string; topic: string; rate: number; tier: string }[]
 
-    const rate = analytics.engagement_rate
-    const tier = getPerformanceTier(rate)
-    if (tier !== 'excellent' && tier !== 'good') continue
+  if (!candidates.length) return
 
-    // Check for existing notification
-    const { data: existing } = await supabase
-      .from('notifications')
-      .select('id')
-      .eq('type', 'performance_milestone')
-      .eq('entity_id', post.id)
-      .limit(1)
+  // Batch check: single query for all existing notifications
+  const candidateIds = candidates.map((p) => p.id)
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('entity_id')
+    .eq('type', 'performance_milestone')
+    .in('entity_id', candidateIds)
 
-    if (existing && existing.length > 0) continue
+  const alreadyNotified = new Set((existing ?? []).map((n) => n.entity_id))
 
-    const tierLabel = tier === 'excellent' ? 'Excellent' : 'Good'
-    await supabase.from('notifications').insert({
+  const toInsert = candidates
+    .filter((p) => !alreadyNotified.has(p.id))
+    .map((p) => ({
       recipient_id: userId,
       type: 'performance_milestone' as const,
       entity_type: 'post' as const,
-      entity_id: post.id,
-      message: `"${post.topic}" reached ${tierLabel} engagement (${(rate * 100).toFixed(2)}%)`,
-    })
+      entity_id: p.id,
+      message: `"${p.topic}" reached ${p.tier === 'excellent' ? 'Excellent' : 'Good'} engagement (${(p.rate * 100).toFixed(2)}%)`,
+    }))
+
+  if (toInsert.length) {
+    await supabase.from('notifications').insert(toInsert)
   }
 }
 
@@ -110,27 +120,33 @@ async function checkDeadlineWarnings(userId: string) {
 
   if (!posts?.length) return
 
-  for (const post of posts) {
-    const { data: existing } = await supabase
-      .from('notifications')
-      .select('id')
-      .eq('type', 'deadline_warning')
-      .eq('entity_id', post.id)
-      .limit(1)
+  // Batch check: single query for all existing deadline notifications
+  const postIds = posts.map((p) => p.id)
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('entity_id')
+    .eq('type', 'deadline_warning')
+    .in('entity_id', postIds)
 
-    if (existing && existing.length > 0) continue
+  const alreadyNotified = new Set((existing ?? []).map((n) => n.entity_id))
 
-    const daysLeft = Math.ceil(
-      (new Date(post.post_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
-    )
-
-    await supabase.from('notifications').insert({
-      recipient_id: userId,
-      type: 'deadline_warning' as const,
-      entity_type: 'post' as const,
-      entity_id: post.id,
-      message: `"${post.topic}" is due in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} but still in ${post.status}`,
+  const toInsert = posts
+    .filter((p) => !alreadyNotified.has(p.id))
+    .map((post) => {
+      const daysLeft = Math.ceil(
+        (new Date(post.post_date).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+      )
+      return {
+        recipient_id: userId,
+        type: 'deadline_warning' as const,
+        entity_type: 'post' as const,
+        entity_id: post.id,
+        message: `"${post.topic}" is due in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} but still in ${post.status}`,
+      }
     })
+
+  if (toInsert.length) {
+    await supabase.from('notifications').insert(toInsert)
   }
 }
 
@@ -158,27 +174,31 @@ async function checkContentGaps(userId: string) {
     }
   }
 
-  for (const pillar of pillars) {
-    const count = pillarCounts.get(pillar.id) || 0
-    if (count > 0) continue
+  // Filter to pillars with zero posts in last 30 days
+  const gapPillars = pillars.filter((p) => (pillarCounts.get(p.id) || 0) === 0)
+  if (!gapPillars.length) return
 
-    const entityId = String(pillar.id)
+  // Batch check: single query for all existing content_gap notifications
+  const gapEntityIds = gapPillars.map((p) => String(p.id))
+  const { data: existing } = await supabase
+    .from('notifications')
+    .select('entity_id')
+    .eq('type', 'content_gap')
+    .in('entity_id', gapEntityIds)
 
-    const { data: existing } = await supabase
-      .from('notifications')
-      .select('id')
-      .eq('type', 'content_gap')
-      .eq('entity_id', entityId)
-      .limit(1)
+  const alreadyNotified = new Set((existing ?? []).map((n) => n.entity_id))
 
-    if (existing && existing.length > 0) continue
-
-    await supabase.from('notifications').insert({
+  const toInsert = gapPillars
+    .filter((p) => !alreadyNotified.has(String(p.id)))
+    .map((pillar) => ({
       recipient_id: userId,
       type: 'content_gap' as const,
       entity_type: 'system' as const,
-      entity_id: entityId,
+      entity_id: String(pillar.id),
       message: `No posts for "${pillar.name}" in the last 30 days`,
-    })
+    }))
+
+  if (toInsert.length) {
+    await supabase.from('notifications').insert(toInsert)
   }
 }

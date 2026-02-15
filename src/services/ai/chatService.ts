@@ -28,10 +28,15 @@ export interface ChatContext {
   existingContent?: string
 }
 
+export type ExpectedContentFormat = 'hooks' | 'ctas' | 'hashtags' | 'draft' | null
+
 export interface ExtractedContent {
   drafts: string[]
   hooks: string[]
   ctas: string[]
+  hashtags: string[]
+  /** Message text with all extracted markers/blocks removed and blank lines collapsed */
+  displayText: string
 }
 
 interface ChatEdgeFunctionResponse {
@@ -138,6 +143,19 @@ export async function loadChatHistory(sessionId: string): Promise<AIChatMessage[
   return data || []
 }
 
+export async function deleteChatMessage(messageId: string): Promise<boolean> {
+  const { error } = await supabase
+    .from('ai_chat_messages')
+    .delete()
+    .eq('id', messageId)
+
+  if (error) {
+    console.error('Failed to delete chat message:', error.message)
+    return false
+  }
+  return true
+}
+
 export async function linkChatSessionToPost(sessionId: string, postId: string): Promise<void> {
   // Update all messages in this session to reference the post
   await supabase
@@ -186,7 +204,9 @@ export async function sendChatMessage(
     })
 
     if (error) {
-      throw new Error(error.message || 'AI chat failed')
+      const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')
+      const msg = await extractEdgeFunctionError(error, 'AI chat failed')
+      throw new Error(msg)
     }
 
     const result = data as ChatEdgeFunctionResponse
@@ -205,10 +225,62 @@ export async function sendChatMessage(
 // Content Extraction from AI Responses
 // ============================================
 
-export function extractApplicableContent(assistantMessage: string): ExtractedContent {
+/**
+ * Try to extract marker content from a line, tolerating common AI deviations:
+ * numbered prefixes (1. [HOOK]), bullets (- [HOOK]), markdown bold (**[HOOK]**),
+ * trailing colons ([HOOK]:), and case variations.
+ */
+function extractMarkerContent(line: string, marker: string): string | null {
+  const pattern = new RegExp(
+    `^[\\s\\d.\\-\\*\\)]*\\*{0,2}\\[${marker}\\]\\*{0,2}[:\\s]*(.+)`,
+    'i'
+  )
+  const m = line.match(pattern)
+  return m ? m[1].trim() : null
+}
+
+/**
+ * Fallback: extract items from a numbered or bulleted list when markers are
+ * absent. Skips lines over 120 chars to avoid matching prose paragraphs.
+ */
+function extractNumberedList(text: string): string[] {
+  const items: string[] = []
+  for (const line of text.split('\n')) {
+    const trimmed = line.trim()
+    const m = trimmed.match(/^(?:[\d]+[.)]\s*|[-*]\s+)(.+)/)
+    if (m) {
+      const item = m[1].trim()
+        .replace(/^\*\*(.+)\*\*$/, '$1')   // strip wrapping bold
+        .replace(/^[""\u201C]|[""\u201D]$/g, '') // strip wrapping quotes
+        .trim()
+      if (item && item.length < 120) items.push(item)
+    }
+  }
+  return items
+}
+
+/**
+ * Fallback: extract hashtags by finding #word patterns in the text.
+ */
+function extractHashtagList(text: string): string[] {
+  const tags: string[] = []
+  const tagRegex = /#[A-Za-z]\w{1,50}/g
+  let m: RegExpExecArray | null
+  while ((m = tagRegex.exec(text)) !== null) {
+    if (!tags.includes(m[0])) tags.push(m[0])
+  }
+  return tags
+}
+
+export function extractApplicableContent(
+  assistantMessage: string,
+  expectedFormat?: ExpectedContentFormat
+): ExtractedContent {
   const drafts: string[] = []
   const hooks: string[] = []
   const ctas: string[] = []
+  const hashtags: string[] = []
+  const extractedLineIndices = new Set<number>()
 
   // Extract [DRAFT]...[/DRAFT] blocks
   const draftRegex = /\[DRAFT\]\s*([\s\S]*?)\s*\[\/DRAFT\]/g
@@ -218,19 +290,40 @@ export function extractApplicableContent(assistantMessage: string): ExtractedCon
     if (draft) drafts.push(draft)
   }
 
-  // Extract [HOOK] lines
+  // Extract [HOOK], [CTA], [HASHTAG] lines with lenient matching
   const lines = assistantMessage.split('\n')
-  for (const line of lines) {
-    const trimmed = line.trim()
-    if (trimmed.startsWith('[HOOK]')) {
-      const hookText = trimmed.replace(/^\[HOOK\]\s*/, '').trim()
-      if (hookText) hooks.push(hookText)
-    }
-    if (trimmed.startsWith('[CTA]')) {
-      const ctaText = trimmed.replace(/^\[CTA\]\s*/, '').trim()
-      if (ctaText) ctas.push(ctaText)
-    }
+  for (let i = 0; i < lines.length; i++) {
+    const hookText = extractMarkerContent(lines[i], 'HOOK')
+    if (hookText) { hooks.push(hookText); extractedLineIndices.add(i); continue }
+
+    const ctaText = extractMarkerContent(lines[i], 'CTA')
+    if (ctaText) { ctas.push(ctaText); extractedLineIndices.add(i); continue }
+
+    const hashtagText = extractMarkerContent(lines[i], 'HASHTAG')
+    if (hashtagText) { hashtags.push(hashtagText); extractedLineIndices.add(i); continue }
   }
 
-  return { drafts, hooks, ctas }
+  // Fallback extraction when markers were not found but a format was expected
+  if (expectedFormat === 'hooks' && hooks.length === 0) {
+    hooks.push(...extractNumberedList(assistantMessage))
+  }
+  if (expectedFormat === 'ctas' && ctas.length === 0) {
+    ctas.push(...extractNumberedList(assistantMessage))
+  }
+  if (expectedFormat === 'hashtags' && hashtags.length === 0) {
+    hashtags.push(...extractHashtagList(assistantMessage))
+  }
+
+  // Build display text: remove DRAFT blocks and extracted marker lines,
+  // then collapse 3+ consecutive newlines into 2
+  let displayText = assistantMessage
+    .replace(/\[DRAFT\]\s*[\s\S]*?\s*\[\/DRAFT\]/g, '')
+  const displayLines = displayText.split('\n')
+  displayText = displayLines
+    .filter((_, i) => !extractedLineIndices.has(i))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+  return { drafts, hooks, ctas, hashtags, displayText }
 }

@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
+import { createLinkedInPost, tryUploadPostImage } from '../_shared/linkedinMedia.ts'
 
 type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled'
 
@@ -42,6 +43,8 @@ interface ScheduledPostResult {
   success: boolean
   linkedInUrn?: string
   error?: string
+  imageIncluded?: boolean
+  imageError?: string
 }
 
 interface ProcessScheduledPostsResult {
@@ -213,56 +216,9 @@ async function getSocialMetadata(accessToken: string, postUrn: string): Promise<
   return payload as SocialMetadata
 }
 
-async function createLinkedInPost(
-  accessToken: string,
-  memberId: string,
-  text: string
-): Promise<string> {
-  const authorUrn = `urn:li:person:${memberId}`
-  const payload = {
-    author: authorUrn,
-    lifecycleState: 'PUBLISHED',
-    specificContent: {
-      'com.linkedin.ugc.ShareContent': {
-        shareCommentary: { text },
-        shareMediaCategory: 'NONE',
-      },
-    },
-    visibility: {
-      'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC',
-    },
-  }
-
-  const response = await fetch('https://api.linkedin.com/v2/ugcPosts', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json',
-      'X-Restli-Protocol-Version': '2.0.0',
-      'LinkedIn-Version': '202401',
-    },
-    body: JSON.stringify(payload),
-  })
-
-  const payloadBody = await response.json().catch(async () => ({ raw: await response.text() }))
-  if (!response.ok) {
-    throw new Error(`Failed to publish LinkedIn post: ${JSON.stringify(payloadBody)}`)
-  }
-
-  const idFromBody = (payloadBody as { id?: string }).id
-  const idFromHeader = response.headers.get('x-restli-id')
-  const linkedInUrn = idFromBody || idFromHeader
-
-  if (!linkedInUrn) {
-    throw new Error('LinkedIn response did not include a post URN.')
-  }
-
-  return linkedInUrn
-}
-
 async function publishSinglePost(
   profileId: string,
-  post: { id: string; status: string; linkedin_post_content: string | null },
+  post: { id: string; status: string; linkedin_post_content: string | null; image_path?: string | null },
   connection: LinkedInConnectionRow,
   supabaseAdmin: SupabaseEdgeClient
 ): Promise<ScheduledPostResult> {
@@ -275,10 +231,18 @@ async function publishSinglePost(
   }
 
   try {
+    const imageResult = await tryUploadPostImage(
+      supabaseAdmin,
+      connection.access_token,
+      connection.linkedin_member_id,
+      post.image_path ?? null
+    )
+
     const linkedInUrn = await createLinkedInPost(
       connection.access_token,
       connection.linkedin_member_id,
-      post.linkedin_post_content
+      post.linkedin_post_content,
+      imageResult.imageUrn
     )
 
     const { error: updateError } = await supabaseAdmin
@@ -296,13 +260,17 @@ async function publishSinglePost(
       throw new Error(updateError.message)
     }
 
+    const imageNote = imageResult.imageError
+      ? ` (image upload failed: ${imageResult.imageError})`
+      : ''
+
     const { error: historyError } = await supabaseAdmin
       .from('status_history')
       .insert({
         post_id: post.id,
         previous_status: post.status,
         new_status: 'Posted',
-        notes: `Published to LinkedIn: ${linkedInUrn}`,
+        notes: `Published to LinkedIn: ${linkedInUrn}${imageNote}`,
       })
 
     if (historyError) {
@@ -313,6 +281,8 @@ async function publishSinglePost(
       postId: post.id,
       success: true,
       linkedInUrn,
+      imageIncluded: post.image_path ? !!imageResult.imageUrn : undefined,
+      imageError: imageResult.imageError || undefined,
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown publish error'
@@ -543,7 +513,7 @@ serve(async (req) => {
 
       const { data: post, error: postError } = await supabaseAdmin
         .from('posts')
-        .select('id, owner_id, status, linkedin_post_content')
+        .select('id, owner_id, status, linkedin_post_content, image_path')
         .eq('id', postId)
         .eq('owner_id', profileId)
         .single()
@@ -567,7 +537,7 @@ serve(async (req) => {
 
       const { data: posts, error: postsError } = await supabaseAdmin
         .from('posts')
-        .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time')
+        .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time, image_path')
         .eq('owner_id', profileId)
         .eq('status', 'Scheduled')
         .eq('auto_schedule_enabled', true)

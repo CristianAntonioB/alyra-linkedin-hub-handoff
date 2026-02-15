@@ -74,7 +74,7 @@ export function PostCard({ post, showAtRiskWarning = true }: PostCardProps) {
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
                 className="p-2 text-gray-400 hover:text-primary-600 rounded-lg hover:bg-gray-50 transition-colors duration-200"
-                title="Open draft"
+                title="View inspiration"
               >
                 <ExternalLink className="h-4 w-4" />
               </a>

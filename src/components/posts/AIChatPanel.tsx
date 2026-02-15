@@ -1,14 +1,15 @@
 /**
- * AI Chat Panel (Phase 28)
+ * AI Chat Panel (Phase 28 + Phase 30)
  *
- * Conversational AI writing partner that replaces the button-based
- * AIAssistantPanel. Users converse with AI to develop their posts
- * iteratively. Quick-action buttons inject pre-formed requests
- * into the chat. AI responses with [DRAFT], [HOOK], [CTA] markers
+ * Conversational AI writing partner. Quick-action buttons are
+ * context-aware — they adapt labels, visibility, and prompts based
+ * on form state (topic, hook, content, framework, quality issues).
+ *
+ * AI responses with [DRAFT], [HOOK], [CTA], [HASHTAG] markers
  * show "Apply to editor" buttons.
  */
 
-import { useState, useRef, useEffect, useCallback } from 'react'
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import {
   Sparkles,
   Send,
@@ -23,12 +24,17 @@ import {
   AlertCircle,
   X,
   Loader2,
+  Hash,
+  PenLine,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react'
-import { useAIChat } from '@/hooks/useAIChat'
-import { extractApplicableContent } from '@/services/ai/chatService'
+import { extractApplicableContent, type ExpectedContentFormat } from '@/services/ai/chatService'
 import { useAIConfig } from '@/hooks/useAI'
 import { KBItemPicker } from './KBItemPicker'
-import type { CTAType, PostFrameworkSection } from '@/lib/types'
+import type { UseAIChatReturn } from '@/hooks/useAIChat'
+import type { CTAType, PostFrameworkSection, ContentQualityIssue } from '@/lib/types'
+import type { LucideIcon } from 'lucide-react'
 
 // ============================================
 // Props
@@ -45,24 +51,179 @@ interface AIChatPanelProps {
   onInsertHook: (hook: string) => void
   onInsertContent: (content: string) => void
   onInsertFullPost: (hook: string, body: string) => void
+  onInsertHashtags?: (hashtags: string[]) => void
   disabled?: boolean
-  postId?: string
-  existingSessionId?: string | null
   frameworkName?: string
   frameworkStructure?: PostFrameworkSection[]
+  qualityIssues?: ContentQualityIssue[]
+  qualitySuggestions?: string[]
+  qualityOverall?: number
+  externalPrompt?: string | null
+  onExternalPromptConsumed?: () => void
+  /** Chat state lifted from parent so it persists across tab switches */
+  chatState: UseAIChatReturn
 }
 
 // ============================================
-// Quick Actions
+// Dynamic Quick Actions Builder
 // ============================================
 
-const QUICK_ACTIONS = [
-  { id: 'hooks', label: 'Suggest hooks', icon: Type, prompt: 'Please suggest 5 attention-grabbing hooks for my topic.' },
-  { id: 'write', label: 'Write post', icon: FileText, prompt: 'Please write a full LinkedIn post draft for my topic.' },
-  { id: 'refine', label: 'Refine', icon: RefreshCw, prompt: 'Please refine and improve my current post content.' },
-  { id: 'ctas', label: 'Suggest CTAs', icon: MousePointerClick, prompt: 'Please suggest 3 compelling calls-to-action for my post.' },
-  { id: 'angle', label: 'New angle', icon: Zap, prompt: 'Suggest a different angle or perspective for this topic.' },
-]
+interface QuickAction {
+  id: string
+  label: string
+  icon: LucideIcon
+  prompt: string
+  variant?: 'default' | 'warning'
+}
+
+function buildQuickActions(ctx: {
+  topic: string
+  pillarName: string
+  postTypeName: string
+  ctaType: CTAType | string
+  existingHook: string
+  existingContent: string
+  frameworkName?: string
+  frameworkStructure?: PostFrameworkSection[]
+  qualityIssues?: ContentQualityIssue[]
+  qualityOverall?: number
+}): QuickAction[] {
+  const hasContent = ctx.existingContent.trim().length > 0
+  const hasHook = ctx.existingHook.trim().length > 0
+  const hasTopic = ctx.topic.trim().length > 0
+  const wordCount = hasContent ? ctx.existingContent.trim().split(/\s+/).length : 0
+  const topicRef = hasTopic ? ` about "${ctx.topic}"` : ''
+  const pillarRef = ctx.pillarName ? ` in the "${ctx.pillarName}" content pillar` : ''
+  const postTypeRef = ctx.postTypeName ? ` as a ${ctx.postTypeName}-style post` : ''
+
+  let frameworkInstruction = ''
+  if (ctx.frameworkName && ctx.frameworkStructure) {
+    const steps = ctx.frameworkStructure
+      .map(s => `${s.section}: ${s.guidance}`)
+      .join(' → ')
+    frameworkInstruction = ` using the ${ctx.frameworkName} framework (${steps})`
+  }
+
+  const ctaInstruction = ctx.ctaType && ctx.ctaType !== 'None'
+    ? ` End with a ${ctx.ctaType}-style call-to-action.`
+    : ''
+
+  const actions: QuickAction[] = []
+
+  // 1. HOOKS — "Suggest hooks" or "Improve hook"
+  if (hasTopic || hasHook) {
+    if (hasHook) {
+      actions.push({
+        id: 'improve-hook',
+        label: 'Improve hook',
+        icon: Type,
+        prompt: `My current hook is: "${ctx.existingHook}"\n\nPlease suggest 3 improved variations that are stronger and more attention-grabbing${topicRef}. Keep each under 15 words. Mark each with [HOOK].`,
+      })
+    } else {
+      actions.push({
+        id: 'hooks',
+        label: 'Suggest hooks',
+        icon: Type,
+        prompt: `Please suggest 5 attention-grabbing hooks for a LinkedIn post${topicRef}${pillarRef}${postTypeRef}. Each should be under 15 words and create curiosity or emotional resonance. Mark each with [HOOK].`,
+      })
+    }
+  }
+
+  // 2. WRITE / REWRITE
+  if (hasContent) {
+    actions.push({
+      id: 'rewrite',
+      label: 'Rewrite post',
+      icon: FileText,
+      prompt: `Please rewrite and significantly improve this LinkedIn post${topicRef}${frameworkInstruction}. Here is my current draft:\n\nHook: ${ctx.existingHook || '(none)'}\nBody: ${ctx.existingContent.substring(0, 1500)}\n\nKeep the core message but make it more compelling, tighter, and engaging.${ctaInstruction} Wrap the result in [DRAFT]...[/DRAFT].`,
+    })
+  } else if (hasTopic) {
+    actions.push({
+      id: 'write',
+      label: 'Write post',
+      icon: FileText,
+      prompt: `Please write a full LinkedIn post${topicRef}${pillarRef}${postTypeRef}${frameworkInstruction}. Aim for 150-300 words.${ctaInstruction} Wrap the full post in [DRAFT]...[/DRAFT].`,
+    })
+  }
+
+  // 3. CONTINUE WRITING — only for short, partial content
+  if (hasContent && wordCount < 120) {
+    actions.push({
+      id: 'continue',
+      label: 'Continue writing',
+      icon: PenLine,
+      prompt: `I've started writing a LinkedIn post${topicRef} but need help finishing it${frameworkInstruction}. Here is what I have so far:\n\nHook: ${ctx.existingHook || '(none)'}\nBody so far: ${ctx.existingContent}\n\nPlease continue from where I left off, maintaining the same tone and style.${ctaInstruction} Wrap the complete post in [DRAFT]...[/DRAFT].`,
+    })
+  }
+
+  // 4. REFINE — only when content exists
+  if (hasContent) {
+    actions.push({
+      id: 'refine',
+      label: 'Refine',
+      icon: RefreshCw,
+      prompt: `Please refine and improve my current LinkedIn post. Focus on tightening the language, improving flow, and making it more engaging.\n\nHook: ${ctx.existingHook || '(none)'}\nBody: ${ctx.existingContent.substring(0, 1500)}\n\nWrap the refined version in [DRAFT]...[/DRAFT].`,
+    })
+  }
+
+  // 5. SUGGEST CTAs
+  if (hasTopic || hasContent) {
+    actions.push({
+      id: 'ctas',
+      label: 'Suggest CTAs',
+      icon: MousePointerClick,
+      prompt: `Please suggest 3 compelling calls-to-action for my LinkedIn post${topicRef}.${ctx.ctaType && ctx.ctaType !== 'None' ? ` The selected CTA type is "${ctx.ctaType}", so tailor each suggestion to that style.` : ' Try different styles (question, DM prompt, comment prompt).'} Mark each with [CTA].`,
+    })
+  }
+
+  // 6. NEW ANGLE
+  if (hasTopic) {
+    actions.push({
+      id: 'angle',
+      label: 'New angle',
+      icon: Zap,
+      prompt: `Suggest a different angle or perspective for a LinkedIn post${topicRef}${pillarRef}. ${hasContent ? `My current approach is:\n"${ctx.existingContent.substring(0, 300)}..."\n\nSuggest something meaningfully different.` : 'Give me 3 unique angles I could take.'}`,
+    })
+  }
+
+  // 7. FIX QUALITY ISSUES
+  const warningIssues = (ctx.qualityIssues || []).filter(i => i.type === 'warning' || i.type === 'info')
+  if (hasContent && warningIssues.length > 0 && (ctx.qualityOverall ?? 1) < 0.7) {
+    const issueList = warningIssues.map(i => `- ${i.message}`).join('\n')
+    actions.push({
+      id: 'fix-quality',
+      label: 'Fix issues',
+      icon: AlertCircle,
+      prompt: `My post quality analysis found these issues:\n${issueList}\n\nPlease rewrite my post to address all of these problems while keeping the core message.\n\nCurrent hook: ${ctx.existingHook || '(none)'}\nCurrent body: ${ctx.existingContent.substring(0, 1500)}\n\nWrap the improved version in [DRAFT]...[/DRAFT].`,
+      variant: 'warning',
+    })
+  }
+
+  // 8. SUGGEST HASHTAGS
+  if (hasContent) {
+    actions.push({
+      id: 'hashtags',
+      label: 'Suggest hashtags',
+      icon: Hash,
+      prompt: `Suggest 5 relevant LinkedIn hashtags for this post${topicRef}${pillarRef}. Mix popular (high-reach) hashtags with niche (targeted) ones. The post content is:\n\n${(ctx.existingHook + '\n' + ctx.existingContent).substring(0, 800)}\n\nMark each hashtag on its own line prefixed with [HASHTAG].`,
+    })
+  }
+
+  return actions
+}
+
+// ============================================
+// Quick-action ID → expected content format
+// ============================================
+
+function actionIdToExpectedFormat(actionId?: string): ExpectedContentFormat {
+  if (!actionId) return null
+  if (actionId === 'hooks' || actionId === 'improve-hook') return 'hooks'
+  if (actionId === 'ctas') return 'ctas'
+  if (actionId === 'hashtags') return 'hashtags'
+  if (['write', 'rewrite', 'continue', 'refine', 'fix-quality'].includes(actionId)) return 'draft'
+  return null
+}
 
 // ============================================
 // Chat Message Bubble
@@ -71,50 +232,76 @@ const QUICK_ACTIONS = [
 function ChatBubble({
   role,
   content,
+  metadata,
   onInsertHook,
   onInsertContent,
   onInsertFullPost,
+  onInsertHashtags,
+  onDelete,
+  isExpanded = false,
 }: {
   role: 'user' | 'assistant'
   content: string
+  metadata?: Record<string, unknown>
   onInsertHook: (hook: string) => void
   onInsertContent: (content: string) => void
   onInsertFullPost: (hook: string, body: string) => void
+  onInsertHashtags?: (hashtags: string[]) => void
+  onDelete?: () => void
+  isExpanded?: boolean
 }) {
   const isAssistant = role === 'assistant'
-  const extracted = isAssistant ? extractApplicableContent(content) : null
+  const expectedFormat = isAssistant
+    ? actionIdToExpectedFormat(metadata?.quickActionId as string | undefined)
+    : null
+  const extracted = isAssistant ? extractApplicableContent(content, expectedFormat) : null
 
-  // Remove markers from display text
+  // Use the synchronized displayText from extraction (markers stripped + blank lines collapsed)
   const displayContent = isAssistant
-    ? content
-        .replace(/\[DRAFT\]\s*[\s\S]*?\s*\[\/DRAFT\]/g, '')
-        .replace(/^\[HOOK\]\s*.+$/gm, '')
-        .replace(/^\[CTA\]\s*.+$/gm, '')
-        .trim()
+    ? (extracted?.displayText ?? content)
     : content
 
   return (
-    <div className={`flex ${isAssistant ? 'justify-start' : 'justify-end'} mb-3`}>
+    <div className={`group flex ${isAssistant ? 'justify-start' : 'justify-end'} mb-3`}>
       <div
-        className={`max-w-[90%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap ${
+        className={`relative max-w-[90%] rounded-xl px-3.5 py-2.5 text-sm whitespace-pre-wrap ${
           isAssistant
             ? 'bg-gray-100 text-gray-900'
             : 'bg-amber-500 text-white'
         }`}
       >
+        {onDelete && (
+          <button
+            type="button"
+            onClick={onDelete}
+            className={`absolute -top-1.5 -right-1.5 p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${
+              isAssistant
+                ? 'bg-gray-300 text-gray-600 hover:bg-gray-400 hover:text-gray-800'
+                : 'bg-amber-600 text-white/80 hover:bg-amber-700 hover:text-white'
+            }`}
+            title="Delete message"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
         {displayContent && <div>{displayContent}</div>}
 
         {/* Extracted drafts */}
         {extracted && extracted.drafts.length > 0 && (
           <div className="mt-2 space-y-2">
             {extracted.drafts.map((draft, i) => {
-              const lines = draft.split('\n').filter(l => l.trim())
-              const hook = lines[0] || ''
-              const body = lines.slice(1).join('\n').trim()
+              const draftLines = draft.split('\n')
+              const firstNonEmptyIdx = draftLines.findIndex(l => l.trim())
+              const hook = firstNonEmptyIdx >= 0 ? draftLines[firstNonEmptyIdx].trim() : ''
+              const body = firstNonEmptyIdx >= 0
+                ? draftLines.slice(firstNonEmptyIdx + 1).join('\n').trim()
+                : ''
               return (
                 <div key={i} className="bg-white rounded-lg p-2.5 border border-amber-200">
                   <p className="text-xs text-amber-700 font-medium mb-1">Draft {extracted.drafts.length > 1 ? i + 1 : ''}</p>
-                  <p className="text-gray-800 text-xs line-clamp-4">{draft.substring(0, 200)}...</p>
+                  <p className={`text-gray-800 text-xs whitespace-pre-wrap ${isExpanded ? '' : 'line-clamp-4'}`}>
+                    {isExpanded ? draft : `${draft.substring(0, 200)}...`}
+                  </p>
                   <button
                     type="button"
                     onClick={() => onInsertFullPost(hook, body)}
@@ -163,6 +350,28 @@ function ChatBubble({
             ))}
           </div>
         )}
+
+        {/* Extracted hashtags */}
+        {extracted && extracted.hashtags.length > 0 && onInsertHashtags && (
+          <div className="mt-2">
+            <div className="bg-white rounded-lg px-2.5 py-1.5 border border-purple-200">
+              <div className="flex flex-wrap gap-1 mb-1.5">
+                {extracted.hashtags.map((tag, i) => (
+                  <span key={i} className="text-xs text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded">
+                    {tag.startsWith('#') ? tag : `#${tag}`}
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => onInsertHashtags(extracted.hashtags)}
+                className="text-xs font-medium text-purple-600 hover:text-purple-800"
+              >
+                Add all to post
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -182,11 +391,15 @@ export function AIChatPanel({
   onInsertHook,
   onInsertContent,
   onInsertFullPost,
+  onInsertHashtags,
   disabled = false,
-  postId,
-  existingSessionId,
   frameworkName,
   frameworkStructure,
+  qualityIssues,
+  qualityOverall,
+  externalPrompt,
+  onExternalPromptConsumed,
+  chatState,
 }: AIChatPanelProps) {
   const { isConfigured, loading: configLoading } = useAIConfig()
   const {
@@ -196,18 +409,23 @@ export function AIChatPanel({
     selectedKBItems,
     setSelectedKBItems,
     sendMessage,
+    deleteMessage,
     clearChat,
     clearError,
-  } = useAIChat(postId, existingSessionId)
+  } = chatState
 
   const [inputValue, setInputValue] = useState('')
   const [showKBPicker, setShowKBPicker] = useState(false)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const [isExpanded, setIsExpanded] = useState(false)
+  const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-  // Auto-scroll to bottom when new messages arrive
+  // Auto-scroll to bottom when new messages arrive (scoped to chat container only)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const container = messagesContainerRef.current
+    if (container) {
+      container.scrollTop = container.scrollHeight
+    }
   }, [messages, isLoading])
 
   // Auto-resize textarea
@@ -244,11 +462,25 @@ export function AIChatPanel({
     await sendMessage(content, undefined, getContext())
   }, [inputValue, isLoading, disabled, sendMessage, getContext])
 
-  // Quick action handler
-  const handleQuickAction = useCallback(async (prompt: string) => {
+  // Quick action handler — passes the action ID so the response knows expected format
+  const handleQuickAction = useCallback(async (prompt: string, actionId: string) => {
     if (isLoading || disabled) return
-    await sendMessage(prompt, undefined, getContext())
+    await sendMessage(prompt, actionId, getContext())
   }, [isLoading, disabled, sendMessage, getContext])
+
+  // External prompt handler (e.g. from Hook Template "AI fill")
+  const externalPromptConsumed = useRef(false)
+  useEffect(() => {
+    if (externalPrompt && !isLoading && !externalPromptConsumed.current) {
+      externalPromptConsumed.current = true
+      sendMessage(externalPrompt, undefined, getContext()).then(() => {
+        onExternalPromptConsumed?.()
+      })
+    }
+    if (!externalPrompt) {
+      externalPromptConsumed.current = false
+    }
+  }, [externalPrompt, isLoading, sendMessage, getContext, onExternalPromptConsumed])
 
   // Keyboard handler
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -257,6 +489,20 @@ export function AIChatPanel({
       handleSend()
     }
   }, [handleSend])
+
+  // Build context-aware quick actions
+  const quickActions = useMemo(() => buildQuickActions({
+    topic,
+    pillarName,
+    postTypeName,
+    ctaType,
+    existingHook,
+    existingContent,
+    frameworkName,
+    frameworkStructure,
+    qualityIssues,
+    qualityOverall,
+  }), [topic, pillarName, postTypeName, ctaType, existingHook, existingContent, frameworkName, frameworkStructure, qualityIssues, qualityOverall])
 
   // Not configured state
   if (!configLoading && !isConfigured) {
@@ -273,41 +519,9 @@ export function AIChatPanel({
     )
   }
 
-  return (
-    <div className="bg-gray-50 rounded-xl flex flex-col h-[600px]">
-      {/* Header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-amber-500" />
-          <h4 className="text-sm font-medium text-gray-900">AI Chat</h4>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setShowKBPicker(!showKBPicker)}
-            className={`p-1.5 rounded-lg transition-colors ${
-              showKBPicker || selectedKBItems.length > 0
-                ? 'bg-amber-100 text-amber-700'
-                : 'text-gray-400 hover:text-gray-600 hover:bg-gray-200'
-            }`}
-            title="Knowledge base context"
-          >
-            <BookOpen className="h-3.5 w-3.5" />
-            {selectedKBItems.length > 0 && (
-              <span className="ml-0.5 text-xs">{selectedKBItems.length}</span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={clearChat}
-            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
-            title="Clear chat"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
+  // ---- Shared chat body (used in both inline + expanded) ----
+  const chatBody = (
+    <>
       {/* KB Picker (collapsible) */}
       {showKBPicker && (
         <div className="px-3 py-2 border-b border-gray-200 bg-white">
@@ -338,7 +552,7 @@ export function AIChatPanel({
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-3 py-3">
+      <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-3 py-3">
         {messages.length === 0 && !isLoading && (
           <div className="text-center text-xs text-gray-400 mt-8">
             <Sparkles className="h-6 w-6 mx-auto mb-2 text-amber-300" />
@@ -354,9 +568,13 @@ export function AIChatPanel({
               key={msg.id}
               role={msg.role as 'user' | 'assistant'}
               content={msg.content}
+              metadata={msg.metadata}
               onInsertHook={onInsertHook}
               onInsertContent={onInsertContent}
               onInsertFullPost={onInsertFullPost}
+              onInsertHashtags={onInsertHashtags}
+              onDelete={() => deleteMessage(msg.id)}
+              isExpanded={isExpanded}
             />
           ))}
 
@@ -368,26 +586,31 @@ export function AIChatPanel({
           </div>
         )}
 
-        <div ref={messagesEndRef} />
       </div>
 
       {/* Quick Actions */}
-      <div className="px-3 pb-2">
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_ACTIONS.map(action => (
-            <button
-              key={action.id}
-              type="button"
-              onClick={() => handleQuickAction(action.prompt)}
-              disabled={isLoading || disabled}
-              className="flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-lg hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <action.icon className="h-3 w-3" />
-              {action.label}
-            </button>
-          ))}
+      {quickActions.length > 0 && (
+        <div className="px-3 pb-2">
+          <div className="flex flex-wrap gap-1.5">
+            {quickActions.map(action => (
+              <button
+                key={action.id}
+                type="button"
+                onClick={() => handleQuickAction(action.prompt, action.id)}
+                disabled={isLoading || disabled}
+                className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                  action.variant === 'warning'
+                    ? 'text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100'
+                    : 'text-gray-600 bg-white border border-gray-200 hover:bg-amber-50 hover:border-amber-200 hover:text-amber-700'
+                }`}
+              >
+                <action.icon className="h-3 w-3" />
+                {action.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Input */}
       <div className="px-3 pb-3">
@@ -415,6 +638,100 @@ export function AIChatPanel({
           </button>
         </div>
       </div>
+    </>
+  )
+
+  // ---- Header (shared between inline + expanded) ----
+  const chatHeader = (
+    <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+      <div className="flex items-center gap-2">
+        <Sparkles className="h-4 w-4 text-amber-500" />
+        <h4 className="text-sm font-medium text-gray-900">AI Chat</h4>
+      </div>
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setShowKBPicker(!showKBPicker)}
+          className={`p-1.5 rounded-lg transition-colors ${
+            showKBPicker || selectedKBItems.length > 0
+              ? 'bg-amber-100 text-amber-700'
+              : 'text-gray-400 hover:text-gray-600 hover:bg-gray-200'
+          }`}
+          title="Knowledge base context"
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          {selectedKBItems.length > 0 && (
+            <span className="ml-0.5 text-xs">{selectedKBItems.length}</span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setIsExpanded(!isExpanded)}
+          className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
+          title={isExpanded ? 'Minimize chat' : 'Expand chat'}
+        >
+          {isExpanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={clearChat}
+          className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
+          title="Clear chat"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  )
+
+  // ---- Expanded modal overlay ----
+  if (isExpanded) {
+    return (
+      <>
+        {/* Inline placeholder while expanded */}
+        <div className="bg-gray-50 rounded-xl p-4 sticky top-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-amber-500" />
+              <h4 className="text-sm font-medium text-gray-900">AI Chat</h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsExpanded(false)}
+              className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-amber-700 bg-amber-100 rounded-lg hover:bg-amber-200 transition-colors"
+            >
+              <Minimize2 className="h-3 w-3" />
+              Collapse
+            </button>
+          </div>
+          <p className="text-xs text-gray-500 mt-2">
+            Chat expanded — {messages.length} message{messages.length !== 1 ? 's' : ''}
+          </p>
+        </div>
+
+        {/* Full-screen modal */}
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsExpanded(false)}
+          />
+          <div
+            className="relative bg-white rounded-xl shadow-xl w-full max-w-3xl h-[85vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            {chatHeader}
+            {chatBody}
+          </div>
+        </div>
+      </>
+    )
+  }
+
+  // ---- Inline panel ----
+  return (
+    <div className="bg-gray-50 rounded-xl flex flex-col h-[calc(100vh-220px)] min-h-[500px] max-h-[800px] sticky top-4">
+      {chatHeader}
+      {chatBody}
     </div>
   )
 }

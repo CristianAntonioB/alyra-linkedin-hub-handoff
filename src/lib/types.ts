@@ -59,6 +59,8 @@ export type Database = {
           // Phase 28 fields
           ai_chat_session_id?: string | null
           framework_id?: string | null
+          // Phase 29 fields
+          image_path?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -91,6 +93,8 @@ export type Database = {
           // Phase 28 fields
           ai_chat_session_id?: string | null
           framework_id?: string | null
+          // Phase 29 fields
+          image_path?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -1002,6 +1006,8 @@ export type Post = {
   // Phase 28 fields
   ai_chat_session_id: string | null
   framework_id: string | null
+  // Phase 29 fields
+  image_path: string | null
   created_at: string
   updated_at: string
 }

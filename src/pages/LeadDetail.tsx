@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
+import { cn, cardBase } from '@/lib/utils'
 import { LeadForm, type LeadFormData } from '@/components/leads'
 import {
   useConversation,
@@ -187,7 +188,7 @@ export function LeadDetail() {
         {/* Main content */}
         <div className="col-span-2 space-y-6">
           {/* Stage selector */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+          <div className={cn(cardBase, 'p-4')}>
             <h3 className="text-sm font-medium text-gray-700 mb-3">Pipeline Stage</h3>
             <div className="flex gap-2 flex-wrap">
               {(Object.keys(stageLabels) as ConversationStage[]).map(stage => (
@@ -207,7 +208,7 @@ export function LeadDetail() {
           </div>
 
           {/* Messages */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-card">
+          <div className={cardBase}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <h3 className="font-medium text-gray-900 flex items-center gap-2">
                 <MessageSquare className="h-4 w-4" />
@@ -287,7 +288,7 @@ export function LeadDetail() {
           </div>
 
           {/* Calls */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-card">
+          <div className={cardBase}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
               <h3 className="font-medium text-gray-900 flex items-center gap-2">
                 <Phone className="h-4 w-4" />
@@ -339,7 +340,7 @@ export function LeadDetail() {
         {/* Sidebar */}
         <div className="space-y-6">
           {/* Contact info */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+          <div className={cn(cardBase, 'p-4')}>
             <h3 className="font-medium text-gray-900 mb-3">Contact Info</h3>
 
             <div className="space-y-3">
@@ -394,7 +395,7 @@ export function LeadDetail() {
 
           {/* Notes */}
           {conversation.notes && (
-            <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+            <div className={cn(cardBase, 'p-4')}>
               <h3 className="font-medium text-gray-900 mb-2">Notes</h3>
               <p className="text-sm text-gray-600 whitespace-pre-wrap">{conversation.notes}</p>
             </div>

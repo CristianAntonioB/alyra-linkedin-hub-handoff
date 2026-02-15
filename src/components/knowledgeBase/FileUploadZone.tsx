@@ -5,12 +5,23 @@ import { cn } from '@/lib/utils'
 const DEFAULT_ACCEPT = 'image/*,application/pdf,text/plain,text/markdown,.doc,.docx'
 const DEFAULT_MAX_SIZE_MB = 10
 
+// Known image extensions for fallback when browser reports empty MIME type (e.g. HEIC drag-and-drop)
+const IMAGE_EXTENSIONS = new Set([
+  'jpg', 'jpeg', 'png', 'gif', 'webp', 'avif', 'bmp', 'tiff', 'tif', 'heic', 'heif', 'ico',
+])
+
+function getFileExtension(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot >= 0 ? name.slice(dot + 1).toLowerCase() : ''
+}
+
 interface FileUploadZoneProps {
   onFileSelect: (file: File) => void
   accept?: string
   maxSizeMB?: number
   disabled?: boolean
   currentFileName?: string | null
+  hint?: string
 }
 
 export function FileUploadZone({
@@ -19,6 +30,7 @@ export function FileUploadZone({
   maxSizeMB = DEFAULT_MAX_SIZE_MB,
   disabled = false,
   currentFileName = null,
+  hint,
 }: FileUploadZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -31,6 +43,12 @@ export function FileUploadZone({
     (file: File): string | null => {
       if (file.size > maxSizeBytes) {
         return `File size exceeds ${maxSizeMB}MB limit`
+      }
+
+      // Block SVG files — they can contain embedded scripts (XSS risk)
+      const ext = getFileExtension(file.name)
+      if (file.type === 'image/svg+xml' || ext === 'svg') {
+        return 'SVG files are not supported for security reasons'
       }
 
       // Parse the accept string into MIME type prefixes and extensions
@@ -48,6 +66,12 @@ export function FileUploadZone({
         // Exact MIME match
         return file.type === part
       })
+
+      // Fallback: when browser reports empty MIME type (e.g. HEIC via drag-and-drop),
+      // check if the file extension is a known image type and the accept string includes image/*
+      if (!mimeMatches && !file.type && acceptParts.includes('image/*') && IMAGE_EXTENSIONS.has(ext)) {
+        return null
+      }
 
       if (!mimeMatches) {
         return 'File type is not supported'
@@ -147,7 +171,7 @@ export function FileUploadZone({
           <span className="font-medium text-primary-600">Click to browse</span> or drag and drop
         </p>
         <p className="mt-1 text-xs text-gray-400">
-          Max {maxSizeMB}MB
+          Max {maxSizeMB}MB{hint && ` \u00b7 ${hint}`}
         </p>
 
         <input

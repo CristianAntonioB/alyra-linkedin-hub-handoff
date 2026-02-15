@@ -3,7 +3,7 @@ import { Calendar } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostCard } from '@/components/posts/PostCard'
 import { useNext7DaysPosts } from '@/hooks/usePosts'
-import { getWeekRangeString, getDayOfWeek } from '@/lib/utils'
+import { getWeekRangeString, getDayOfWeek, cn, cardBase } from '@/lib/utils'
 import { parseISO, format } from 'date-fns'
 
 export function NextSevenDays() {
@@ -41,7 +41,7 @@ export function NextSevenDays() {
           {[1, 2].map((i) => (
             <div key={i} className="animate-pulse">
               <div className="h-5 bg-gray-100 rounded-lg w-40 mb-3" />
-              <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+              <div className={cn(cardBase, 'p-4')}>
                 <div className="h-4 bg-gray-100 rounded-lg w-3/4 mb-2" />
                 <div className="h-3 bg-gray-100 rounded-lg w-1/2" />
               </div>
@@ -49,7 +49,7 @@ export function NextSevenDays() {
           ))}
         </div>
       ) : sortedDates.length === 0 ? (
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-12 text-center">
+        <div className={cn(cardBase, 'p-12 text-center')}>
           <Calendar className="h-14 w-14 text-gray-200 mx-auto mb-4" />
           <h3 className="text-lg font-medium text-gray-900 mb-2">No posts scheduled</h3>
           <p className="text-gray-500 mb-4">

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { StatusBadge } from '@/components/posts/StatusBadge'
-import { getRelativeTime, truncate, cardBase, statusAccentColors } from '@/lib/utils'
+import { cn, getRelativeTime, truncate, cardBase, statusAccentColors } from '@/lib/utils'
 import type { PostStatus } from '@/lib/types'
 
 interface RecentPost {
@@ -35,8 +35,8 @@ export function RecentActivity() {
 
   if (loading) {
     return (
-      <div className={`${cardBase} p-6`}>
-        <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
+      <div className={cn(cardBase, 'p-6')}>
+        <h3 className="text-lg font-semibold tracking-tight text-gray-900 mb-4">Recent Activity</h3>
         <div className="animate-pulse space-y-4">
           {[1, 2, 3].map((i) => (
             <div key={i} className="flex items-center gap-3">
@@ -54,27 +54,35 @@ export function RecentActivity() {
 
   if (recentPosts.length === 0) {
     return (
-      <div className={`${cardBase} p-6`}>
-        <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
+      <div className={cn(cardBase, 'p-6')}>
+        <h3 className="text-lg font-semibold tracking-tight text-gray-900 mb-4">Recent Activity</h3>
         <p className="text-sm text-gray-500">No recent activity</p>
       </div>
     )
   }
 
   return (
-    <div className={`${cardBase} p-6`}>
-      <h3 className="text-lg font-medium text-gray-900 mb-4">Recent Activity</h3>
+    <div className={cn(cardBase, 'p-6')}>
+      <h3 className="text-lg font-semibold tracking-tight text-gray-900 mb-4">Recent Activity</h3>
       <div className="relative">
-        <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gray-200" />
+        <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary-200 via-gray-200 to-transparent" />
         <div className="space-y-4">
-          {recentPosts.map((post) => (
+          {recentPosts.map((post, index) => (
             <Link
               key={post.id}
               to={`/posts/${post.id}`}
-              className="relative flex items-start gap-3 hover:bg-gray-50 rounded-lg p-2 -mx-2 transition-colors duration-200"
+              className={cn(
+                'relative flex items-start gap-3 hover:bg-primary-50/50 rounded-lg p-2 -mx-2',
+                'transition-all duration-200',
+                'animate-slide-up'
+              )}
+              style={{ animationDelay: `${index * 75}ms` }}
             >
               <div
-                className="relative z-10 mt-1.5 w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-white"
+                className={cn(
+                  'relative z-10 mt-1.5 w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-white',
+                  index === 0 && 'ring-4 ring-primary-100'
+                )}
                 style={{ backgroundColor: statusAccentColors[post.status] }}
               />
               <div className="flex-1 min-w-0">

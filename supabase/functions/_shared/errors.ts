@@ -10,6 +10,7 @@ const ERROR_MAPPINGS: Array<{ pattern: RegExp; safeMessage: string }> = [
   { pattern: /LinkedIn token refresh failed/i, safeMessage: 'LinkedIn session expired. Please reconnect your account.' },
   { pattern: /Failed to load LinkedIn profile/i, safeMessage: 'Could not retrieve LinkedIn profile. Please try again.' },
   { pattern: /Failed to publish LinkedIn post/i, safeMessage: 'Failed to publish post to LinkedIn. Please check your connection.' },
+  { pattern: /Failed to upload image to LinkedIn/i, safeMessage: 'Image upload failed. The post was published without the image.' },
   { pattern: /Failed to refresh LinkedIn token/i, safeMessage: 'LinkedIn session expired. Please reconnect your account.' },
 
   // AI service errors

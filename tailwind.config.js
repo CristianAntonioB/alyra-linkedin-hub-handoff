@@ -45,12 +45,34 @@ export default {
       },
       boxShadow: {
         card: '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
-        'card-hover': '0 4px 12px rgba(0,0,0,0.08)',
+        'card-hover': '0 8px 24px rgba(0,0,0,0.08), 0 2px 8px rgba(0,0,0,0.04)',
         'card-elevated': '0 8px 24px rgba(0,0,0,0.10)',
+        'glow-brand': '0 0 20px rgba(37,99,235,0.15)',
+        'glow-accent': '0 0 20px rgba(6,182,212,0.15)',
       },
       backgroundImage: {
         'gradient-brand': 'linear-gradient(135deg, #2563eb, #7c3aed)',
         'gradient-accent': 'linear-gradient(135deg, #06b6d4, #3b82f6)',
+        'gradient-brand-subtle': 'linear-gradient(135deg, rgba(37,99,235,0.05), rgba(124,58,237,0.05))',
+      },
+      keyframes: {
+        'fade-in': {
+          '0%': { opacity: '0', transform: 'translateY(8px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'slide-up': {
+          '0%': { opacity: '0', transform: 'translateY(16px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'scale-in': {
+          '0%': { opacity: '0', transform: 'scale(0.95)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+      },
+      animation: {
+        'fade-in': 'fade-in 0.4s ease-out both',
+        'slide-up': 'slide-up 0.5s ease-out both',
+        'scale-in': 'scale-in 0.3s ease-out both',
       },
     },
   },

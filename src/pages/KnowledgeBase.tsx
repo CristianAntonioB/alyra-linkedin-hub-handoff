@@ -193,39 +193,40 @@ export function KnowledgeBase() {
     >
       <div className="space-y-5">
         {/* Tab Switcher */}
-        <div className="flex gap-1 border-b border-gray-200">
+        <div className="flex gap-2 mb-1">
           <button
             onClick={() => setActiveTab('library')}
             className={cn(
-              'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px',
+              'inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-all',
               activeTab === 'library'
-                ? 'border-primary-600 text-primary-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? 'bg-gradient-brand text-white shadow-sm'
+                : 'bg-white text-gray-700 border border-gray-200 shadow-sm hover:border-primary/30 hover:text-primary'
             )}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <BookOpen className="h-4 w-4" />
-              Library
-            </span>
+            <BookOpen className="h-4 w-4" />
+            Library
           </button>
           <button
             onClick={() => setActiveTab('swipe')}
             className={cn(
-              'px-4 py-2.5 text-sm font-medium border-b-2 transition-colors -mb-px',
+              'inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg transition-all',
               activeTab === 'swipe'
-                ? 'border-amber-500 text-amber-700'
-                : 'border-transparent text-gray-500 hover:text-gray-700'
+                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-sm'
+                : 'bg-white text-gray-700 border border-gray-200 shadow-sm hover:border-primary/30 hover:text-primary'
             )}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-4 w-4" />
-              Swipe File
-              {items.filter(i => i.is_swipe_file).length > 0 && (
-                <span className="px-1.5 py-0.5 text-xs bg-amber-100 text-amber-700 rounded-full">
-                  {items.filter(i => i.is_swipe_file).length}
-                </span>
-              )}
-            </span>
+            <Sparkles className="h-4 w-4" />
+            Swipe File
+            {items.filter(i => i.is_swipe_file).length > 0 && (
+              <span className={cn(
+                'px-1.5 py-0.5 text-xs rounded-full',
+                activeTab === 'swipe'
+                  ? 'bg-white/20 text-white'
+                  : 'bg-amber-100 text-amber-700'
+              )}>
+                {items.filter(i => i.is_swipe_file).length}
+              </span>
+            )}
           </button>
         </div>
 

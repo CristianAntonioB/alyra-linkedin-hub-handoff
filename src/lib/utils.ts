@@ -137,7 +137,11 @@ export function truncate(text: string, maxLength: number): string {
 }
 
 // Reusable card base classes
-export const cardBase = 'bg-white rounded-xl border border-gray-100 shadow-card transition-shadow duration-200 hover:shadow-card-hover'
+export const cardBase = 'bg-white/95 backdrop-blur-sm rounded-xl border border-gray-100 shadow-card transition-all duration-200 hover:shadow-card-hover hover:border-gray-200'
+
+// Button utility classes
+export const btnPrimary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white bg-gradient-brand hover:opacity-90 shadow-sm hover:shadow-glow-brand transition-all duration-200'
+export const btnSecondary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-gray-700 bg-white/80 border border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm transition-all duration-200'
 
 // Status accent colors for left-border use
 export const statusAccentColors: Record<PostStatus, string> = {

@@ -34,7 +34,7 @@ export function PerformanceSnapshot() {
       <div className={cn(cardBase, 'p-6')}>
         <div className="flex items-center gap-2 mb-4">
           <BarChart3 className="h-5 w-5 text-primary-600" />
-          <h3 className="text-lg font-medium text-gray-900">Performance</h3>
+          <h3 className="text-lg font-semibold tracking-tight text-gray-900">Performance</h3>
         </div>
         <div className="animate-pulse space-y-3">
           <div className="h-[160px] bg-gray-50 rounded-lg" />
@@ -49,7 +49,7 @@ export function PerformanceSnapshot() {
       <div className={cn(cardBase, 'p-6')}>
         <div className="flex items-center gap-2 mb-4">
           <BarChart3 className="h-5 w-5 text-primary-600" />
-          <h3 className="text-lg font-medium text-gray-900">Performance</h3>
+          <h3 className="text-lg font-semibold tracking-tight text-gray-900">Performance</h3>
         </div>
         <p className="text-sm text-gray-400 py-8 text-center">
           No posted content with analytics yet
@@ -70,7 +70,7 @@ export function PerformanceSnapshot() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-primary-600" />
-          <h3 className="text-lg font-medium text-gray-900">Performance</h3>
+          <h3 className="text-lg font-semibold tracking-tight text-gray-900">Performance</h3>
         </div>
         <span className="text-[10px] text-gray-400 uppercase tracking-wide">
           Last {chartData.length} posts
@@ -115,11 +115,21 @@ export function PerformanceSnapshot() {
               fontSize: 10,
             }}
           />
-          <Bar dataKey="rate" radius={[4, 4, 0, 0]} maxBarSize={32}>
+          <defs>
+            <linearGradient id="barGreen" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#22c55e" />
+              <stop offset="100%" stopColor="#16a34a" />
+            </linearGradient>
+            <linearGradient id="barGray" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#e5e7eb" />
+              <stop offset="100%" stopColor="#d1d5db" />
+            </linearGradient>
+          </defs>
+          <Bar dataKey="rate" radius={[6, 6, 0, 0]} maxBarSize={32}>
             {chartData.map((entry, index) => (
               <Cell
                 key={index}
-                fill={entry.rate >= BENCHMARK ? '#22c55e' : '#e5e7eb'}
+                fill={entry.rate >= BENCHMARK ? 'url(#barGreen)' : 'url(#barGray)'}
               />
             ))}
           </Bar>

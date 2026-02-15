@@ -6,15 +6,18 @@
  */
 
 import { supabase } from '@/lib/supabase'
+import { extractEdgeFunctionError } from '@/services/edgeFunctionErrors'
 import type { LinkedInConnectionSafe } from '@/lib/types'
 
 const LINKEDIN_AUTH_URL = 'https://www.linkedin.com/oauth/v2/authorization'
 const LINKEDIN_MAINTENANCE_MODE = import.meta.env.VITE_LINKEDIN_MAINTENANCE_MODE === 'true'
 
-// Required scopes for reading and writing posts
+// Required scopes for posting and authentication.
+// NOTE: r_member_social is intentionally omitted — it requires the restricted
+// Community Management API product which most LinkedIn apps don't have approved.
+// The socialMetadata endpoint used for analytics sync works with w_member_social.
 const REQUIRED_SCOPES = [
-  'r_member_social',  // Read member posts and social data
-  'w_member_social',  // Write/create posts on behalf of member (Phase 5)
+  'w_member_social',  // Write/create posts on behalf of member
   'openid',           // OpenID Connect
   'profile',          // Basic profile info
 ]
@@ -68,7 +71,8 @@ export async function exchangeCodeForTokens(code: string): Promise<LinkedInConne
   })
 
   if (error) {
-    throw new Error(`Failed to exchange authorization code: ${error.message}`)
+    const msg = await extractEdgeFunctionError(error, 'LinkedIn authorization failed. Please try again.')
+    throw new Error(msg)
   }
   if (!data?.success || !data.connection) {
     throw new Error(data?.error || 'LinkedIn authorization failed.')
@@ -88,7 +92,8 @@ export async function refreshAccessToken(): Promise<LinkedInConnectionSafe> {
   })
 
   if (error) {
-    throw new Error(`Failed to refresh token: ${error.message}`)
+    const msg = await extractEdgeFunctionError(error, 'LinkedIn token refresh failed. Please try again.')
+    throw new Error(msg)
   }
   if (!data?.success || !data.connection) {
     throw new Error(data?.error || 'LinkedIn token refresh failed.')
@@ -109,7 +114,8 @@ export async function disconnectLinkedInConnection(connectionId?: string): Promi
   })
 
   if (error) {
-    throw new Error(`Failed to disconnect LinkedIn account: ${error.message}`)
+    const msg = await extractEdgeFunctionError(error, 'Failed to disconnect LinkedIn account.')
+    throw new Error(msg)
   }
   if (!data?.success) {
     throw new Error(data?.error || 'Failed to disconnect LinkedIn account.')
@@ -120,14 +126,18 @@ export async function disconnectLinkedInConnection(connectionId?: string): Promi
  * Get the team LinkedIn connection (shared across all users).
  */
 export async function getTeamLinkedInConnection(): Promise<LinkedInConnectionSafe | null> {
-  const { data, error } = await supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
-    body: {
-      action: 'get_team_connection',
-    },
-  })
+  const { data, error } = await Promise.race([
+    supabase.functions.invoke<LinkedInAuthResponse>('linkedin-auth', {
+      body: { action: 'get_team_connection' },
+    }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Team connection check timed out.')), 10_000)
+    ),
+  ])
 
   if (error) {
-    throw new Error(`Failed to fetch team connection: ${error.message}`)
+    const msg = await extractEdgeFunctionError(error, 'Failed to fetch team connection.')
+    throw new Error(msg)
   }
 
   return data?.connection ?? null
@@ -146,7 +156,8 @@ export async function exchangeCodeForTeamTokens(code: string): Promise<LinkedInC
   })
 
   if (error) {
-    throw new Error(`Failed to exchange authorization code: ${error.message}`)
+    const msg = await extractEdgeFunctionError(error, 'LinkedIn authorization failed. Please try again.')
+    throw new Error(msg)
   }
   if (!data?.success || !data.connection) {
     throw new Error(data?.error || 'LinkedIn authorization failed.')

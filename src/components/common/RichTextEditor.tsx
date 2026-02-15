@@ -4,12 +4,21 @@
  * Enhanced textarea with:
  * - Real-time character counter with color states
  * - Emoji picker (emojis count as 2 chars on LinkedIn) - lazy loaded
- * - Markdown toolbar (bold, italic, bullets, numbers)
+ * - Unicode bold/italic formatting (renders on LinkedIn)
+ * - Bullet and numbered list toolbar with toggle support
  */
 
 import { useState, useRef, useCallback, lazy, Suspense } from 'react'
 import type { EmojiClickData, Theme } from 'emoji-picker-react'
 import { Smile, Bold, Italic, List, ListOrdered, AlertCircle, Loader2 } from 'lucide-react'
+import {
+  toUnicodeBold,
+  fromUnicodeBold,
+  isUnicodeBold,
+  toUnicodeItalic,
+  fromUnicodeItalic,
+  isUnicodeItalic,
+} from '@/lib/unicodeFormatting'
 
 // Lazy load emoji picker to reduce initial bundle size (~300KB)
 const EmojiPicker = lazy(() => import('emoji-picker-react'))
@@ -75,7 +84,7 @@ export function RichTextEditor({
   // Get border color based on state
   const getBorderColor = () => {
     if (isOverLimit) return 'border-red-300 focus:border-red-500 focus:ring-red-500/20'
-    return 'border-gray-300 focus:border-accent-500 focus:ring-accent-500/20'
+    return 'border-gray-200 focus:border-accent-400 focus:ring-accent-500/20'
   }
 
   // Insert text at cursor position
@@ -106,9 +115,9 @@ export function RichTextEditor({
     setShowEmojiPicker(false)
   }
 
-  // Wrap selected text with markdown syntax
-  const wrapSelection = useCallback(
-    (prefix: string, suffix: string = prefix) => {
+  // Apply Unicode bold or italic formatting to selected text (with toggle)
+  const applyUnicodeFormatting = useCallback(
+    (format: 'bold' | 'italic') => {
       const textarea = textareaRef.current
       if (!textarea) return
 
@@ -116,81 +125,124 @@ export function RichTextEditor({
       const end = textarea.selectionEnd
       const selectedText = value.substring(start, end)
 
-      if (selectedText) {
-        // Wrap selected text
-        const wrappedText = `${prefix}${selectedText}${suffix}`
-        const newValue = value.substring(0, start) + wrappedText + value.substring(end)
-        onChange(newValue)
+      if (!selectedText) return // Nothing selected — do nothing
 
-        // Select the wrapped text (including markers)
-        requestAnimationFrame(() => {
-          textarea.focus()
-          textarea.setSelectionRange(start, start + wrappedText.length)
-        })
+      let converted: string
+      if (format === 'bold') {
+        converted = isUnicodeBold(selectedText)
+          ? fromUnicodeBold(selectedText)
+          : toUnicodeBold(selectedText)
       } else {
-        // Insert markers and place cursor between them
-        const newValue = value.substring(0, start) + prefix + suffix + value.substring(end)
-        onChange(newValue)
-
-        requestAnimationFrame(() => {
-          textarea.focus()
-          const newPos = start + prefix.length
-          textarea.setSelectionRange(newPos, newPos)
-        })
+        converted = isUnicodeItalic(selectedText)
+          ? fromUnicodeItalic(selectedText)
+          : toUnicodeItalic(selectedText)
       }
-    },
-    [value, onChange]
-  )
 
-  // Insert list item at current line
-  const insertListItem = useCallback(
-    (marker: string) => {
-      const textarea = textareaRef.current
-      if (!textarea) return
-
-      const start = textarea.selectionStart
-      const beforeCursor = value.substring(0, start)
-
-      // Find the start of the current line
-      const lastNewline = beforeCursor.lastIndexOf('\n')
-      const lineStart = lastNewline + 1
-
-      // Insert marker at the beginning of the current line
-      const newValue =
-        value.substring(0, lineStart) + marker + ' ' + value.substring(lineStart)
-
+      const newValue = value.substring(0, start) + converted + value.substring(end)
       onChange(newValue)
 
       requestAnimationFrame(() => {
         textarea.focus()
-        const newPos = start + marker.length + 1
-        textarea.setSelectionRange(newPos, newPos)
+        textarea.setSelectionRange(start, start + converted.length)
       })
     },
     [value, onChange]
   )
 
-  // Toolbar button component
+  // Toggle bullet or numbered list on selected lines
+  const toggleListFormatting = useCallback(
+    (type: 'bullet' | 'numbered') => {
+      const textarea = textareaRef.current
+      if (!textarea) return
+
+      const start = textarea.selectionStart
+      const end = textarea.selectionEnd
+
+      // Find the full lines covered by the selection
+      const beforeSelection = value.substring(0, start)
+      const firstLineStart = beforeSelection.lastIndexOf('\n') + 1
+      const afterSelection = value.substring(end)
+      const nextNewline = afterSelection.indexOf('\n')
+      const lastLineEnd = nextNewline === -1 ? value.length : end + nextNewline
+
+      const selectedBlock = value.substring(firstLineStart, lastLineEnd)
+      const lines = selectedBlock.split('\n')
+
+      const bulletRegex = /^• /
+      const numberedRegex = /^\d+\.\s/
+      const checkRegex = type === 'bullet' ? bulletRegex : numberedRegex
+      const allHaveMarker = lines.every(
+        line => line.trim() === '' || checkRegex.test(line)
+      )
+
+      let newLines: string[]
+      if (allHaveMarker) {
+        // Toggle off — remove markers
+        newLines = lines.map(line => {
+          if (type === 'bullet') return line.replace(/^• /, '')
+          return line.replace(/^\d+\.\s/, '')
+        })
+      } else {
+        // Toggle on — add markers (replace existing opposite-type markers too)
+        newLines = lines.map((line, i) => {
+          if (line.trim() === '') return line
+          const cleaned = line.replace(/^(?:• |\d+\.\s)/, '')
+          if (type === 'bullet') return `• ${cleaned}`
+          return `${i + 1}. ${cleaned}`
+        })
+      }
+
+      const newBlock = newLines.join('\n')
+      const newValue =
+        value.substring(0, firstLineStart) + newBlock + value.substring(lastLineEnd)
+      onChange(newValue)
+
+      requestAnimationFrame(() => {
+        textarea.focus()
+        textarea.setSelectionRange(firstLineStart, firstLineStart + newBlock.length)
+      })
+    },
+    [value, onChange]
+  )
+
+  // Keyboard shortcuts for bold/italic
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'b') {
+        e.preventDefault()
+        applyUnicodeFormatting('bold')
+      } else if ((e.ctrlKey || e.metaKey) && e.key === 'i') {
+        e.preventDefault()
+        applyUnicodeFormatting('italic')
+      }
+    },
+    [applyUnicodeFormatting]
+  )
+
+  // Toolbar button — uses onMouseDown + preventDefault to keep textarea focused
   const ToolbarButton = ({
-    onClick,
+    onAction,
     title,
     children,
     active = false,
   }: {
-    onClick: () => void
+    onAction: () => void
     title: string
     children: React.ReactNode
     active?: boolean
   }) => (
     <button
       type="button"
-      onClick={onClick}
+      onMouseDown={e => {
+        e.preventDefault() // Prevent stealing focus from textarea
+        onAction()
+      }}
       title={title}
       disabled={disabled}
       className={`p-1.5 rounded transition-colors ${
         active
-          ? 'bg-accent-100 text-accent-700'
-          : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+          ? 'bg-accent-50 text-accent-600 ring-1 ring-accent-200'
+          : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
       } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
     >
       {children}
@@ -201,37 +253,37 @@ export function RichTextEditor({
     <div className="space-y-1">
       {/* Label */}
       {showLabel && label && (
-        <label htmlFor={id} className="block text-sm font-medium text-gray-700">
+        <label htmlFor={id} className="block text-xs font-medium text-gray-500">
           {label}
         </label>
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center gap-1 p-1 bg-gray-50 border border-gray-300 border-b-0 rounded-t-lg">
-        {/* Markdown formatting */}
-        <ToolbarButton onClick={() => wrapSelection('**')} title="Bold (Ctrl+B)">
+      <div className="flex items-center gap-0.5 p-1 bg-gray-50/80 border border-gray-200 border-b-0 rounded-t-lg">
+        {/* Text formatting */}
+        <ToolbarButton onAction={() => applyUnicodeFormatting('bold')} title="Bold (Ctrl+B)">
           <Bold className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={() => wrapSelection('_')} title="Italic (Ctrl+I)">
+        <ToolbarButton onAction={() => applyUnicodeFormatting('italic')} title="Italic (Ctrl+I)">
           <Italic className="h-4 w-4" />
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-300 mx-1" />
+        <div className="w-px h-4 bg-gray-200 mx-0.5" />
 
         {/* List formatting */}
-        <ToolbarButton onClick={() => insertListItem('•')} title="Bullet list">
+        <ToolbarButton onAction={() => toggleListFormatting('bullet')} title="Bullet list">
           <List className="h-4 w-4" />
         </ToolbarButton>
-        <ToolbarButton onClick={() => insertListItem('1.')} title="Numbered list">
+        <ToolbarButton onAction={() => toggleListFormatting('numbered')} title="Numbered list">
           <ListOrdered className="h-4 w-4" />
         </ToolbarButton>
 
-        <div className="w-px h-5 bg-gray-300 mx-1" />
+        <div className="w-px h-4 bg-gray-200 mx-0.5" />
 
         {/* Emoji picker */}
         <div className="relative">
           <ToolbarButton
-            onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+            onAction={() => setShowEmojiPicker(!showEmojiPicker)}
             title="Insert emoji"
             active={showEmojiPicker}
           >
@@ -272,7 +324,7 @@ export function RichTextEditor({
         <div className="flex-1" />
 
         {/* Character count */}
-        <div className={`text-xs px-2 ${getCharCountColor()}`}>
+        <div className={`text-[11px] px-2 font-medium tabular-nums ${getCharCountColor()}`}>
           {charCount.toLocaleString()} / {maxLength.toLocaleString()}
         </div>
       </div>
@@ -284,10 +336,11 @@ export function RichTextEditor({
         name={name}
         value={value}
         onChange={e => onChange(e.target.value)}
+        onKeyDown={handleKeyDown}
         placeholder={placeholder}
         disabled={disabled}
         rows={rows}
-        className={`w-full px-3 py-2 border rounded-b-lg focus:ring-2 transition-colors resize-y ${getBorderColor()} ${
+        className={`w-full px-3 py-2.5 border rounded-b-lg text-sm leading-relaxed focus:ring-2 transition-colors resize-y ${getBorderColor()} ${
           disabled ? 'bg-gray-50 cursor-not-allowed' : ''
         }`}
         style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}

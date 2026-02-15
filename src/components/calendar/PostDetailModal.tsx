@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { X, ExternalLink, Calendar, Clock, Tag, FileText, Trash2, ArrowRight, ChevronDown, ChevronUp, Linkedin, Loader2, AlertTriangle } from 'lucide-react'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { PillarBadge } from '@/components/posts/PillarBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
@@ -8,7 +8,10 @@ import { RoleBadge } from '@/components/common/RoleBadge'
 import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
 import { PostComments } from '@/components/posts/PostComments'
 import { useAuth } from '@/hooks/useAuth'
-import { deletePost } from '@/hooks/usePosts'
+import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
+import { deletePost, updatePost } from '@/hooks/usePosts'
+import { updatePostStatus } from '@/hooks/useStatusUpdate'
+import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { formatDate, formatTime } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
@@ -21,16 +24,37 @@ interface PostDetailModalProps {
 
 export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetailModalProps) {
   const navigate = useNavigate()
-  const { canDeletePost } = useAuth()
+  const { profile, canDeletePost } = useAuth()
+  const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
+
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [showComments, setShowComments] = useState(false)
+  const [isPublishing, setIsPublishing] = useState(false)
+  const [publishError, setPublishError] = useState<string | null>(null)
+  const [publishWarning, setPublishWarning] = useState<string | null>(null)
+
+  // Reset publish state when post changes
+  useEffect(() => {
+    setPublishError(null)
+    setPublishWarning(null)
+    setIsPublishing(false)
+  }, [post?.id])
 
   if (!isOpen || !post) return null
 
+  // LinkedIn derived state
+  const hasLinkedInContent = !!post.content_body
+  const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
+
+  const scheduledDateTime = post.post_date && post.scheduled_time
+    ? new Date(`${post.post_date}T${post.scheduled_time}`)
+    : new Date()
+  const isImmediatePost = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
+
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget && !deleting) {
+    if (e.target === e.currentTarget && !deleting && !isPublishing) {
       onClose()
     }
   }
@@ -54,6 +78,47 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
     }
   }
 
+  const handlePostToLinkedIn = async () => {
+    if (!profile) return
+    setIsPublishing(true)
+    setPublishError(null)
+    setPublishWarning(null)
+
+    try {
+      // Compose and save linkedin_post_content
+      const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+      await updatePost(post.id, { linkedin_post_content: linkedInContent } as Parameters<typeof updatePost>[1])
+
+      if (isImmediatePost) {
+        // Approved → Scheduled, then publishPostNow handles Scheduled → Posted
+        await updatePostStatus({ postId: post.id, currentStatus: 'Approved', newStatus: 'Scheduled', userId: profile.id })
+        const result = await publishPostNow(post.id)
+        if (!result.success) {
+          setPublishError(result.error || 'Failed to publish to LinkedIn')
+          // Revert Scheduled → Approved so user can retry
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
+          return // Stay on modal to show error
+        }
+        if (post.image_path && result.imageIncluded === false) {
+          setPublishWarning('Post published to LinkedIn, but the image could not be uploaded.')
+        }
+      } else {
+        // enableAutoSchedule handles Approved → Scheduled
+        const success = await enableAutoSchedule(post.id)
+        if (!success) {
+          setPublishError('Failed to schedule for LinkedIn.')
+          return // Stay on modal to show error
+        }
+      }
+
+      onDeleted() // Refresh calendar data — only on success
+    } catch (err) {
+      setPublishError(err instanceof Error ? err.message : 'Failed to publish to LinkedIn.')
+    } finally {
+      setIsPublishing(false)
+    }
+  }
+
   return (
     <>
       {/* Modal */}
@@ -71,7 +136,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
             <h2 className="text-lg font-semibold text-gray-900">Post Details</h2>
             <button
               onClick={onClose}
-              disabled={deleting}
+              disabled={deleting || isPublishing}
               className="text-gray-400 hover:text-gray-600 disabled:opacity-50"
             >
               <X className="h-5 w-5" />
@@ -168,7 +233,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100"
               >
                 <ExternalLink className="h-4 w-4" />
-                Open External Draft
+                View Inspiration
               </a>
             )}
 
@@ -205,27 +270,107 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
           </div>
 
           {/* Footer Actions */}
-          <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 flex items-center justify-between gap-4">
-            <div>
-              {canDeletePost && (
-                <button
-                  onClick={() => setShowDeleteConfirm(true)}
-                  disabled={deleting}
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Delete Post
-                </button>
-              )}
+          <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 space-y-3">
+            {/* LinkedIn Actions for Approved posts */}
+            {post.status === 'Approved' && (
+              <div className="space-y-2">
+                {canPublishToLinkedIn && (
+                  <button
+                    onClick={handlePostToLinkedIn}
+                    disabled={isPublishing || deleting}
+                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] disabled:opacity-50 transition-colors"
+                  >
+                    {isPublishing ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        {isImmediatePost ? 'Publishing...' : 'Scheduling...'}
+                      </>
+                    ) : (
+                      <>
+                        <Linkedin className="h-4 w-4" />
+                        {isImmediatePost ? 'Post to LinkedIn Now' : 'Schedule LinkedIn Post'}
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {/* Connection warnings */}
+                {!isTeamConnected && isOAuthReady && (
+                  <div className="flex items-start gap-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                    <Linkedin className="h-3.5 w-3.5 text-blue-600 flex-shrink-0 mt-0.5" />
+                    <span className="text-xs text-blue-700">
+                      Connect LinkedIn in <Link to="/settings" className="underline font-medium">Settings</Link>
+                    </span>
+                  </div>
+                )}
+                {isTeamConnected && isTeamExpired && (
+                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
+                    <span className="text-xs text-amber-700">
+                      Token expired. <Link to="/settings" className="underline font-medium">Reconnect</Link>
+                    </span>
+                  </div>
+                )}
+                {isTeamConnected && !hasLinkedInContent && (
+                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
+                    <span className="text-xs text-amber-700">Add content to enable LinkedIn publishing.</span>
+                  </div>
+                )}
+
+                {/* Publish error/warning */}
+                {publishError && (
+                  <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                    <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-shrink-0" />
+                    <span className="text-xs text-red-700">{publishError}</span>
+                  </div>
+                )}
+                {publishWarning && (
+                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
+                    <span className="text-xs text-amber-700">{publishWarning}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Scheduled post indicators */}
+            {post.status === 'Scheduled' && !post.linkedin_post_urn && (
+              <div className="flex items-center justify-center gap-2 p-2 bg-purple-50 border border-purple-200 rounded-lg">
+                <Linkedin className="h-3.5 w-3.5 text-purple-600" />
+                <span className="text-xs font-medium text-purple-700">Scheduled for LinkedIn</span>
+              </div>
+            )}
+            {post.status === 'Scheduled' && post.linkedin_post_urn && (
+              <div className="flex items-center justify-center gap-2 p-2 bg-blue-50 border border-blue-200 rounded-lg">
+                <Linkedin className="h-3.5 w-3.5 text-blue-600" />
+                <span className="text-xs text-blue-700">Already published to LinkedIn</span>
+              </div>
+            )}
+
+            {/* Bottom row: Delete + View Full Details */}
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                {canDeletePost && (
+                  <button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    disabled={deleting || isPublishing}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Delete Post
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={handleViewFullDetails}
+                disabled={deleting || isPublishing}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
+              >
+                View Full Details
+                <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              onClick={handleViewFullDetails}
-              disabled={deleting}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 disabled:opacity-50"
-            >
-              View Full Details
-              <ArrowRight className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </div>

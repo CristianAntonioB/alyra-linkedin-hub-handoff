@@ -14,26 +14,47 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
   usePerformanceAlerts()
 
   return (
-    <header className="relative z-30 bg-white border-b border-gray-100 shadow-sm px-6 py-4">
+    <header className="relative z-30 bg-white/60 backdrop-blur-xl border-b border-gray-200/30 px-6 py-2.5">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold text-gray-900">{title}</h1>
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold tracking-tight text-gray-900">{title}</h1>
           {subtitle && (
-            <p className="mt-1 text-sm text-gray-500">{subtitle}</p>
+            <p className="text-xs text-gray-400 truncate">{subtitle}</p>
           )}
         </div>
 
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3">
           <SearchBar />
 
-          {actions}
+          {actions && (
+            <>
+              <div className="h-4 w-px bg-gray-200/60" />
+              {actions}
+            </>
+          )}
 
-          <NotificationPanel />
+          <div className="h-4 w-px bg-gray-200/60" />
 
-          <div className="flex items-center gap-2 pl-4 border-l border-gray-200">
-            <span className="text-sm text-gray-500">
-              Welcome back, <span className="font-medium text-gray-700">{profile?.name?.split(' ')[0]}</span>
-            </span>
+          <div className="flex items-center gap-1.5">
+            <NotificationPanel />
+
+            {profile?.avatar_url ? (
+              <img
+                src={profile.avatar_url}
+                alt={profile.name || 'User'}
+                title={profile.name || 'User'}
+                className="h-8 w-8 rounded-full object-cover ring-2 ring-white/80"
+              />
+            ) : (
+              <div
+                title={profile?.name || 'User'}
+                className="h-8 w-8 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white/80"
+              >
+                <span className="text-xs font-semibold text-white">
+                  {profile?.name?.charAt(0).toUpperCase() || 'U'}
+                </span>
+              </div>
+            )}
           </div>
         </div>
       </div>

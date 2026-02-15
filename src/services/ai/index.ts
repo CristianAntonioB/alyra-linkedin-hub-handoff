@@ -7,6 +7,7 @@ export {
   generateHooks,
   generateCTAs,
   generateRepurpose,
+  generateHashtagSuggestions,
   checkAIQuota,
   extractURLContext,
   generateContentWithContext,
@@ -30,3 +31,11 @@ export {
   saveVoiceProfile,
   formatVoiceForPrompt,
 } from './voiceService'
+
+export {
+  generateRemixContent,
+  buildRemixPrompt,
+  REMIX_MODES,
+  type RemixMode,
+  type RemixModeInfo,
+} from './remixService'

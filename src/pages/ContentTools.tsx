@@ -7,6 +7,7 @@
 import { useState } from 'react'
 import { BookOpen, Wand2 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
+import { cn, cardBase } from '@/lib/utils'
 import { HookLibrary, PromptBuilder, AIFeatureCard } from '@/components/content'
 
 type ActiveTab = 'hooks' | 'prompts'
@@ -25,21 +26,22 @@ export function ContentTools() {
       subtitle="AI-powered tools for creating engaging LinkedIn content"
     >
       {/* AI Status Card */}
-      <div className="mb-6">
+      <div className="mb-6 animate-fade-in">
         <AIFeatureCard />
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 mb-6">
+      <div className="inline-flex gap-1 p-1 rounded-xl bg-white/70 backdrop-blur-sm border border-white/60 shadow-card mb-6 animate-fade-in" style={{ animationDelay: '75ms' }}>
         {tabs.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
+            className={cn(
+              'flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium text-sm transition-all duration-200',
               activeTab === tab.id
-                ? 'bg-primary text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
+                ? 'bg-gradient-brand text-white shadow-glow-brand'
+                : 'text-gray-500 hover:text-gray-900 hover:bg-gray-100/80'
+            )}
           >
             <tab.icon className="h-4 w-4" />
             {tab.label}
@@ -48,17 +50,21 @@ export function ContentTools() {
       </div>
 
       {/* Tab content */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
+      <div className={cn(cardBase, 'p-6 animate-fade-in')} style={{ animationDelay: '150ms' }}>
         {activeTab === 'hooks' && (
           <>
-            <div className="flex items-center gap-2 mb-4">
-              <BookOpen className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-semibold text-gray-900">Hook Library</h2>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="rounded-lg p-2 bg-gradient-to-br from-primary-500 to-primary-700 shadow-sm">
+                <BookOpen className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Hook Library</h2>
+                <p className="text-sm text-gray-500">
+                  Browse proven hook templates organized by category. Click &ldquo;Use&rdquo; to copy to your
+                  post or &ldquo;Copy&rdquo; to save to clipboard.
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-gray-500 mb-6">
-              Browse proven hook templates organized by category. Click &ldquo;Use&rdquo; to copy to your
-              post or &ldquo;Copy&rdquo; to save to clipboard.
-            </p>
             <HookLibrary
               onSelect={hook => {
                 // Copy to clipboard and show toast
@@ -70,14 +76,18 @@ export function ContentTools() {
 
         {activeTab === 'prompts' && (
           <>
-            <div className="flex items-center gap-2 mb-4">
-              <Wand2 className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-semibold text-gray-900">Prompt Builder</h2>
+            <div className="flex items-center gap-3 mb-6">
+              <div className="rounded-lg p-2 bg-gradient-to-br from-purple-500 to-indigo-600 shadow-sm">
+                <Wand2 className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">Prompt Builder</h2>
+                <p className="text-sm text-gray-500">
+                  Build prompts from templates by filling in variables. Copy the prompt to use with
+                  external AI tools, or use the built-in generation when configured.
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-gray-500 mb-6">
-              Build prompts from templates by filling in variables. Copy the prompt to use with
-              external AI tools, or use the built-in generation when configured.
-            </p>
             <PromptBuilder
               onGenerate={prompt => {
                 // Future: Trigger AI generation

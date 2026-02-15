@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
 import { isToday, addDays, subDays, format } from 'date-fns'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { PillarBadge } from '@/components/posts/PillarBadge'
-import { formatTime, statusAccentColors, truncate } from '@/lib/utils'
+import { formatTime, statusAccentColors, truncate, cn, cardBase } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface DayCalendarViewProps {
@@ -60,7 +60,7 @@ export function DayCalendarView({
   const handleToday = () => onDateChange(new Date())
 
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-card overflow-hidden">
+    <div className={cn(cardBase, 'overflow-hidden')}>
       {/* Header */}
       <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
         <div className="flex items-center gap-4">

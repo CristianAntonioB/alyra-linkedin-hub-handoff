@@ -96,10 +96,10 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
         ) : (
           <div className="space-y-2">
             {Object.entries(groupedTemplates).map(([category, categoryTemplates]) => (
-              <div key={category} className="border border-gray-200 rounded-lg overflow-hidden">
+              <div key={category} className="border border-white/60 rounded-xl overflow-hidden bg-white/60 backdrop-blur-sm shadow-sm">
                 <button
                   onClick={() => toggleCategory(category)}
-                  className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 hover:bg-gray-100 transition-colors"
+                  className="w-full flex items-center justify-between px-4 py-3 bg-white/50 hover:bg-white/80 transition-all duration-200"
                 >
                   <span className="font-medium text-gray-700">
                     {categoryLabels[category] || category}
@@ -119,8 +119,8 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
                         onClick={() => handleTemplateSelect(template)}
                         className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
                           selectedTemplate?.id === template.id
-                            ? 'bg-primary/10 text-primary'
-                            : 'hover:bg-gray-100 text-gray-700'
+                            ? 'bg-gradient-brand-subtle text-primary-700 border border-primary-200'
+                            : 'hover:bg-gray-50 text-gray-700'
                         }`}
                       >
                         <p className="font-medium text-sm">{template.name}</p>
@@ -166,7 +166,7 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
             {/* Preview */}
             <div>
               <h4 className="text-sm font-medium text-gray-700 mb-2">Preview</h4>
-              <div className="p-4 bg-gray-50 rounded-lg border border-gray-200 max-h-48 overflow-y-auto">
+              <div className="p-4 bg-gradient-brand-subtle rounded-xl border border-primary-100 max-h-48 overflow-y-auto">
                 <p className="text-sm text-gray-600 whitespace-pre-wrap">{builtPrompt}</p>
               </div>
             </div>
@@ -176,7 +176,7 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
               <button
                 onClick={handleCopy}
                 disabled={!allVariablesFilled}
-                className="flex items-center gap-2 px-4 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-4 py-2 bg-white/80 border border-gray-200 rounded-xl hover:bg-gray-50 hover:border-gray-300 shadow-sm transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {copied ? (
                   <>
@@ -195,7 +195,7 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
                 <button
                   onClick={() => onGenerate?.(builtPrompt)}
                   disabled={!allVariablesFilled}
-                  className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex items-center gap-2 px-4 py-2 text-white bg-gradient-brand rounded-xl shadow-sm hover:shadow-glow-brand hover:opacity-90 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Sparkles className="h-4 w-4" />
                   <span>Generate with AI</span>
@@ -210,7 +210,9 @@ export function PromptBuilder({ defaultVariables = {}, onGenerate }: PromptBuild
           </>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 text-gray-400">
-            <Sparkles className="h-12 w-12 mb-3" />
+            <div className="rounded-2xl p-4 bg-gradient-brand-subtle mb-3">
+              <Sparkles className="h-12 w-12 text-primary-300" />
+            </div>
             <p>Select a template to get started</p>
           </div>
         )}

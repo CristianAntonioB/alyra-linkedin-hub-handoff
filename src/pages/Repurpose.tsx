@@ -5,8 +5,9 @@
  */
 
 import { useState } from 'react'
-import { Recycle, TrendingUp, Lightbulb, CheckCircle, RefreshCw } from 'lucide-react'
+import { Recycle, TrendingUp, Lightbulb, CheckCircle, RefreshCw, ChevronRight } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
+import { cn, cardBase } from '@/lib/utils'
 import { TopPerformersList, SuggestionCard } from '@/components/repurpose'
 import {
   useTopPerformers,
@@ -133,20 +134,29 @@ export function Repurpose() {
           }}
           role="button"
           tabIndex={0}
-          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+          className={cn(
+            'group relative bg-white rounded-xl border shadow-card p-4 cursor-pointer overflow-hidden',
+            'transition-all duration-200 hover:shadow-card-hover hover:scale-[1.02]',
             statusFilter === 'pending' && activeTab === 'suggestions'
-              ? 'border-amber-300 ring-2 ring-amber-200'
-              : 'border-gray-100'
-          }`}
+              ? 'border-amber-300 ring-2 ring-amber-200 shadow-[0_0_20px_rgba(245,158,11,0.10)]'
+              : 'border-gray-200/80 hover:border-amber-200'
+          )}
         >
+          <div className={cn(
+            'absolute top-0 left-0 right-0 h-1 rounded-t-xl transition-opacity',
+            statusFilter === 'pending' && activeTab === 'suggestions'
+              ? 'bg-amber-400 opacity-100'
+              : 'bg-amber-300 opacity-0 group-hover:opacity-100'
+          )} />
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-amber-100">
               <Lightbulb className="h-5 w-5 text-amber-600" />
             </div>
-            <div>
+            <div className="flex-1">
               <p className="text-2xl font-semibold text-gray-900">{stats.pending}</p>
               <p className="text-sm text-gray-500">Pending</p>
             </div>
+            <ChevronRight className="h-4 w-4 text-gray-300 transition-all duration-200 group-hover:text-amber-500 group-hover:translate-x-0.5" />
           </div>
         </div>
         <div
@@ -156,20 +166,29 @@ export function Repurpose() {
           }}
           role="button"
           tabIndex={0}
-          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+          className={cn(
+            'group relative bg-white rounded-xl border shadow-card p-4 cursor-pointer overflow-hidden',
+            'transition-all duration-200 hover:shadow-card-hover hover:scale-[1.02]',
             statusFilter === 'accepted' && activeTab === 'suggestions'
-              ? 'border-blue-300 ring-2 ring-blue-200'
-              : 'border-gray-100'
-          }`}
+              ? 'border-blue-300 ring-2 ring-blue-200 shadow-[0_0_20px_rgba(59,130,246,0.10)]'
+              : 'border-gray-200/80 hover:border-blue-200'
+          )}
         >
+          <div className={cn(
+            'absolute top-0 left-0 right-0 h-1 rounded-t-xl transition-opacity',
+            statusFilter === 'accepted' && activeTab === 'suggestions'
+              ? 'bg-blue-400 opacity-100'
+              : 'bg-blue-300 opacity-0 group-hover:opacity-100'
+          )} />
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-blue-100">
               <Recycle className="h-5 w-5 text-blue-600" />
             </div>
-            <div>
+            <div className="flex-1">
               <p className="text-2xl font-semibold text-gray-900">{stats.accepted}</p>
               <p className="text-sm text-gray-500">In Progress</p>
             </div>
+            <ChevronRight className="h-4 w-4 text-gray-300 transition-all duration-200 group-hover:text-blue-500 group-hover:translate-x-0.5" />
           </div>
         </div>
         <div
@@ -179,20 +198,29 @@ export function Repurpose() {
           }}
           role="button"
           tabIndex={0}
-          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+          className={cn(
+            'group relative bg-white rounded-xl border shadow-card p-4 cursor-pointer overflow-hidden',
+            'transition-all duration-200 hover:shadow-card-hover hover:scale-[1.02]',
             statusFilter === 'completed' && activeTab === 'suggestions'
-              ? 'border-green-300 ring-2 ring-green-200'
-              : 'border-gray-100'
-          }`}
+              ? 'border-green-300 ring-2 ring-green-200 shadow-[0_0_20px_rgba(34,197,94,0.10)]'
+              : 'border-gray-200/80 hover:border-green-200'
+          )}
         >
+          <div className={cn(
+            'absolute top-0 left-0 right-0 h-1 rounded-t-xl transition-opacity',
+            statusFilter === 'completed' && activeTab === 'suggestions'
+              ? 'bg-green-400 opacity-100'
+              : 'bg-green-300 opacity-0 group-hover:opacity-100'
+          )} />
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-green-100">
               <CheckCircle className="h-5 w-5 text-green-600" />
             </div>
-            <div>
+            <div className="flex-1">
               <p className="text-2xl font-semibold text-gray-900">{stats.completed}</p>
               <p className="text-sm text-gray-500">Completed</p>
             </div>
+            <ChevronRight className="h-4 w-4 text-gray-300 transition-all duration-200 group-hover:text-green-500 group-hover:translate-x-0.5" />
           </div>
         </div>
         <div
@@ -202,20 +230,29 @@ export function Repurpose() {
           }}
           role="button"
           tabIndex={0}
-          className={`bg-white rounded-xl border shadow-card p-4 cursor-pointer hover:shadow-md transition-all ${
+          className={cn(
+            'group relative bg-white rounded-xl border shadow-card p-4 cursor-pointer overflow-hidden',
+            'transition-all duration-200 hover:shadow-card-hover hover:scale-[1.02]',
             activeTab === 'top-performers'
-              ? 'border-purple-300 ring-2 ring-purple-200'
-              : 'border-gray-100'
-          }`}
+              ? 'border-purple-300 ring-2 ring-purple-200 shadow-[0_0_20px_rgba(168,85,247,0.10)]'
+              : 'border-gray-200/80 hover:border-purple-200'
+          )}
         >
+          <div className={cn(
+            'absolute top-0 left-0 right-0 h-1 rounded-t-xl transition-opacity',
+            activeTab === 'top-performers'
+              ? 'bg-purple-400 opacity-100'
+              : 'bg-purple-300 opacity-0 group-hover:opacity-100'
+          )} />
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-purple-100">
               <TrendingUp className="h-5 w-5 text-purple-600" />
             </div>
-            <div>
+            <div className="flex-1">
               <p className="text-2xl font-semibold text-gray-900">{topPerformers.length}</p>
               <p className="text-sm text-gray-500">Top Performers</p>
             </div>
+            <ChevronRight className="h-4 w-4 text-gray-300 transition-all duration-200 group-hover:text-purple-500 group-hover:translate-x-0.5" />
           </div>
         </div>
       </div>
@@ -224,11 +261,12 @@ export function Repurpose() {
       <div className="flex gap-2 mb-6">
         <button
           onClick={() => { setActiveTab('suggestions'); setStatusFilter(null) }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
+          className={cn(
+            'flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all',
             activeTab === 'suggestions'
-              ? 'bg-primary text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
+              ? 'bg-gradient-brand text-white shadow-sm'
+              : 'bg-white text-gray-700 border border-gray-200 shadow-sm hover:border-primary/30 hover:text-primary'
+          )}
         >
           <Lightbulb className="h-4 w-4" />
           Suggestions
@@ -240,11 +278,12 @@ export function Repurpose() {
         </button>
         <button
           onClick={() => { setActiveTab('top-performers'); setStatusFilter(null) }}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${
+          className={cn(
+            'flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all',
             activeTab === 'top-performers'
-              ? 'bg-primary text-white'
-              : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-          }`}
+              ? 'bg-gradient-brand text-white shadow-sm'
+              : 'bg-white text-gray-700 border border-gray-200 shadow-sm hover:border-primary/30 hover:text-primary'
+          )}
         >
           <TrendingUp className="h-4 w-4" />
           Top Performers
@@ -252,22 +291,25 @@ export function Repurpose() {
       </div>
 
       {/* Tab content */}
-      <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6">
-        {activeTab === 'suggestions' && (
-          <>
-            {loadingSuggestions ? (
+      {activeTab === 'suggestions' && (
+        <>
+          {loadingSuggestions ? (
+            <div className={cn(cardBase, 'p-6')}>
               <div className="flex items-center justify-center py-8">
                 <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
               </div>
-            ) : suggestions.length === 0 ? (
-              <div className="text-center py-8 text-gray-500">
-                <Lightbulb className="h-12 w-12 mx-auto mb-3 text-gray-300" />
-                <p>No suggestions yet.</p>
-                <p className="text-sm mt-1">
-                  Click &ldquo;Auto-Generate Suggestions&rdquo; to analyze your top performers.
-                </p>
-              </div>
-            ) : (
+            </div>
+          ) : suggestions.length === 0 ? (
+            <div className="text-center py-12 text-gray-500">
+              <Lightbulb className="h-12 w-12 mx-auto mb-3 text-gray-300" />
+              <p className="font-medium text-gray-600">No suggestions yet</p>
+              <p className="text-sm mt-1 max-w-sm mx-auto">
+                Click &ldquo;Auto-Generate Suggestions&rdquo; to analyze your top performers
+                and get repurposing ideas.
+              </p>
+            </div>
+          ) : (
+            <div className={cn(cardBase, 'p-6')}>
               <div className="space-y-6">
                 {/* Active filter indicator */}
                 {statusFilter && (
@@ -335,26 +377,45 @@ export function Repurpose() {
                     </div>
                   </div>
                 )}
-              </div>
-            )}
-          </>
-        )}
 
-        {activeTab === 'top-performers' && (
-          <>
-            <p className="text-sm text-gray-500 mb-4">
-              Click on a post to create a repurpose suggestion for it.
-            </p>
-            {loadingPerformers ? (
-              <div className="flex items-center justify-center py-8">
-                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+                {/* Empty filtered state */}
+                {statusFilter && (
+                  (statusFilter === 'pending' && pendingSuggestions.length === 0) ||
+                  (statusFilter === 'accepted' && acceptedSuggestions.length === 0) ||
+                  (statusFilter === 'completed' && completedSuggestions.length === 0)
+                ) && (
+                  <div className="text-center py-8 text-gray-500">
+                    <p className="text-sm">
+                      No {statusFilter === 'accepted' ? 'in-progress' : statusFilter} suggestions.
+                    </p>
+                    <button
+                      onClick={() => setStatusFilter(null)}
+                      className="mt-2 text-sm text-primary hover:underline"
+                    >
+                      Show all suggestions
+                    </button>
+                  </div>
+                )}
               </div>
-            ) : (
-              <TopPerformersList posts={topPerformers} onSelectPost={handleSelectPost} />
-            )}
-          </>
-        )}
-      </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {activeTab === 'top-performers' && (
+        <div className={cn(cardBase, 'p-6')}>
+          <p className="text-sm text-gray-500 mb-4">
+            Click on a post to create a repurpose suggestion for it.
+          </p>
+          {loadingPerformers ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+            </div>
+          ) : (
+            <TopPerformersList posts={topPerformers} onSelectPost={handleSelectPost} />
+          )}
+        </div>
+      )}
 
       {/* Format picker modal */}
       {showFormatPicker && selectedPost && (

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { KanbanCard } from './KanbanCard'
 import { PostDetailModal } from './PostDetailModal'
-import { statusAccentColors } from '@/lib/utils'
+import { statusAccentColors, cn, cardBase } from '@/lib/utils'
 import type { PostWithRelations, PostStatus } from '@/lib/types'
 
 interface KanbanViewProps {
@@ -43,7 +43,7 @@ export function KanbanView({ posts, onPostsChange }: KanbanViewProps) {
     // Sort each column by post_date
     Object.keys(grouped).forEach((status) => {
       grouped[status as PostStatus].sort(
-        (a, b) => new Date(a.post_date).getTime() - new Date(b.post_date).getTime()
+        (a, b) => new Date(b.post_date).getTime() - new Date(a.post_date).getTime()
       )
     })
 
@@ -63,7 +63,7 @@ export function KanbanView({ posts, onPostsChange }: KanbanViewProps) {
               className="flex-shrink-0 w-72 flex flex-col"
             >
               {/* Column Header */}
-              <div className="bg-white rounded-xl border border-gray-100 shadow-card p-3 mb-3">
+              <div className={cn(cardBase, 'p-3 mb-3')}>
                 <div className="flex items-center gap-2">
                   <div
                     className="w-3 h-3 rounded-full flex-shrink-0"

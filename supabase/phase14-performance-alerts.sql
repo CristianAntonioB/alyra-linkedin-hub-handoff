@@ -1,3 +1,9 @@
+-- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
 -- Phase 14: Enhanced Notifications & Performance Alerts
 -- Extends notification type and entity_type CHECK constraints to support
 -- performance milestones, deadline warnings, content gaps, and engagement spikes.

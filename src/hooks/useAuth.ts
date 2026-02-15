@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { AuthContext } from '@/contexts/auth-context'
+import { AuthContext } from '@/contexts/authTypes'
 import { permissions } from '@/lib/utils'
 
 export function useAuth() {

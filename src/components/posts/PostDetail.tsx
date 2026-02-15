@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2, Copy } from 'lucide-react'
+import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2, Copy, ImageIcon } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { StatusHistory } from './StatusHistory'
@@ -10,8 +10,9 @@ import { DeleteConfirmDialog } from '@/components/common/DeleteConfirmDialog'
 import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
-import { createPost, deletePost } from '@/hooks/usePosts'
+import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
+import { getPostImageUrl } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
@@ -34,6 +35,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [loading, setLoading] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
   const [publishError, setPublishError] = useState<string | null>(null)
+  const [publishWarning, setPublishWarning] = useState<string | null>(null)
   const [statusHistory, setStatusHistory] = useState<StatusHistoryEntry[]>([])
   const [showSendBackForm, setShowSendBackForm] = useState(false)
   const [showRevertForm, setShowRevertForm] = useState(false)
@@ -42,6 +44,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
+  const [imageUrl, setImageUrl] = useState<string | null>(null)
 
   // Check if LinkedIn publishing is available
   const hasLinkedInContent = !!post.content_body
@@ -73,6 +76,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     fetchHistory()
   }, [post.id, post.status])
 
+  useEffect(() => {
+    if (post.image_path) {
+      getPostImageUrl(post.image_path).then(setImageUrl).catch(() => setImageUrl(null))
+    } else {
+      setImageUrl(null)
+    }
+  }, [post.image_path])
+
   const optimisticCallbacks = {
     onOptimisticUpdate: (s: PostStatus) => setOptimisticStatus(s),
     onRevert: (s: PostStatus) => setOptimisticStatus(s),
@@ -88,7 +99,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setStatusError(null)
     try {
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Approved', userId: profile.id, notes: feedback || undefined, ...optimisticCallbacks })
-      onUpdate()
+      navigate('/calendar')
     } catch (err) {
       setStatusError(err instanceof Error ? err.message : 'Failed to approve post.')
     } finally {
@@ -122,9 +133,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
     setLoading(true)
     setPublishError(null)
+    setPublishWarning(null)
     setStatusError(null)
 
     try {
+      // Compose LinkedIn content from hook + body and save before publishing
+      const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+      await updatePost(post.id, { linkedin_post_content: linkedInContent })
+
       // Update status to Scheduled
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
 
@@ -136,6 +152,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         const result = await publishPostNow(post.id)
         if (!result.success) {
           setPublishError(result.error || 'Failed to publish to LinkedIn')
+          // Revert status back to Approved so the user can retry
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+        } else if (post.image_path && result.imageIncluded === false) {
+          setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
         }
       } else {
         // Schedule for future publishing via cron
@@ -324,6 +344,20 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
           )}
 
+          {imageUrl && (
+            <div className="mb-6">
+              <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                Attached Image
+              </h4>
+              <img
+                src={imageUrl}
+                alt="Post image"
+                className="max-w-full rounded-lg border border-gray-200"
+              />
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div className="flex items-center gap-2 text-gray-600">
               <Calendar className="h-4 w-4" />
@@ -367,7 +401,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               className="mt-6 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-primary-700 bg-primary-50 rounded-lg hover:bg-primary-100"
             >
               <ExternalLink className="h-4 w-4" />
-              Open External Draft
+              View Inspiration
             </a>
           )}
 
@@ -395,6 +429,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
       {/* Actions & History - Right Column */}
       <div className="space-y-6">
+        {/* Publish Failure Reason (persisted) */}
+        {post.post_failure_reason && (
+          <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
+            <div className="text-sm text-red-700">
+              <p className="font-medium">Publishing failed</p>
+              <p className="mt-0.5">{post.post_failure_reason}</p>
+            </div>
+          </div>
+        )}
+
         {/* Actions */}
         <div className="bg-white rounded-lg border border-gray-200 p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Actions</h3>
@@ -581,6 +626,16 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 </div>
               )}
 
+              {/* Image will be included indicator */}
+              {post.image_path && canPublishToLinkedIn && displayStatus === 'Approved' && (
+                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+                  <span className="text-sm text-green-700">
+                    Image will be published with this post on LinkedIn.
+                  </span>
+                </div>
+              )}
+
               {/* Warning if token expired */}
               {isTeamConnected && isTeamExpired && (
                 <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
@@ -596,6 +651,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
                   <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
                   <span className="text-sm text-red-700">{publishError}</span>
+                </div>
+              )}
+
+              {/* Publish Warning (e.g. image dropped) */}
+              {publishWarning && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">{publishWarning}</span>
                 </div>
               )}
 

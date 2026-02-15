@@ -6,8 +6,10 @@
 // Allowed origins for local development
 const DEV_ORIGINS = [
   'http://localhost:5173',  // Vite dev server
+  'http://localhost:5174',  // Vite dev server (alt port)
   'http://localhost:4173',  // Vite preview
   'http://127.0.0.1:5173',
+  'http://127.0.0.1:5174',
   'http://127.0.0.1:4173',
 ]
 

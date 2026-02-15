@@ -13,6 +13,7 @@ import {
   KanbanView,
 } from '@/components/calendar'
 import type { CalendarView } from '@/components/calendar'
+import { cn, cardBase } from '@/lib/utils'
 import { usePosts, useReferenceData, deletePost } from '@/hooks/usePosts'
 import { useAuth } from '@/hooks/useAuth'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
@@ -171,7 +172,7 @@ export function ContentCalendar() {
     >
       <div className="space-y-4">
         {/* Filter Bar */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-card p-4">
+        <div className={cn(cardBase, 'p-4')}>
           <div className="flex items-center gap-4">
             {/* Search Input */}
             <div className="relative flex-1 max-w-sm">

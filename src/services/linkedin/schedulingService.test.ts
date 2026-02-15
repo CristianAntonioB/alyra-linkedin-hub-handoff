@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { invokeMock, fromMock } = vi.hoisted(() => ({
+const { invokeMock, fromMock, getSessionMock, refreshSessionMock } = vi.hoisted(() => ({
   invokeMock: vi.fn(),
   fromMock: vi.fn(),
+  getSessionMock: vi.fn().mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null }),
+  refreshSessionMock: vi.fn().mockResolvedValue({ data: { session: { access_token: 'tok2' } }, error: null }),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -11,6 +13,10 @@ vi.mock('@/lib/supabase', () => ({
       invoke: invokeMock,
     },
     from: fromMock,
+    auth: {
+      getSession: getSessionMock,
+      refreshSession: refreshSessionMock,
+    },
   },
 }))
 
@@ -21,6 +27,8 @@ async function loadModule() {
 beforeEach(() => {
   invokeMock.mockReset()
   fromMock.mockReset()
+  getSessionMock.mockReset().mockResolvedValue({ data: { session: { access_token: 'tok' } }, error: null })
+  refreshSessionMock.mockReset().mockResolvedValue({ data: { session: { access_token: 'tok2' } }, error: null })
 })
 
 describe('processScheduledPosts', () => {

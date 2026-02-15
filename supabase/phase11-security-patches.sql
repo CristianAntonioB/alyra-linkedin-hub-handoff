@@ -1,4 +1,10 @@
 -- ============================================================================
+-- LEGACY STANDALONE SQL SCRIPT (REFERENCE)
+-- Canonical migration history is maintained in supabase/migrations/.
+-- Do not apply this file to new environments unless performing manual recovery.
+-- ============================================================================
+
+-- ============================================================================
 -- Phase 11: Security Patches
 -- Run AFTER phase10-linkedin-team-connection.sql
 -- ============================================================================
