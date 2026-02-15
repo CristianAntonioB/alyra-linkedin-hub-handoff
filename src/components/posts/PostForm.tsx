@@ -501,7 +501,6 @@ export function PostForm({ post, mode }: PostFormProps) {
               content={formData.content_body || ''}
               onContentChange={(val) => setFormData(prev => ({ ...prev, content_body: val }))}
               ctaType={formData.cta_type || undefined}
-              authorName={profile?.name}
               disabled={false}
               topic={formData.topic}
               pillarName={

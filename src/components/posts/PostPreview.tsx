@@ -68,9 +68,8 @@ function formatContent(text: string): string {
 export function PostPreview({
   content,
   hook,
-  topic,
-  authorName = 'Your Name',
-  authorTitle = 'Your Title • 1st',
+  authorName = 'Alyra Technology',
+  authorTitle = '158 followers',
   authorAvatar,
   imageUrl,
   maxLength = LINKEDIN_MAX_CHARS,
@@ -155,12 +154,14 @@ export function PostPreview({
                 <img
                   src={authorAvatar}
                   alt={authorName}
-                  className="w-12 h-12 rounded-full object-cover"
+                  className="w-12 h-12 rounded object-cover"
                 />
               ) : (
-                <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-semibold text-lg">
-                  {authorName.charAt(0).toUpperCase()}
-                </div>
+                <img
+                  src="/alyra-logo.png"
+                  alt={authorName}
+                  className="w-12 h-12 rounded object-cover"
+                />
               )}
             </div>
             {/* Author Info */}
@@ -185,11 +186,6 @@ export function PostPreview({
 
         {/* Post Content */}
         <div className="px-4 pb-3">
-          {topic && (
-            <p className="text-base font-semibold text-gray-900 mb-2">
-              {topic}
-            </p>
-          )}
           {fullContent ? (
             <>
               <div
