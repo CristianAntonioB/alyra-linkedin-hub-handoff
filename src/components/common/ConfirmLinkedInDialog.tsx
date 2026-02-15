@@ -7,16 +7,19 @@ interface ConfirmLinkedInDialogProps {
   onConfirm: () => void
   onCancel: () => void
   postTopic?: string
+  scheduledDateLabel?: string
 }
 
-export function ConfirmLinkedInDialog({ mode, onConfirm, onCancel, postTopic }: ConfirmLinkedInDialogProps) {
+export function ConfirmLinkedInDialog({ mode, onConfirm, onCancel, postTopic, scheduledDateLabel }: ConfirmLinkedInDialogProps) {
   if (!mode) return null
 
   const isPublish = mode === 'publish_now'
   const title = isPublish ? 'Publish to LinkedIn?' : 'Schedule for LinkedIn?'
   const description = isPublish
     ? 'This will immediately publish the post to your team\u2019s LinkedIn profile.'
-    : 'This will schedule the post for your next available time slot on LinkedIn.'
+    : scheduledDateLabel
+      ? `This will publish the post to LinkedIn on ${scheduledDateLabel}.`
+      : 'This will immediately publish the post to your team\u2019s LinkedIn profile.'
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">

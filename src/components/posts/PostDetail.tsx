@@ -11,7 +11,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
-import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
+import { publishPostNow, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { getPostImageUrl } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
@@ -173,6 +173,23 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     } finally {
       setLoading(false)
       setIsPublishing(false)
+    }
+  }
+
+  const handleCancelAutoSchedule = async () => {
+    setLoading(true)
+    setStatusError(null)
+    try {
+      const success = await disableAutoSchedule(post.id)
+      if (!success) {
+        setStatusError('Failed to cancel LinkedIn schedule.')
+        return
+      }
+      onUpdate()
+    } catch (err) {
+      setStatusError(err instanceof Error ? err.message : 'Failed to cancel schedule.')
+    } finally {
+      setLoading(false)
     }
   }
 
@@ -707,6 +724,19 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
           {displayStatus === 'Scheduled' && (
             <div className="space-y-3">
+              {/* Auto-schedule indicator */}
+              {post.auto_schedule_enabled && !post.linkedin_post_urn && (
+                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <Linkedin className="h-4 w-4 text-[#0a66c2] flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-700">
+                    <p className="font-medium">Scheduled for LinkedIn</p>
+                    <p className="mt-0.5">
+                      Will auto-publish on {formatDate(post.post_date)} at {formatTime(post.scheduled_time)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               <button
                 onClick={handleMarkAsPosted}
                 disabled={loading}
@@ -714,6 +744,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               >
                 Mark as Posted
               </button>
+
+              {/* Cancel LinkedIn auto-schedule */}
+              {post.auto_schedule_enabled && !post.linkedin_post_urn && canScheduleLinkedIn && (
+                <button
+                  onClick={handleCancelAutoSchedule}
+                  disabled={loading}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-red-700 bg-white border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50 transition-colors"
+                >
+                  Cancel LinkedIn Schedule
+                </button>
+              )}
 
               {/* Send Back Button for Scheduled status — all roles (only if not yet posted to LinkedIn) */}
               {!post.linkedin_post_urn && (

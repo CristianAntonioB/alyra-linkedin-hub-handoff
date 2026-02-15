@@ -14,7 +14,7 @@ import { linkChatSessionToPost } from '@/hooks/useAIChat'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin } from 'lucide-react'
-import { cn, cardBase } from '@/lib/utils'
+import { cn, cardBase, formatDate, formatTime } from '@/lib/utils'
 import { uploadPostImage, getPostImageUrl, deletePostImage } from '@/services/postImages'
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
 import RemixDropdown from '@/components/posts/RemixDropdown'
@@ -204,6 +204,12 @@ export function PostForm({ post, mode }: PostFormProps) {
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
   const showLinkedInOptions = isOAuthReady && !['Scheduled', 'Posted'].includes(formData.status) && (canPublishLinkedIn || canScheduleLinkedIn)
 
+  // Determine if the scheduled date/time is in the past (or within 5 minutes)
+  const scheduledDateTime = formData.post_date && formData.scheduled_time
+    ? new Date(`${formData.post_date}T${formData.scheduled_time}`)
+    : new Date()
+  const isScheduledInPast = scheduledDateTime <= new Date(Date.now() + 5 * 60 * 1000)
+
   const submitButtonText = useMemo(() => {
     if (saving && !isPublishing) return 'Saving...'
     if (saving && isPublishing) {
@@ -350,16 +356,32 @@ export function PostForm({ post, mode }: PostFormProps) {
             setPublishWarning('Post published but image could not be uploaded.')
           }
         } else {
-          // schedule mode: explicit status transition + flag toggle
+          // schedule mode: explicit status transition
           await updatePostStatus({ postId, currentStatus: 'Approved', newStatus: 'Scheduled', userId: profile.id })
-          const success = await enableAutoSchedule(postId)
-          if (!success) {
-            setPublishError('Failed to schedule for LinkedIn. The post was saved.')
-            // Revert Scheduled → Approved so user can retry
-            await updatePostStatus({ postId, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
-            setIsPublishing(false)
-            setSaving(false)
-            return // Stay on form to show error
+
+          if (isScheduledInPast) {
+            // Time already passed — publish immediately instead of waiting for cron
+            const result = await publishPostNow(postId)
+            if (!result.success) {
+              setPublishError(result.error || 'Failed to publish to LinkedIn')
+              await updatePostStatus({ postId, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
+              setIsPublishing(false)
+              setSaving(false)
+              return
+            }
+            if (formData.image_path && result.imageIncluded === false) {
+              setPublishWarning('Post published but image could not be uploaded.')
+            }
+          } else {
+            // Future time — flag for cron-based publishing
+            const success = await enableAutoSchedule(postId)
+            if (!success) {
+              setPublishError('Failed to schedule for LinkedIn. The post was saved.')
+              await updatePostStatus({ postId, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id })
+              setIsPublishing(false)
+              setSaving(false)
+              return
+            }
           }
         }
 
@@ -771,7 +793,7 @@ export function PostForm({ post, mode }: PostFormProps) {
                 ) : (
                   <Linkedin className="h-4 w-4" />
                 )}
-                Schedule
+                {isScheduledInPast ? 'Post Now' : 'Schedule'}
               </button>
             )}
             {canPublishLinkedIn && (
@@ -826,6 +848,11 @@ export function PostForm({ post, mode }: PostFormProps) {
       <ConfirmLinkedInDialog
         mode={pendingLinkedInMode}
         postTopic={formData.topic}
+        scheduledDateLabel={
+          !isScheduledInPast && formData.post_date
+            ? `${formatDate(formData.post_date)} at ${formatTime(formData.scheduled_time)}`
+            : undefined
+        }
         onCancel={() => setPendingLinkedInMode(null)}
         onConfirm={() => {
           const mode = pendingLinkedInMode
