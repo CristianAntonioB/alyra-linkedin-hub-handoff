@@ -10,14 +10,13 @@ import {
   Flame,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useCountUp } from '@/hooks/useCountUp'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { format } from 'date-fns'
-import type { PostWithRelations } from '@/lib/types'
+import type { PostWithRelations, PostStatus, DashboardStats } from '@/lib/types'
 
 interface DashboardHeroProps {
   firstName: string
-  stats: { next7DaysCount: number; awaitingApprovalCount: number; atRiskCount: number }
+  stats: DashboardStats
   loading: boolean
   todaysPosts: PostWithRelations[]
   canCreatePost: boolean
@@ -61,70 +60,77 @@ function getSmartCTA(
   return { label: 'View Calendar', href: '/calendar', icon: Calendar }
 }
 
-/* ── Progress Ring ── */
-const RING_RADIUS = 40
-const RING_STROKE = 6
-const RING_SIZE = (RING_RADIUS + RING_STROKE) * 2
-const CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS
+/* ── Pipeline Bar ── */
 
-function ProgressRing({ percentage, loading }: { percentage: number; loading: boolean }) {
+const PIPELINE_ORDER: PostStatus[] = ['Planned', 'Drafting', 'Review', 'Approved', 'Scheduled', 'Posted']
+
+const pipelineBarColors: Record<PostStatus, string> = {
+  Planned: 'bg-white/30',
+  Drafting: 'bg-blue-300',
+  Review: 'bg-amber-300',
+  Approved: 'bg-emerald-400',
+  Scheduled: 'bg-purple-300',
+  Posted: 'bg-white',
+}
+
+const pipelineDotColors: Record<PostStatus, string> = {
+  Planned: 'bg-white/40',
+  Drafting: 'bg-blue-300',
+  Review: 'bg-amber-300',
+  Approved: 'bg-emerald-400',
+  Scheduled: 'bg-purple-300',
+  Posted: 'bg-white',
+}
+
+function PipelineBar({ breakdown, total, loading }: { breakdown: Record<PostStatus, number>; total: number; loading: boolean }) {
   const [mounted, setMounted] = useState(false)
-  const animatedPct = useCountUp(mounted ? percentage : 0)
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setMounted(true))
     return () => cancelAnimationFrame(id)
   }, [])
 
-  const offset = CIRCUMFERENCE * (1 - (mounted ? percentage : 0) / 100)
+  const activeStatuses = PIPELINE_ORDER.filter((s) => breakdown[s] > 0)
 
   return (
-    <div className="flex flex-col items-center gap-1.5">
-      <svg
-        width={RING_SIZE}
-        height={RING_SIZE}
-        viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
-        className="transform -rotate-90"
-      >
-        {/* Background track */}
-        <circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          fill="none"
-          stroke="rgba(255,255,255,0.15)"
-          strokeWidth={RING_STROKE}
-        />
-        {/* Foreground arc */}
-        <circle
-          cx={RING_SIZE / 2}
-          cy={RING_SIZE / 2}
-          r={RING_RADIUS}
-          fill="none"
-          stroke="white"
-          strokeWidth={RING_STROKE}
-          strokeLinecap="round"
-          strokeDasharray={CIRCUMFERENCE}
-          strokeDashoffset={offset}
-          className="transition-[stroke-dashoffset] duration-1000 ease-out"
-        />
-      </svg>
-      {/* Center label overlaid on SVG */}
-      <div
-        className="absolute flex flex-col items-center justify-center"
-        style={{ width: RING_SIZE, height: RING_SIZE }}
-      >
-        {loading ? (
-          <span className="text-white/70 text-sm">…</span>
-        ) : percentage >= 0 ? (
-          <span className="text-2xl font-bold text-white tabular-nums">{animatedPct}%</span>
-        ) : (
-          <span className="text-white/70 text-lg">—</span>
-        )}
-      </div>
-      <span className="text-xs font-medium text-white/80 tracking-wide uppercase">
-        Pipeline Ready
+    <div className="flex flex-col gap-2.5 w-full md:w-56 lg:w-64">
+      {/* Header */}
+      <span className="text-sm font-semibold text-white/90">
+        {loading ? 'Loading…' : total === 0 ? 'No posts this week' : `${total} post${total > 1 ? 's' : ''} this week`}
       </span>
+
+      {/* Stacked bar */}
+      <div className="h-3 w-full rounded-full bg-white/10 overflow-hidden flex">
+        {!loading && total > 0 && PIPELINE_ORDER.map((status) => {
+          const count = breakdown[status]
+          if (count === 0) return null
+          const widthPct = (count / total) * 100
+          return (
+            <div
+              key={status}
+              className={cn(
+                pipelineBarColors[status],
+                'transition-all duration-700 ease-out',
+                'first:rounded-l-full last:rounded-r-full',
+              )}
+              style={{ width: mounted ? `${widthPct}%` : '0%' }}
+              title={`${status}: ${count}`}
+            />
+          )
+        })}
+      </div>
+
+      {/* Legend */}
+      {!loading && total > 0 && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {activeStatuses.map((status) => (
+            <span key={status} className="inline-flex items-center gap-1.5 text-xs text-white/80">
+              <span className={cn('w-2 h-2 rounded-full', pipelineDotColors[status])} />
+              {status} <span className="font-semibold text-white">{breakdown[status]}</span>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -143,10 +149,6 @@ export function DashboardHero({
   const cta = getSmartCTA(stats, canApprovePost, canCreatePost)
   const CtaIcon = cta.icon
 
-  const readyCount = stats.next7DaysCount - stats.atRiskCount
-  const percentage =
-    stats.next7DaysCount > 0 ? Math.round((readyCount / stats.next7DaysCount) * 100) : 0
-
   const today = format(new Date(), 'yyyy-MM-dd')
 
   return (
@@ -157,8 +159,8 @@ export function DashboardHero({
       <div className="absolute top-1/2 right-1/4 w-24 h-24 bg-white/[0.03] rounded-full" />
 
       <div className="relative z-10 flex flex-col gap-6">
-        {/* Top: Greeting + Progress Ring */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+        {/* Top: Greeting + Pipeline Bar */}
+        <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
           {/* Left: Greeting + Subtitle + CTA */}
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -185,21 +187,21 @@ export function DashboardHero({
             )}
           </div>
 
-          {/* Right: Progress Ring */}
-          <div className="relative flex-shrink-0 flex items-center justify-center md:justify-end">
-            <ProgressRing percentage={percentage} loading={loading} />
+          {/* Right: Pipeline Bar */}
+          <div className="flex-shrink-0 flex items-start justify-center md:justify-end pt-1">
+            <PipelineBar breakdown={stats.statusBreakdown} total={stats.next7DaysCount} loading={loading} />
           </div>
         </div>
 
         {/* Bottom: Stat Chips */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/15">
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/30">
           {/* Today chip */}
           <Link
             to={`/calendar?date=${today}`}
             className={cn(
               'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-              'bg-white/15 backdrop-blur-md border border-white/20',
-              'hover:bg-white/25 hover:border-white/30 hover:shadow-lg hover:shadow-black/10',
+              'bg-white/25 backdrop-blur-md border border-white/35',
+              'hover:bg-white/35 hover:border-white/45 hover:shadow-lg hover:shadow-black/10',
               'transition-all duration-200'
             )}
           >
@@ -228,8 +230,8 @@ export function DashboardHero({
             to="/calendar?status=Review"
             className={cn(
               'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-              'bg-white/15 backdrop-blur-md border border-white/20',
-              'hover:bg-white/25 hover:border-white/30 hover:shadow-lg hover:shadow-black/10',
+              'bg-white/25 backdrop-blur-md border border-white/35',
+              'hover:bg-white/35 hover:border-white/45 hover:shadow-lg hover:shadow-black/10',
               'transition-all duration-200'
             )}
           >
@@ -251,8 +253,8 @@ export function DashboardHero({
               to="/next-7-days"
               className={cn(
                 'inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium',
-                'bg-red-500/25 backdrop-blur-md border border-red-400/30',
-                'hover:bg-red-500/35 hover:border-red-400/50 hover:shadow-lg hover:shadow-red-900/20',
+                'bg-red-500/40 backdrop-blur-md border border-red-400/50',
+                'hover:bg-red-500/50 hover:border-red-400/60 hover:shadow-lg hover:shadow-red-900/20',
                 'transition-all duration-200'
               )}
             >
@@ -263,7 +265,7 @@ export function DashboardHero({
               </span>
             </Link>
           ) : (
-            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/25 backdrop-blur-md border border-emerald-400/25 text-emerald-50">
+            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium bg-emerald-500/40 backdrop-blur-md border border-emerald-400/45 text-emerald-50">
               <CheckCircle2 className="h-3.5 w-3.5" />
               All Clear
             </span>

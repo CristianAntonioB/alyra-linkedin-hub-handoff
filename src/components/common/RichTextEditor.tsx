@@ -239,10 +239,10 @@ export function RichTextEditor({
       }}
       title={title}
       disabled={disabled}
-      className={`p-1.5 rounded transition-colors ${
+      className={`p-1.5 rounded-md transition-all duration-150 ${
         active
-          ? 'bg-accent-50 text-accent-600 ring-1 ring-accent-200'
-          : 'text-gray-400 hover:bg-gray-100 hover:text-gray-600'
+          ? 'bg-primary-50 text-primary-600 ring-1 ring-primary-200 shadow-sm'
+          : 'text-gray-400 hover:bg-gray-100 hover:text-gray-700'
       } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
     >
       {children}
@@ -253,13 +253,13 @@ export function RichTextEditor({
     <div className="space-y-1">
       {/* Label */}
       {showLabel && label && (
-        <label htmlFor={id} className="block text-xs font-medium text-gray-500">
+        <label htmlFor={id} className="block text-xs font-medium text-gray-600">
           {label}
         </label>
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center gap-0.5 p-1 bg-gray-50/80 border border-gray-200 border-b-0 rounded-t-lg">
+      <div className="flex items-center gap-0.5 p-1.5 bg-gray-50/50 border border-gray-200 border-b-0 rounded-t-lg">
         {/* Text formatting */}
         <ToolbarButton onAction={() => applyUnicodeFormatting('bold')} title="Bold (Ctrl+B)">
           <Bold className="h-4 w-4" />
@@ -340,7 +340,7 @@ export function RichTextEditor({
         placeholder={placeholder}
         disabled={disabled}
         rows={rows}
-        className={`w-full px-3 py-2.5 border rounded-b-lg text-sm leading-relaxed focus:ring-2 transition-colors resize-y ${getBorderColor()} ${
+        className={`w-full px-3 py-2.5 bg-white border rounded-b-lg text-sm leading-relaxed shadow-sm focus:ring-2 transition-all duration-150 resize-y ${getBorderColor()} ${
           disabled ? 'bg-gray-50 cursor-not-allowed' : ''
         }`}
         style={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}

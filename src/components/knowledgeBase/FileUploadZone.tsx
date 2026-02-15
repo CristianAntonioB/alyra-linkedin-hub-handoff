@@ -159,14 +159,14 @@ export function FileUploadZone({
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors cursor-pointer',
+          'group relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-all duration-150 cursor-pointer',
           isDragOver && !disabled
             ? 'border-accent-500 bg-accent-50'
-            : 'border-gray-300 bg-gray-50 hover:border-gray-400 hover:bg-gray-100',
+            : 'border-gray-200 bg-gradient-to-b from-gray-50/50 to-gray-50 hover:border-primary-300 hover:bg-primary-50/30',
           disabled && 'opacity-50 cursor-not-allowed'
         )}
       >
-        <Upload className={cn('h-8 w-8 mb-2', isDragOver ? 'text-accent-500' : 'text-gray-400')} />
+        <Upload className={cn('h-8 w-8 mb-2 transition-colors duration-150', isDragOver ? 'text-accent-500' : 'text-gray-400 group-hover:text-primary-500')} />
         <p className="text-sm text-gray-600">
           <span className="font-medium text-primary-600">Click to browse</span> or drag and drop
         </p>

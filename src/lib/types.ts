@@ -1048,6 +1048,7 @@ export type DashboardStats = {
   next7DaysCount: number
   awaitingApprovalCount: number
   atRiskCount: number
+  statusBreakdown: Record<PostStatus, number>
 }
 
 // Filter options for posts

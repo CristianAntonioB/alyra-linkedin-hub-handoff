@@ -6,6 +6,7 @@ import type {
   PostFilters,
   ContentPillar,
   PostType,
+  PostStatus,
   GrowthLoopStage,
   LeadMagnet,
   DashboardStats,
@@ -140,7 +141,8 @@ export function useAwaitingApprovalPosts() {
 }
 
 export function useDashboardStats() {
-  const [stats, setStats] = useState<DashboardStats>({ next7DaysCount: 0, awaitingApprovalCount: 0, atRiskCount: 0 })
+  const emptyBreakdown: Record<PostStatus, number> = { Planned: 0, Drafting: 0, Review: 0, Approved: 0, Scheduled: 0, Posted: 0 }
+  const [stats, setStats] = useState<DashboardStats>({ next7DaysCount: 0, awaitingApprovalCount: 0, atRiskCount: 0, statusBreakdown: emptyBreakdown })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -176,7 +178,12 @@ export function useDashboardStats() {
         !['Approved', 'Scheduled', 'Posted'].includes(p.status)
       ).length
 
-      setStats({ next7DaysCount, awaitingApprovalCount, atRiskCount })
+      const statusBreakdown: Record<PostStatus, number> = { Planned: 0, Drafting: 0, Review: 0, Approved: 0, Scheduled: 0, Posted: 0 }
+      for (const p of dashboardPosts) {
+        if (p.status in statusBreakdown) statusBreakdown[p.status as PostStatus]++
+      }
+
+      setStats({ next7DaysCount, awaitingApprovalCount, atRiskCount, statusBreakdown })
       setLoading(false)
     }
 

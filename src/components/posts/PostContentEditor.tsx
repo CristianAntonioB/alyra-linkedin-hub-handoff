@@ -134,13 +134,13 @@ export function PostContentEditor({
 
       {/* Mode Toggle */}
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-1 bg-gray-100/70 rounded-lg p-0.5">
+        <div className="flex items-center gap-1 bg-gray-100/60 rounded-lg p-0.5 shadow-sm border border-gray-200/50">
           <button
             type="button"
             onClick={() => setMode('edit')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               mode === 'edit'
-                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-primary-200/50'
                 : 'text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -152,7 +152,7 @@ export function PostContentEditor({
             onClick={() => setMode('preview')}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               mode === 'preview'
-                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-black/5'
+                ? 'bg-white text-gray-900 shadow-sm ring-1 ring-primary-200/50'
                 : 'text-gray-500 hover:text-gray-700'
             }`}
           >
@@ -174,8 +174,8 @@ export function PostContentEditor({
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showAIPanel
-                ? 'bg-gray-900 text-white'
-                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
             }`}
           >
             <Sparkles className="h-4 w-4" />
@@ -195,8 +195,8 @@ export function PostContentEditor({
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showQualityPanel
-                ? 'bg-gray-900 text-white'
-                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
             }`}
           >
             <BarChart3 className="h-4 w-4" />
@@ -226,8 +226,8 @@ export function PostContentEditor({
             }}
             className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
               showHashtagPanel
-                ? 'bg-gray-900 text-white'
-                : 'bg-transparent text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                ? 'bg-gray-900 text-white shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
             }`}
           >
             <Hash className="h-4 w-4" />
@@ -258,7 +258,7 @@ export function PostContentEditor({
               {/* Hook Editor */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-medium text-gray-500">
+                  <label className="block text-xs font-medium text-gray-600">
                     Hook (First Line)
                   </label>
                   <button
@@ -276,7 +276,7 @@ export function PostContentEditor({
                   disabled={disabled}
                   rows={2}
                   placeholder="The attention-grabbing first line of your post..."
-                  className="w-full px-3 py-2 bg-gray-50/50 border border-gray-200 rounded-lg text-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-accent-500/30 focus:border-accent-400 transition-colors disabled:bg-gray-50 disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150 disabled:bg-gray-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -293,7 +293,7 @@ export function PostContentEditor({
               {/* Image Upload */}
               {onImageSelect && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1.5">
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">
                     <span className="flex items-center gap-1.5">
                       <ImageIcon className="h-4 w-4" />
                       Post Image
