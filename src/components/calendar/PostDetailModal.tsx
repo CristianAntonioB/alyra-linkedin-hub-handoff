@@ -24,7 +24,7 @@ interface PostDetailModalProps {
 
 export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetailModalProps) {
   const navigate = useNavigate()
-  const { profile, canDeletePost } = useAuth()
+  const { profile, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
@@ -282,7 +282,7 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
             {/* LinkedIn Actions for Approved posts */}
             {post.status === 'Approved' && (
               <div className="space-y-2">
-                {canPublishToLinkedIn && (
+                {canPublishToLinkedIn && (isImmediatePost ? canPublishLinkedIn : canScheduleLinkedIn) && (
                   <button
                     onClick={handlePostToLinkedIn}
                     disabled={isPublishing || deleting}

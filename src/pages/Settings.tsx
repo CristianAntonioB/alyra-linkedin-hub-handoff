@@ -17,7 +17,7 @@ import { useVoiceProfile } from '@/hooks/useVoiceProfile'
 import { useSettingsNav } from '@/hooks/useSettingsNav'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
-import type { AIProvider, NotificationPrefs, UserRole } from '@/lib/types'
+import type { AIProvider, NotificationPrefs, UserRole, SpecialPermissions } from '@/lib/types'
 
 import { SettingsHero } from '@/components/settings/SettingsHero'
 import { SettingsNav } from '@/components/settings/SettingsNav'
@@ -30,7 +30,7 @@ import { UserManagement } from '@/components/settings/UserManagement'
 
 export function Settings() {
   const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, isAdmin, refreshProfile } = useAuth()
-  const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
+  const { users, loading: usersLoading, updating, updateUserRole, updateUserPermissions } = useUserManagement()
   const {
     teamConnection,
     isTeamConnected,
@@ -235,6 +235,16 @@ export function Settings() {
     }
   }
 
+  const handlePermissionChange = async (userId: string, perms: SpecialPermissions) => {
+    setUserMessage(null)
+    const result = await updateUserPermissions(userId, perms)
+    if (result.success) {
+      setUserMessage({ type: 'success', text: 'User permissions updated successfully!' })
+    } else {
+      setUserMessage({ type: 'error', text: result.error || 'Failed to update permissions.' })
+    }
+  }
+
   // ─── Loading State ───
 
   if (loading) {
@@ -360,6 +370,7 @@ export function Settings() {
                   updating={updating}
                   userMessage={userMessage}
                   onRoleChange={handleRoleChange}
+                  onPermissionChange={handlePermissionChange}
                 />
               </section>
             )}

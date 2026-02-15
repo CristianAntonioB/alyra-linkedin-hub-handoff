@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
-import type { Profile, UserRole } from '@/lib/types'
+import type { Profile, UserRole, SpecialPermissions } from '@/lib/types'
 
 export function useUserManagement() {
   const [users, setUsers] = useState<Profile[]>([])
@@ -81,12 +81,42 @@ export function useUserManagement() {
     []
   )
 
+  const updateUserPermissions = useCallback(
+    async (userId: string, perms: SpecialPermissions): Promise<{ success: boolean; error?: string }> => {
+      setUpdating(userId)
+      setError(null)
+
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ special_permissions: perms, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+
+      setUpdating(null)
+
+      if (updateError) {
+        const errorMessage = 'Failed to update user permissions'
+        setError(errorMessage)
+        console.error('Error updating permissions:', updateError)
+        return { success: false, error: errorMessage }
+      }
+
+      // Optimistically update local state
+      setUsers((prev) =>
+        prev.map((u) => (u.id === userId ? { ...u, special_permissions: perms } : u))
+      )
+
+      return { success: true }
+    },
+    []
+  )
+
   return {
     users,
     loading,
     error,
     updating,
     updateUserRole,
+    updateUserPermissions,
     refetch: fetchUsers,
   }
 }

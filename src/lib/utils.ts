@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { format, parseISO, addDays, isWithinInterval, startOfDay } from 'date-fns'
-import type { PostStatus, UserRole, PerformanceTier } from './types'
+import type { PostStatus, UserRole, PerformanceTier, SpecialPermissions } from './types'
 
 // Tailwind class merging utility
 export function cn(...inputs: ClassValue[]) {
@@ -106,6 +106,11 @@ export const permissions = {
   canManageTemplates: (role: UserRole) => role === 'admin',
   canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
   canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),
+  // Phase 31: LinkedIn publish/schedule permissions (role-based + delegated)
+  canPublishLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
+    ['admin', 'founder'].includes(role) || specialPerms?.can_publish_linkedin === true,
+  canScheduleLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
+    ['admin', 'founder'].includes(role) || specialPerms?.can_schedule_linkedin === true,
 }
 
 // Generate week range string

@@ -24,7 +24,7 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const navigate = useNavigate()
-  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost } = useAuth()
+  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
   // Optimistic status overlay — shows the new status instantly before server confirms
   const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
@@ -579,7 +579,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           {displayStatus === 'Approved' && (
             <div className="space-y-3">
               {/* Primary: Post to LinkedIn Button */}
-              {canPublishToLinkedIn && (
+              {canPublishToLinkedIn && (isImmediatePost ? canPublishLinkedIn : canScheduleLinkedIn) && (
                 <button
                   onClick={handlePostToLinkedIn}
                   disabled={loading || isPublishing}

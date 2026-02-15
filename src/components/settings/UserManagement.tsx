@@ -1,7 +1,7 @@
 import { Users, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import { ROLES, ROLE_COLORS } from './settingsConstants'
-import type { Profile, UserRole } from '@/lib/types'
+import type { Profile, UserRole, SpecialPermissions } from '@/lib/types'
 
 interface UserManagementProps {
   users: Profile[]
@@ -10,6 +10,44 @@ interface UserManagementProps {
   updating: string | null
   userMessage: { type: 'success' | 'error'; text: string } | null
   onRoleChange: (userId: string, newRole: UserRole) => void
+  onPermissionChange: (userId: string, perms: SpecialPermissions) => void
+}
+
+function PermissionToggle({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <label className={cn('flex items-center gap-1.5 cursor-pointer', disabled && 'opacity-60 cursor-not-allowed')}>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        disabled={disabled}
+        onClick={() => onChange(!checked)}
+        className={cn(
+          'relative inline-flex h-4 w-7 shrink-0 rounded-full transition-colors duration-200',
+          checked ? 'bg-[#0a66c2]' : 'bg-gray-300',
+          disabled && 'cursor-not-allowed'
+        )}
+      >
+        <span
+          className={cn(
+            'pointer-events-none inline-block h-3 w-3 rounded-full bg-white shadow transform transition-transform duration-200 mt-0.5',
+            checked ? 'translate-x-3.5 ml-0' : 'translate-x-0.5'
+          )}
+        />
+      </button>
+      <span className="text-xs text-gray-600 whitespace-nowrap">{label}</span>
+    </label>
+  )
 }
 
 export function UserManagement({
@@ -19,6 +57,7 @@ export function UserManagement({
   updating,
   userMessage,
   onRoleChange,
+  onPermissionChange,
 }: UserManagementProps) {
   return (
     <div className={cn(cardBase, 'p-6')}>
@@ -57,6 +96,7 @@ export function UserManagement({
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
+                <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">LinkedIn Access</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
               </tr>
             </thead>
@@ -64,6 +104,8 @@ export function UserManagement({
               {users.map((u) => {
                 const isCurrentUser = u.id === currentUserId
                 const isUpdating = updating === u.id
+                const hasRoleAccess = ['admin', 'founder'].includes(u.role)
+                const perms: SpecialPermissions = u.special_permissions ?? {}
                 return (
                   <tr key={u.id} className="hover:bg-gray-50/80 transition-colors">
                     <td className="py-4 px-3">
@@ -113,6 +155,30 @@ export function UserManagement({
                           <Loader2 className="absolute right-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 animate-spin text-primary" />
                         )}
                       </div>
+                    </td>
+                    <td className="py-4 px-3">
+                      {hasRoleAccess ? (
+                        <span className="text-xs text-gray-400 italic">Included with role</span>
+                      ) : (
+                        <div className="flex items-center gap-3">
+                          <PermissionToggle
+                            label="Publish"
+                            checked={perms.can_publish_linkedin === true}
+                            disabled={isCurrentUser || isUpdating}
+                            onChange={(checked) =>
+                              onPermissionChange(u.id, { ...perms, can_publish_linkedin: checked })
+                            }
+                          />
+                          <PermissionToggle
+                            label="Schedule"
+                            checked={perms.can_schedule_linkedin === true}
+                            disabled={isCurrentUser || isUpdating}
+                            onChange={(checked) =>
+                              onPermissionChange(u.id, { ...perms, can_schedule_linkedin: checked })
+                            }
+                          />
+                        </div>
+                      )}
                     </td>
                     <td className="py-4 px-3 text-sm text-gray-500">
                       {formatDate(u.created_at)}

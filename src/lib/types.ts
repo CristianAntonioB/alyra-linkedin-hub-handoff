@@ -913,6 +913,12 @@ export type NotificationPrefs = {
   mute_all?: boolean
 }
 
+// Special permissions granted by admins/founders to individual users
+export type SpecialPermissions = {
+  can_publish_linkedin?: boolean
+  can_schedule_linkedin?: boolean
+}
+
 // Profile (extends auth.users)
 export type Profile = {
   id: string
@@ -921,6 +927,7 @@ export type Profile = {
   role: UserRole
   avatar_url: string | null
   notification_prefs: NotificationPrefs
+  special_permissions: SpecialPermissions
   created_at: string
   updated_at: string
 }

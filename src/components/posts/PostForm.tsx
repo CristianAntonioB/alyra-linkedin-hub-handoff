@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { flushSync } from 'react-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useReferenceData, createPost, updatePost } from '@/hooks/usePosts'
 import { usePostFramework } from '@/hooks/usePostFrameworks'
@@ -8,10 +9,11 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { PostContentEditor } from '@/components/posts/PostContentEditor'
 import { FrameworkPicker } from '@/components/posts/FrameworkPicker'
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog'
+import { ConfirmLinkedInDialog } from '@/components/common/ConfirmLinkedInDialog'
 import { linkChatSessionToPost } from '@/hooks/useAIChat'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
-import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin, AlertTriangle, CheckCircle } from 'lucide-react'
+import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin } from 'lucide-react'
 import { cn, cardBase } from '@/lib/utils'
 import { uploadPostImage, getPostImageUrl, deletePostImage } from '@/services/postImages'
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
@@ -37,7 +39,7 @@ const CTA_TYPE_INFO: CTATypeInfo[] = [
 
 export function PostForm({ post, mode }: PostFormProps) {
   const navigate = useNavigate()
-  const { profile } = useAuth()
+  const { profile, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
   const { contentPillars, postTypes, growthLoopStages, leadMagnets, loading: refLoading } = useReferenceData()
 
   const [saving, setSaving] = useState(false)
@@ -50,8 +52,9 @@ export function PostForm({ post, mode }: PostFormProps) {
   const [showRemixDropdown, setShowRemixDropdown] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
   const [activeLinkedInMode, setActiveLinkedInMode] = useState<LinkedInMode>('save_only')
-  const [publishError, setPublishError] = useState<string | null>(null)
-  const [publishWarning, setPublishWarning] = useState<string | null>(null)
+  const [, setPublishError] = useState<string | null>(null)
+  const [, setPublishWarning] = useState<string | null>(null)
+  const [pendingLinkedInMode, setPendingLinkedInMode] = useState<'publish_now' | 'schedule' | null>(null)
   const chatSessionIdRef = useRef<string | null>(post?.ai_chat_session_id || null)
 
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
@@ -199,7 +202,7 @@ export function PostForm({ post, mode }: PostFormProps) {
   // LinkedIn publishing derived values
   const hasLinkedInContent = !!(formData.hook || formData.content_body)
   const canPublishToLinkedIn = isTeamConnected && !isTeamExpired && hasLinkedInContent
-  const showLinkedInOptions = isOAuthReady && !['Scheduled', 'Posted'].includes(formData.status)
+  const showLinkedInOptions = isOAuthReady && !['Scheduled', 'Posted'].includes(formData.status) && (canPublishLinkedIn || canScheduleLinkedIn)
 
   const submitButtonText = useMemo(() => {
     if (saving && !isPublishing) return 'Saving...'
@@ -246,7 +249,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         }
       }
 
-      setSaved(true)
+      flushSync(() => setSaved(true))
       confirmNavigation()
     } catch (err) {
       console.error('[PostForm] Quick save failed:', err)
@@ -363,7 +366,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         setIsPublishing(false)
       }
 
-      setSaved(true)
+      flushSync(() => setSaved(true))
       // Navigate to post detail if LinkedIn action taken, calendar otherwise
       if (linkedInMode !== 'save_only' && postId) {
         navigate(`/posts/${postId}`)
@@ -756,32 +759,36 @@ export function PostForm({ post, mode }: PostFormProps) {
         </button>
         {showLinkedInOptions && (
           <>
-            <button
-              type="button"
-              disabled={!canPublishToLinkedIn || saving || isPublishing}
-              onClick={(e) => handleSubmit(e as unknown as React.FormEvent, 'schedule')}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
-            >
-              {saving && isPublishing && activeLinkedInMode === 'schedule' ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Linkedin className="h-4 w-4" />
-              )}
-              Schedule
-            </button>
-            <button
-              type="button"
-              disabled={!canPublishToLinkedIn || saving || isPublishing}
-              onClick={(e) => handleSubmit(e as unknown as React.FormEvent, 'publish_now')}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
-            >
-              {saving && isPublishing && activeLinkedInMode === 'publish_now' ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Linkedin className="h-4 w-4" />
-              )}
-              Publish Now
-            </button>
+            {canScheduleLinkedIn && (
+              <button
+                type="button"
+                disabled={!canPublishToLinkedIn || saving || isPublishing}
+                onClick={() => setPendingLinkedInMode('schedule')}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+              >
+                {saving && isPublishing && activeLinkedInMode === 'schedule' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Linkedin className="h-4 w-4" />
+                )}
+                Schedule
+              </button>
+            )}
+            {canPublishLinkedIn && (
+              <button
+                type="button"
+                disabled={!canPublishToLinkedIn || saving || isPublishing}
+                onClick={() => setPendingLinkedInMode('publish_now')}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+              >
+                {saving && isPublishing && activeLinkedInMode === 'publish_now' ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Linkedin className="h-4 w-4" />
+                )}
+                Publish Now
+              </button>
+            )}
           </>
         )}
         <button
@@ -813,6 +820,20 @@ export function PostForm({ post, mode }: PostFormProps) {
         onKeepEditing={cancelNavigation}
         onSave={handleQuickSave}
         saving={saving}
+      />
+
+      {/* LinkedIn Publish/Schedule Confirmation */}
+      <ConfirmLinkedInDialog
+        mode={pendingLinkedInMode}
+        postTopic={formData.topic}
+        onCancel={() => setPendingLinkedInMode(null)}
+        onConfirm={() => {
+          const mode = pendingLinkedInMode
+          setPendingLinkedInMode(null)
+          if (mode) {
+            handleSubmit(new Event('submit') as unknown as React.FormEvent, mode)
+          }
+        }}
       />
     </form>
   )
