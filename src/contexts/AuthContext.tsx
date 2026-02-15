@@ -57,23 +57,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const applySession = useCallback(async (nextSession: Session | null, isMounted: () => boolean) => {
-    if (!isMounted()) return
-
-    setSession(nextSession)
-    setUser(nextSession?.user ?? null)
-
-    if (!nextSession?.user) {
-      setProfile(null)
-      setError(null)
-      return
-    }
-
-    const profileData = await fetchProfile(nextSession.user.id, nextSession.user.email)
-    if (!isMounted()) return
-    setProfile(profileData)
-  }, [fetchProfile])
-
   const refreshProfile = async () => {
     if (user) {
       const profileData = await fetchProfile(user.id)
@@ -81,70 +64,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Effect 1: Listen for auth state changes.
+  // IMPORTANT: Do NOT make any Supabase API calls inside onAuthStateChange —
+  // the SDK holds a navigator lock during the callback and any Supabase query
+  // would internally call getSession() which re-acquires the same lock → deadlock.
   useEffect(() => {
-    let isMounted = true
-    const mounted = () => isMounted
-
-    console.log('[AUTH] Setting up auth listener...')
-
     // Cleanup legacy key used by older builds to avoid cross-account/project bleed.
     if (typeof window !== 'undefined') {
       localStorage.removeItem('supabase-auth')
     }
 
-    // Listen for auth changes first to avoid missing events during bootstrap.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (event, session) => {
-        console.log('[AUTH] onAuthStateChange:', event, session ? 'has session' : 'no session')
-        await applySession(session, mounted)
-        if (!mounted()) return
-        console.log('[AUTH] onAuthStateChange: setLoading(false)')
+      (_event, nextSession) => {
+        setSession(nextSession)
+        setUser(nextSession?.user ?? null)
+        if (!nextSession?.user) {
+          setProfile(null)
+          setError(null)
+        }
         setLoading(false)
       }
     )
 
-    // Explicit bootstrap to avoid relying solely on INITIAL_SESSION timing.
-    ;(async () => {
-      try {
-        console.log('[AUTH] Calling getSession()...')
-        const { data, error: sessionError } = await supabase.auth.getSession()
-        console.log('[AUTH] getSession() returned:', data.session ? 'has session' : 'no session', sessionError)
-        if (sessionError) {
-          throw sessionError
-        }
-
-        const nextSession = data.session ?? null
-
-        // Validate the session with the auth server. If invalid, clear it.
-        if (nextSession) {
-          const { data: userData, error: userError } = await supabase.auth.getUser()
-          if (userError || !userData.user) {
-            await supabase.auth.signOut()
-            await applySession(null, mounted)
-          } else {
-            await applySession(nextSession, mounted)
-          }
-        } else {
-          await applySession(null, mounted)
-        }
-      } catch (err) {
-        if (!mounted()) return
-        const message = err instanceof Error ? err.message : String(err)
-        setError(`Auth initialization failed: ${message}`)
-        setSession(null)
-        setUser(null)
-        setProfile(null)
-      } finally {
-        console.log('[AUTH] IIFE finally block, mounted:', mounted())
-        if (mounted()) setLoading(false)
-      }
-    })()
-
     return () => {
-      isMounted = false
       subscription.unsubscribe()
     }
-  }, [applySession])
+  }, [])
+
+  // Effect 2: Fetch profile whenever user changes (runs outside the auth lock).
+  useEffect(() => {
+    if (!user) {
+      setProfile(null)
+      return
+    }
+
+    let cancelled = false
+
+    fetchProfile(user.id, user.email ?? undefined).then((profileData) => {
+      if (!cancelled) {
+        setProfile(profileData)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [user, fetchProfile])
 
   const signOut = async () => {
     try {
