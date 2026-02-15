@@ -593,55 +593,6 @@ export function PostForm({ post, mode }: PostFormProps) {
           </div>
         </div>
 
-        {/* LinkedIn Publishing Status */}
-        {showLinkedInOptions && (
-          <div className="mt-6 pt-5 border-t border-gray-100">
-            <div className="flex items-center gap-2 mb-3">
-              <Linkedin className="h-4 w-4 text-[#0a66c2]" />
-              <span className="text-xs font-semibold text-gray-900 uppercase tracking-wide">LinkedIn Publishing</span>
-            </div>
-
-            {!isTeamConnected && (
-              <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg text-sm text-blue-700 mb-2">
-                <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium">LinkedIn not connected</p>
-                  <p className="mt-0.5">Connect your team LinkedIn account in <Link to="/settings" className="underline font-medium">Settings</Link> to enable direct posting.</p>
-                </div>
-              </div>
-            )}
-            {isTeamConnected && isTeamExpired && (
-              <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                <span className="text-sm text-amber-700">LinkedIn token expired. <Link to="/settings" className="underline font-medium">Reconnect in Settings</Link>.</span>
-              </div>
-            )}
-            {isTeamConnected && !hasLinkedInContent && (
-              <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                <span className="text-sm text-amber-700">Add content body to enable LinkedIn publishing.</span>
-              </div>
-            )}
-            {formData.image_path && canPublishToLinkedIn && (
-              <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg mb-2">
-                <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
-                <span className="text-sm text-green-700">Image will be published with this post on LinkedIn.</span>
-              </div>
-            )}
-            {publishError && (
-              <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg mb-2">
-                <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
-                <span className="text-sm text-red-700">{publishError}</span>
-              </div>
-            )}
-            {publishWarning && (
-              <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-2">
-                <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                <span className="text-sm text-amber-700">{publishWarning}</span>
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
       {/* Strategy Section */}
