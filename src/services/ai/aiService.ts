@@ -42,6 +42,8 @@ export async function getAIConfig(): Promise<AIGenerationConfig | null> {
     .limit(1)
     .single()
 
+  console.log('[getAIConfig] data:', data, 'error:', error) // DEBUG — remove after diagnosis
+
   if (error || !data) return null
   return data
 }
