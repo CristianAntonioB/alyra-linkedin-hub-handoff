@@ -35,11 +35,11 @@ export interface GenerateArrayResult {
 /**
  * Check if AI generation is configured for a user
  */
-export async function getAIConfig(profileId: string): Promise<AIGenerationConfig | null> {
+export async function getAIConfig(): Promise<AIGenerationConfig | null> {
   const { data, error } = await supabase
     .from('ai_generation_config')
     .select('*')
-    .eq('profile_id', profileId)
+    .limit(1)
     .single()
 
   if (error || !data) return null
@@ -56,8 +56,8 @@ export function isAIConfigured(config: AIGenerationConfig | null): boolean {
 /**
  * Get the status of AI configuration
  */
-export async function getAIConfigStatus(profileId: string): Promise<AIConfigStatus> {
-  const config = await getAIConfig(profileId)
+export async function getAIConfigStatus(): Promise<AIConfigStatus> {
+  const config = await getAIConfig()
 
   return {
     isConfigured: isAIConfigured(config),
@@ -80,10 +80,11 @@ export async function saveAIConfig(
 ): Promise<boolean> {
   // Use check-then-update/insert instead of upsert+select to avoid
   // Supabase RLS issue where upsert().select().single() silently returns null
-  const existing = await getAIConfig(profileId)
+  const existing = await getAIConfig()
 
   if (existing) {
     const updateData: Record<string, unknown> = {
+      profile_id: profileId,
       provider: config.provider,
       model_preference: config.model_preference,
       is_enabled: config.is_enabled,
@@ -131,7 +132,7 @@ export async function checkAIQuota(profileId: string): Promise<{ withinQuota: bo
   const { data: config } = await supabase
     .from('ai_generation_config')
     .select('monthly_ai_quota')
-    .eq('profile_id', profileId)
+    .limit(1)
     .single()
 
   const limit = config?.monthly_ai_quota ?? 100
@@ -193,11 +194,10 @@ export async function callAIEdgeFunction<T>(body: Record<string, unknown>): Prom
  * Generate content using AI
  */
 export async function generateContent(
-  profileId: string,
   promptTemplate: string,
   variables: Record<string, string>
 ): Promise<GenerateContentResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
 
   if (!isAIConfigured(config)) {
     return null
@@ -228,13 +228,12 @@ export async function generateContent(
  * Generate multiple hook suggestions
  */
 export async function generateHooks(
-  profileId: string,
   topic: string,
   pillar: string,
   count: number = 5,
   kbContext?: string
 ): Promise<GenerateArrayResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
 
   if (!isAIConfigured(config)) {
     return null
@@ -267,13 +266,12 @@ export async function generateHooks(
  * Generate CTA suggestions
  */
 export async function generateCTAs(
-  profileId: string,
   topic: string,
   ctaType: string,
   count: number = 3,
   kbContext?: string
 ): Promise<GenerateArrayResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
 
   if (!isAIConfigured(config)) {
     return null
@@ -306,7 +304,6 @@ export async function generateCTAs(
  * Generate AI-powered hashtag suggestions based on post content
  */
 export async function generateHashtagSuggestions(
-  profileId: string,
   params: {
     hook: string
     content: string
@@ -314,7 +311,7 @@ export async function generateHashtagSuggestions(
     pillarName?: string
   }
 ): Promise<GenerateArrayResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
   if (!isAIConfigured(config)) return null
 
   const contentSnippet = `${params.hook}\n${params.content}`.substring(0, 1000)
@@ -358,10 +355,9 @@ Mix popular high-reach hashtags (used by 100K+ people) with niche targeted hasht
  * Extract and summarize URL content for use as AI context
  */
 export async function extractURLContext(
-  profileId: string,
   url: string
 ): Promise<GenerateContentResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
   if (!isAIConfigured(config)) return null
   try {
     const result = await callAIEdgeFunction<{
@@ -380,7 +376,6 @@ export async function extractURLContext(
  * Generate content with optional knowledge base context and refinement support
  */
 export async function generateContentWithContext(
-  profileId: string,
   params: {
     topic: string
     pillar?: string
@@ -389,7 +384,7 @@ export async function generateContentWithContext(
     existingContent?: string
   }
 ): Promise<GenerateContentResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
   if (!isAIConfigured(config)) return null
 
   const promptParts: string[] = []
@@ -431,11 +426,10 @@ export async function generateContentWithContext(
  * Generate a repurposed version of content
  */
 export async function generateRepurpose(
-  profileId: string,
   originalContent: string,
   targetFormat: 'carousel' | 'video_script' | 'thread' | 'newsletter' | 'blog'
 ): Promise<GenerateContentResult | null> {
-  const config = await getAIConfig(profileId)
+  const config = await getAIConfig()
 
   if (!isAIConfigured(config)) {
     return null

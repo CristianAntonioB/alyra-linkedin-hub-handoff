@@ -70,7 +70,7 @@ export function useAIUsage(
       const { data: config } = await supabase
         .from('ai_generation_config')
         .select('monthly_ai_quota')
-        .eq('profile_id', user.id)
+        .limit(1)
         .single()
 
       const limit = config?.monthly_ai_quota ?? 100

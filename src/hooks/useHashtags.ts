@@ -211,7 +211,7 @@ export function useAIHashtagSuggestions() {
     setError(null)
 
     try {
-      const result = await generateHashtagSuggestions(profile.id, params)
+      const result = await generateHashtagSuggestions(params)
       if (result) {
         setAISuggestions(result.items)
       }

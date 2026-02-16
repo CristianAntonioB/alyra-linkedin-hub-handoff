@@ -69,7 +69,7 @@ export function useRemixGeneration(): UseRemixGenerationReturn {
     setError(null)
 
     try {
-      const result = await extractURLContext(profile.id, url)
+      const result = await extractURLContext(url)
       if (result) {
         setUrlContext(result.content)
       } else {

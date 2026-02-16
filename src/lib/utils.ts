@@ -102,7 +102,7 @@ export const permissions = {
   canManageUsers: (role: UserRole) => role === 'admin',
   // Phase 8: AI & Settings permissions
   canConfigureAI: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canUseAIGeneration: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canUseAIGeneration: (role: UserRole) => ['content_lead', 'admin', 'founder'].includes(role),
   canManageTemplates: (role: UserRole) => role === 'admin',
   canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
   canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),

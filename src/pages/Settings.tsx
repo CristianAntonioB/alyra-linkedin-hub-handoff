@@ -133,7 +133,7 @@ export function Settings() {
     async function loadConfig() {
       if (!user?.id) return
       try {
-        const config = await getAIConfig(user.id)
+        const config = await getAIConfig()
         if (config) {
           setProvider(config.provider)
           setModel(config.model_preference)

@@ -431,7 +431,7 @@ serve(async (req) => {
     const { data: config, error: configError } = await supabaseAdmin
       .from('ai_generation_config')
       .select('provider, api_key_encrypted, model_preference, is_enabled')
-      .eq('profile_id', profileId)
+      .limit(1)
       .single()
 
     if (configError || !config) {

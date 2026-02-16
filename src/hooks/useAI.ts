@@ -37,7 +37,7 @@ export function useAIConfig() {
     setError(null)
 
     try {
-      const data = await getAIConfig(profile.id)
+      const data = await getAIConfig()
       setConfig(data)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch AI config'
