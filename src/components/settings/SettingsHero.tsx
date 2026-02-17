@@ -30,7 +30,7 @@ export function SettingsHero({ profile }: SettingsHeroProps) {
           </div>
         )}
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{profile?.name || 'User'}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{profile?.nickname || profile?.first_name || profile?.name || 'User'}</h1>
           <p className="text-white/70 text-sm mt-0.5">{profile?.email}</p>
           <span className={`inline-block mt-2 px-3 py-0.5 text-xs font-semibold rounded-full capitalize ${roleColor}`}>
             {roleLabel}

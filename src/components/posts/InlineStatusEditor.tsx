@@ -45,7 +45,7 @@ export function InlineStatusEditor({ post, onStatusChanged }: InlineStatusEditor
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative" onMouseLeave={close}>
       <button
         onClick={(e) => {
           e.stopPropagation()
@@ -68,26 +68,28 @@ export function InlineStatusEditor({ post, onStatusChanged }: InlineStatusEditor
       </button>
 
       {isOpen && (
-        <div
-          className="absolute left-0 top-full mt-1 z-30 w-40 bg-white rounded-lg shadow-lg border border-gray-200 py-1"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <p className="px-3 py-1 text-[10px] font-medium text-gray-400 uppercase tracking-wider">
-            Move to
-          </p>
-          {validTransitions.map((status) => (
-            <button
-              key={status}
-              onClick={() => handleSelect(status)}
-              className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50"
-            >
-              <span
-                className="w-2 h-2 rounded-full"
-                style={{ backgroundColor: statusAccentColors[status] }}
-              />
-              {status}
-            </button>
-          ))}
+        <div className="absolute left-0 top-full z-30 pt-1">
+          <div
+            className="w-40 bg-white rounded-lg shadow-lg border border-gray-200 py-1"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="px-3 py-1 text-[10px] font-medium text-gray-400 uppercase tracking-wider">
+              Move to
+            </p>
+            {validTransitions.map((status) => (
+              <button
+                key={status}
+                onClick={() => handleSelect(status)}
+                className="w-full flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50"
+              >
+                <span
+                  className="w-2 h-2 rounded-full"
+                  style={{ backgroundColor: statusAccentColors[status] }}
+                />
+                {status}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

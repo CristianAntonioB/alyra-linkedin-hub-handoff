@@ -1,11 +1,19 @@
 import { User as UserIcon, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { cn, cardBase } from '@/lib/utils'
 import { ROLES, ROLE_COLORS } from './settingsConstants'
+import { AvatarUpload } from '@/components/common/AvatarUpload'
 import type { UserRole } from '@/lib/types'
 
 interface ProfileSettingsProps {
-  profileName: string
-  onNameChange: (name: string) => void
+  userId: string
+  avatarUrl: string | null
+  firstName: string
+  lastName: string
+  nickname: string
+  onFirstNameChange: (value: string) => void
+  onLastNameChange: (value: string) => void
+  onNicknameChange: (value: string) => void
+  onAvatarUploaded: (url: string) => void
   email: string
   role: UserRole
   isAdmin: boolean
@@ -16,8 +24,15 @@ interface ProfileSettingsProps {
 }
 
 export function ProfileSettings({
-  profileName,
-  onNameChange,
+  userId,
+  avatarUrl,
+  firstName,
+  lastName,
+  nickname,
+  onFirstNameChange,
+  onLastNameChange,
+  onNicknameChange,
+  onAvatarUploaded,
   email,
   role,
   isAdmin,
@@ -27,6 +42,7 @@ export function ProfileSettings({
   message,
 }: ProfileSettingsProps) {
   const roleLabel = ROLES.find(r => r.value === role)?.label ?? role
+  const displayName = `${firstName} ${lastName}`.trim() || 'User'
 
   return (
     <div className={cn(cardBase, 'p-6')}>
@@ -42,17 +58,57 @@ export function ProfileSettings({
         </div>
       </div>
 
+      {/* Avatar upload */}
+      <div className="flex justify-center mb-6">
+        <AvatarUpload
+          userId={userId}
+          currentUrl={avatarUrl}
+          name={displayName}
+          size="lg"
+          onUploaded={onAvatarUploaded}
+        />
+      </div>
+
       {/* Form fields — 2 column on sm+ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
-          <label htmlFor="profile-name" className="block text-sm font-medium text-gray-700 mb-1.5">
-            Name
+          <label htmlFor="profile-first-name" className="block text-sm font-medium text-gray-700 mb-1.5">
+            First name
           </label>
           <input
-            id="profile-name"
+            id="profile-first-name"
             type="text"
-            value={profileName}
-            onChange={e => onNameChange(e.target.value)}
+            value={firstName}
+            onChange={e => onFirstNameChange(e.target.value)}
+            placeholder="Your first name"
+            className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200 placeholder:text-gray-400"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="profile-last-name" className="block text-sm font-medium text-gray-700 mb-1.5">
+            Last name
+          </label>
+          <input
+            id="profile-last-name"
+            type="text"
+            value={lastName}
+            onChange={e => onLastNameChange(e.target.value)}
+            placeholder="Your last name"
+            className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200 placeholder:text-gray-400"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="profile-nickname" className="block text-sm font-medium text-gray-700 mb-1.5">
+            Nickname <span className="text-gray-400 font-normal">(optional)</span>
+          </label>
+          <input
+            id="profile-nickname"
+            type="text"
+            value={nickname}
+            onChange={e => onNicknameChange(e.target.value)}
+            placeholder="What should we call you?"
             className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200 placeholder:text-gray-400"
           />
         </div>

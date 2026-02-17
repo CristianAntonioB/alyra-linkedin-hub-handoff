@@ -192,14 +192,22 @@ export function Sidebar() {
       {/* User section */}
       <div className="border-t border-gray-200/40 p-4">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white shadow-sm">
-            <span className="text-sm font-medium text-white">
-              {profile?.name?.charAt(0).toUpperCase() || 'U'}
-            </span>
-          </div>
+          {profile?.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={profile.name || 'User'}
+              className="h-10 w-10 rounded-full object-cover ring-2 ring-white shadow-sm"
+            />
+          ) : (
+            <div className="h-10 w-10 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white shadow-sm">
+              <span className="text-sm font-medium text-white">
+                {profile?.name?.charAt(0).toUpperCase() || 'U'}
+              </span>
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-gray-900 truncate">
-              {profile?.name || 'User'}
+              {profile?.nickname || profile?.first_name || profile?.name || 'User'}
             </p>
             <p className="text-xs text-gray-400 capitalize">
               {profile?.role?.replace('_', ' ') || 'Content Lead'}

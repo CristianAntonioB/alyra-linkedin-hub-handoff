@@ -1,4 +1,4 @@
-export type ColumnKey = 'hook' | 'pillar' | 'stage' | 'owner' | 'engagement'
+export type ColumnKey = 'hook' | 'pillar' | 'stage' | 'owner'
 
 export type ColumnVisibility = Record<ColumnKey, boolean>
 
@@ -7,7 +7,6 @@ export const DEFAULT_COLUMN_VISIBILITY: ColumnVisibility = {
   pillar: true,
   stage: true,
   owner: true,
-  engagement: true,
 }
 
 const STORAGE_KEY = 'calendar.columns'

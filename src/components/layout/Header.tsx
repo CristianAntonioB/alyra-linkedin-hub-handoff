@@ -41,13 +41,13 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
             {profile?.avatar_url ? (
               <img
                 src={profile.avatar_url}
-                alt={profile.name || 'User'}
-                title={profile.name || 'User'}
+                alt={profile.nickname || profile.first_name || profile.name || 'User'}
+                title={profile.nickname || profile.first_name || profile.name || 'User'}
                 className="h-8 w-8 rounded-full object-cover ring-2 ring-white/80"
               />
             ) : (
               <div
-                title={profile?.name || 'User'}
+                title={profile?.nickname || profile?.first_name || profile?.name || 'User'}
                 className="h-8 w-8 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white/80"
               >
                 <span className="text-xs font-semibold text-white">

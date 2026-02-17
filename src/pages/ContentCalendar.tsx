@@ -1,12 +1,11 @@
 import { useState, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Plus, Filter, Search, X } from 'lucide-react'
+import { Plus, Filter, Search, X, SlidersHorizontal } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostTable } from '@/components/posts/PostTable'
-import { ColumnVisibilityToggle } from '@/components/posts/ColumnVisibilityToggle'
-import { loadColumnVisibility } from '@/lib/columnVisibility'
-import type { ColumnVisibility } from '@/lib/columnVisibility'
+import { loadColumnVisibility, saveColumnVisibility } from '@/lib/columnVisibility'
+import type { ColumnKey, ColumnVisibility } from '@/lib/columnVisibility'
 import {
   CalendarViewToggle,
   MonthCalendarView,
@@ -30,6 +29,7 @@ export function ContentCalendar() {
   const { contentPillars, growthLoopStages } = useReferenceData()
 
   const [showFilters, setShowFilters] = useState(false)
+  const [showColumns, setShowColumns] = useState(false)
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibility>(loadColumnVisibility)
 
   // View state from URL params
@@ -211,10 +211,18 @@ export function ContentCalendar() {
               )}
             </button>
             {view === 'table' && (
-              <ColumnVisibilityToggle
-                visibility={columnVisibility}
-                onChange={setColumnVisibility}
-              />
+              <button
+                onClick={() => setShowColumns(!showColumns)}
+                className="inline-flex items-center gap-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+              >
+                <SlidersHorizontal className="h-4 w-4" />
+                Columns
+                {Object.values(columnVisibility).some((v) => !v) && (
+                  <span className="ml-0.5 px-1.5 py-0.5 text-xs bg-gray-100 text-gray-600 rounded-full">
+                    {Object.values(columnVisibility).filter(Boolean).length}/4
+                  </span>
+                )}
+              </button>
             )}
             {hasActiveFilters && (
               <button
@@ -284,6 +292,27 @@ export function ContentCalendar() {
                   ))}
                 </select>
               </div>
+            </div>
+          )}
+
+          {view === 'table' && showColumns && (
+            <div className="mt-4 flex items-center gap-6">
+              <span className="text-xs font-medium text-gray-400 uppercase tracking-wider">Toggle columns</span>
+              {(['hook', 'pillar', 'stage', 'owner'] as ColumnKey[]).map((key) => (
+                <label key={key} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={columnVisibility[key]}
+                    onChange={() => {
+                      const next = { ...columnVisibility, [key]: !columnVisibility[key] }
+                      setColumnVisibility(next)
+                      saveColumnVisibility(next)
+                    }}
+                    className="h-3.5 w-3.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                  />
+                  {key.charAt(0).toUpperCase() + key.slice(1)}
+                </label>
+              ))}
             </div>
           )}
         </div>

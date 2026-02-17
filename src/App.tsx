@@ -67,6 +67,11 @@ const NotFound = lazy(() =>
   import('@/pages/NotFound').then((module) => ({ default: module.NotFound }))
 )
 
+// Phase 37 pages
+const Onboarding = lazy(() =>
+  import('@/pages/Onboarding').then((module) => ({ default: module.Onboarding }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -79,8 +84,25 @@ function SuspenseWrapper({ children }: { children: ReactNode }) {
   return <Suspense fallback={<RouteLoadingState />}>{children}</Suspense>
 }
 
+function ProtectedOnboardingRoute() {
+  const { user, profile, loading } = useAuth()
+
+  if (loading) {
+    return <RouteLoadingState />
+  }
+  if (!user) {
+    return <Navigate to="/login" replace />
+  }
+  // Wait for profile to load before deciding
+  if (!profile) {
+    return <RouteLoadingState />
+  }
+
+  return <SuspenseWrapper><Onboarding /></SuspenseWrapper>
+}
+
 function ProtectedLayout() {
-  const { user, loading, error } = useAuth()
+  const { user, profile, loading, error } = useAuth()
 
   if (loading) {
     return <RouteLoadingState />
@@ -112,6 +134,11 @@ function ProtectedLayout() {
     return <Navigate to="/login" replace />
   }
 
+  // Redirect to onboarding if not completed (wait for profile to load first)
+  if (profile && !profile.onboarding_completed) {
+    return <Navigate to="/onboarding" replace />
+  }
+
   return (
     <ErrorBoundary>
       <AppLayout>
@@ -125,6 +152,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <SuspenseWrapper><Login /></SuspenseWrapper>,
+  },
+  {
+    path: '/onboarding',
+    element: <ProtectedOnboardingRoute />,
   },
   {
     element: <ProtectedLayout />,

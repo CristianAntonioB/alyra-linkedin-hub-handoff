@@ -4,8 +4,8 @@ import { ExternalLink, Calendar, ChevronUp, ChevronDown } from 'lucide-react'
 import { PillarBadge } from './PillarBadge'
 import { InlineStatusEditor } from './InlineStatusEditor'
 import { PostActionMenu } from './PostActionMenu'
-import { EngagementMini } from './EngagementMini'
 import { PostPreviewPopover } from './PostPreviewPopover'
+import { HoverTooltip } from '@/components/common/HoverTooltip'
 import { formatDateSmart, truncate, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 import type { ColumnVisibility } from '@/lib/columnVisibility'
@@ -42,7 +42,7 @@ export function PostTable({
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
 
   // Column visibility with defaults
-  const cols = columnVisibility ?? { hook: true, pillar: true, stage: true, owner: true, engagement: true }
+  const cols = columnVisibility ?? { hook: true, pillar: true, stage: true, owner: true }
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -125,8 +125,8 @@ export function PostTable({
   }
 
   return (
-    <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
-      <div className="overflow-x-auto">
+    <div className="rounded-xl border border-gray-100 shadow-card">
+      <div className="overflow-auto max-h-[calc(100vh-240px)] rounded-xl">
         <table className="min-w-full divide-y divide-gray-100">
           <thead className="bg-gray-50 sticky top-0 z-10 shadow-[0_1px_3px_-1px_rgba(0,0,0,0.1)]">
             <tr className="border-b-2 border-gray-200">
@@ -152,7 +152,6 @@ export function PostTable({
               <th className={thSortable} onClick={() => handleSort('status')}>
                 Status <SortIcon field="status" />
               </th>
-              {cols.engagement && <th className={thClass}>Engagement</th>}
               {cols.owner && (
                 <th className={thSortable} onClick={() => handleSort('owner')}>
                   Owner <SortIcon field="owner" />
@@ -197,14 +196,20 @@ export function PostTable({
                         <span className="inline-block w-2 h-2 bg-amber-500 rounded-full flex-shrink-0" title="At Risk" />
                       )}
                       <PostPreviewPopover post={post}>
-                        <span className="hover:underline">{truncate(post.topic, 40)}</span>
+                        <HoverTooltip text={post.topic} maxLength={40}>
+                          <span className="hover:underline">{truncate(post.topic, 40)}</span>
+                        </HoverTooltip>
                       </PostPreviewPopover>
                     </div>
                   </td>
                   {/* Hook */}
                   {cols.hook && (
                     <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
-                      {post.hook ? truncate(post.hook, 50) : '-'}
+                      {post.hook ? (
+                      <HoverTooltip text={post.hook} maxLength={50}>
+                        <span>{truncate(post.hook, 50)}</span>
+                      </HoverTooltip>
+                    ) : '-'}
                     </td>
                   )}
                   {/* Pillar */}
@@ -227,16 +232,6 @@ export function PostTable({
                   <td className="px-4 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                     <InlineStatusEditor post={post} onStatusChanged={handlePostChanged} />
                   </td>
-                  {/* Engagement */}
-                  {cols.engagement && (
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {post.status === 'Posted' && post.analytics ? (
-                        <EngagementMini analytics={post.analytics} />
-                      ) : (
-                        <span className="text-sm text-gray-300">&mdash;</span>
-                      )}
-                    </td>
-                  )}
                   {/* Owner */}
                   {cols.owner && (
                     <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">

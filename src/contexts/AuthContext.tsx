@@ -27,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             email: userEmail,
             name: userEmail.split('@')[0],
             role: 'content_lead',
+            onboarding_completed: false,
           }
 
           const { data: newProfile, error: insertError } = await supabase

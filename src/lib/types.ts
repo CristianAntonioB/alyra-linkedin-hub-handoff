@@ -12,6 +12,10 @@ export type Database = {
           name: string
           role?: UserRole
           avatar_url?: string | null
+          first_name?: string | null
+          last_name?: string | null
+          nickname?: string | null
+          onboarding_completed?: boolean
           notification_prefs?: NotificationPrefs
           created_at?: string
           updated_at?: string
@@ -22,6 +26,10 @@ export type Database = {
           name?: string
           role?: UserRole
           avatar_url?: string | null
+          first_name?: string | null
+          last_name?: string | null
+          nickname?: string | null
+          onboarding_completed?: boolean
           notification_prefs?: NotificationPrefs
           created_at?: string
           updated_at?: string
@@ -936,6 +944,10 @@ export type Profile = {
   name: string
   role: UserRole
   avatar_url: string | null
+  first_name: string | null
+  last_name: string | null
+  nickname: string | null
+  onboarding_completed: boolean
   notification_prefs: NotificationPrefs
   special_permissions: SpecialPermissions
   created_at: string

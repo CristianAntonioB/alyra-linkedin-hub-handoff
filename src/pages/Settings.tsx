@@ -69,7 +69,10 @@ export function Settings() {
   const [savingLinkedIn, setSavingLinkedIn] = useState(false)
 
   // Profile editor state
-  const [profileName, setProfileName] = useState('')
+  const [profileFirstName, setProfileFirstName] = useState('')
+  const [profileLastName, setProfileLastName] = useState('')
+  const [profileNickname, setProfileNickname] = useState('')
+  const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null)
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileMessage, setProfileMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [notifPrefs, setNotifPrefs] = useState<NotificationPrefs>({})
@@ -115,7 +118,10 @@ export function Settings() {
   // Sync profile state
   useEffect(() => {
     if (profile) {
-      setProfileName(profile.name)
+      setProfileFirstName(profile.first_name || '')
+      setProfileLastName(profile.last_name || '')
+      setProfileNickname(profile.nickname || '')
+      setProfileAvatarUrl(profile.avatar_url)
       setNotifPrefs(profile.notification_prefs ?? {})
     }
   }, [profile])
@@ -158,14 +164,24 @@ export function Settings() {
 
   const handleProfileSave = async () => {
     if (!user?.id) return
-    const trimmed = profileName.trim()
-    if (!trimmed) {
-      setProfileMessage({ type: 'error', text: 'Name cannot be empty.' })
+    const first = profileFirstName.trim()
+    const last = profileLastName.trim()
+    if (!first || !last) {
+      setProfileMessage({ type: 'error', text: 'First and last name are required.' })
       return
     }
     setSavingProfile(true)
     setProfileMessage(null)
-    const { error } = await supabase.from('profiles').update({ name: trimmed }).eq('id', user.id)
+    const fullName = `${first} ${last}`
+    const { error } = await supabase
+      .from('profiles')
+      .update({
+        first_name: first,
+        last_name: last,
+        nickname: profileNickname.trim() || null,
+        name: fullName,
+      })
+      .eq('id', user.id)
     setSavingProfile(false)
     if (error) {
       setProfileMessage({ type: 'error', text: 'Failed to update profile.' })
@@ -279,13 +295,24 @@ export function Settings() {
             {/* Profile */}
             <section id="settings-profile" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '0ms' }}>
               <ProfileSettings
-                profileName={profileName}
-                onNameChange={setProfileName}
+                userId={user?.id ?? ''}
+                avatarUrl={profileAvatarUrl}
+                firstName={profileFirstName}
+                lastName={profileLastName}
+                nickname={profileNickname}
+                onFirstNameChange={setProfileFirstName}
+                onLastNameChange={setProfileLastName}
+                onNicknameChange={setProfileNickname}
+                onAvatarUploaded={(url) => { setProfileAvatarUrl(url); refreshProfile() }}
                 email={profile?.email ?? ''}
                 role={profile?.role ?? 'content_lead'}
                 isAdmin={isAdmin}
                 saving={savingProfile}
-                canSave={profileName.trim() !== profile?.name}
+                canSave={
+                  profileFirstName.trim() !== (profile?.first_name || '') ||
+                  profileLastName.trim() !== (profile?.last_name || '') ||
+                  profileNickname.trim() !== (profile?.nickname || '')
+                }
                 onSave={handleProfileSave}
                 message={profileMessage}
               />
