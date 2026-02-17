@@ -109,11 +109,11 @@ export function getRelativeTime(dateString: string): string {
 
 // Role-based permissions
 export const permissions = {
-  canCreatePost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
-  canEditPost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
-  canDeletePost: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canCreatePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
+  canEditPost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
+  canDeletePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canApprovePost: (role: UserRole) => ['founder', 'admin'].includes(role),
-  canMoveToReview: (role: UserRole) => ['content_lead', 'admin'].includes(role),
+  canMoveToReview: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canViewAllUsers: (role: UserRole) => role === 'admin',
   canManageUsers: (role: UserRole) => role === 'admin',
   // Phase 8: AI & Settings permissions

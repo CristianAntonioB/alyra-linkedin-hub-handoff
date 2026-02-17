@@ -207,13 +207,20 @@ CREATE POLICY "Users can insert own profile" ON profiles
 -- Posts: Authenticated users can read
 CREATE POLICY "Users can view all posts" ON posts FOR SELECT USING (auth.uid() IS NOT NULL);
 
--- Posts: Content leads and admins can do everything
+-- Posts: Content leads, founders, and admins can do everything
 CREATE POLICY "Content leads full CRUD on posts" ON posts
   FOR ALL USING (
     EXISTS (
       SELECT 1 FROM profiles
       WHERE profiles.id = auth.uid()
-      AND profiles.role IN ('content_lead', 'admin')
+      AND profiles.role IN ('content_lead', 'founder', 'admin')
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM profiles
+      WHERE profiles.id = auth.uid()
+      AND profiles.role IN ('content_lead', 'founder', 'admin')
     )
   );
 
@@ -231,7 +238,14 @@ CREATE POLICY "Content leads manage lead magnets" ON lead_magnets
     EXISTS (
       SELECT 1 FROM profiles
       WHERE profiles.id = auth.uid()
-      AND profiles.role IN ('content_lead', 'admin')
+      AND profiles.role IN ('content_lead', 'founder', 'admin')
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM profiles
+      WHERE profiles.id = auth.uid()
+      AND profiles.role IN ('content_lead', 'founder', 'admin')
     )
   );
 
