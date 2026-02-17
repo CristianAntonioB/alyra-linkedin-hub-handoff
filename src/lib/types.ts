@@ -893,6 +893,14 @@ export type Database = {
         Args: Record<string, never>
         Returns: { client_id: string; redirect_uri: string }[]
       }
+      transition_post_status: {
+        Args: {
+          p_post_id: string
+          p_new_status: PostStatus
+          p_notes?: string | null
+        }
+        Returns: Post
+      }
     }
   }
 }

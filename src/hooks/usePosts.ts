@@ -185,7 +185,7 @@ export function usePost(postId: string | undefined) {
 
 export function useNext7DaysPosts() {
   const today = startOfDay(new Date())
-  const next7Days = addDays(today, 7)
+  const next7Days = addDays(today, 6)
 
   return usePosts({
     dateFrom: format(today, 'yyyy-MM-dd'),
@@ -208,7 +208,7 @@ export function useDashboardStats() {
 
     const fetchStats = async () => {
       const today = startOfDay(new Date())
-      const next7Days = addDays(today, 7)
+      const next7Days = addDays(today, 6)
       const todayStr = format(today, 'yyyy-MM-dd')
       const next7DaysStr = format(next7Days, 'yyyy-MM-dd')
 
@@ -270,7 +270,7 @@ export function useDashboardTrends() {
       const today = startOfDay(new Date())
       const prev7Start = format(subDays(today, 7), 'yyyy-MM-dd')
       const prev7End = format(subDays(today, 1), 'yyyy-MM-dd')
-      const curr7End = format(addDays(today, 7), 'yyyy-MM-dd')
+      const curr7End = format(addDays(today, 6), 'yyyy-MM-dd')
       const todayStr = format(today, 'yyyy-MM-dd')
 
       // Fetch both periods in parallel

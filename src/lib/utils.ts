@@ -65,7 +65,7 @@ export function formatTime(timeString: string | null): string {
 export function isWithinNext7Days(dateString: string): boolean {
   const date = parseISO(dateString)
   const today = startOfDay(new Date())
-  const next7Days = addDays(today, 7)
+  const next7Days = addDays(today, 6)
   return isWithinInterval(date, { start: today, end: next7Days })
 }
 

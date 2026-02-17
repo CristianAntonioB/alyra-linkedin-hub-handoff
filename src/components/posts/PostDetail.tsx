@@ -28,6 +28,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const navigate = useNavigate()
   const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
+  const canManagePublishingStatus = canEditPost || canPublishLinkedIn || canScheduleLinkedIn
   // Optimistic status overlay — shows the new status instantly before server confirms
   const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
   const displayStatus = optimisticStatus ?? post.status
@@ -94,6 +95,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleApprove = async () => {
     if (!profile) return
+    if (!canApprovePost) {
+      setStatusError('You do not have permission to approve posts.')
+      return
+    }
     if (!canTransitionTo(post.status, 'Approved')) {
       setStatusError(`Cannot approve a post in "${post.status}" status.`)
       return
@@ -112,6 +117,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMoveToReview = async () => {
     if (!profile) return
+    if (!canMoveToReview) {
+      setStatusError('You do not have permission to move posts to Review.')
+      return
+    }
     if (!canTransitionTo(post.status, 'Review')) {
       setStatusError(`Cannot move to Review from "${post.status}" status.`)
       return
@@ -220,6 +229,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMoveToScheduled = async () => {
     if (!profile) return
+    if (!canManagePublishingStatus) {
+      setStatusError('You do not have permission to schedule posts.')
+      return
+    }
     if (!canTransitionTo(post.status, 'Scheduled')) {
       setStatusError(`Cannot schedule a post in "${post.status}" status.`)
       return
@@ -268,6 +281,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleMarkAsPosted = async () => {
     if (!profile) return
+    if (!canManagePublishingStatus) {
+      setStatusError('You do not have permission to mark posts as posted.')
+      return
+    }
     if (!canTransitionTo(post.status, 'Posted')) {
       setStatusError(`Cannot mark as posted from "${post.status}" status.`)
       return
@@ -761,13 +778,15 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
               )}
 
               {/* Secondary: Mark as Scheduled (without LinkedIn) */}
-              <button
-                onClick={handleMoveToScheduled}
-                disabled={loading || isPublishing}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 disabled:opacity-50 transition-colors"
-              >
-                Mark as Scheduled
-              </button>
+              {canManagePublishingStatus && (
+                <button
+                  onClick={handleMoveToScheduled}
+                  disabled={loading || isPublishing}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-50 disabled:opacity-50 transition-colors"
+                >
+                  Mark as Scheduled
+                </button>
+              )}
 
               {/* Send Back Button for Approved status — all roles */}
               <div className="pt-3 border-t border-gray-200">
@@ -858,13 +877,15 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 </button>
               )}
 
-              <button
-                onClick={handleMarkAsPosted}
-                disabled={loading}
-                className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
-              >
-                Mark as Posted
-              </button>
+              {canManagePublishingStatus && (
+                <button
+                  onClick={handleMarkAsPosted}
+                  disabled={loading}
+                  className="w-full px-4 py-2 text-sm font-medium text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  Mark as Posted
+                </button>
+              )}
 
               {/* Cancel LinkedIn auto-schedule */}
               {post.auto_schedule_enabled && !post.linkedin_post_urn && canScheduleLinkedIn && (

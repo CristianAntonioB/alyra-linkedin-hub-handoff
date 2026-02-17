@@ -195,8 +195,14 @@ CREATE POLICY "Authenticated users can view post_types" ON post_types FOR SELECT
 
 -- Profiles: Authenticated users can view all, update own, insert own
 CREATE POLICY "Users can view all profiles" ON profiles FOR SELECT USING (auth.uid() IS NOT NULL);
-CREATE POLICY "Users can update own profile" ON profiles FOR UPDATE USING (auth.uid() = id);
-CREATE POLICY "Users can insert own profile" ON profiles FOR INSERT WITH CHECK (auth.uid() = id);
+CREATE POLICY "Users can update own profile" ON profiles
+  FOR UPDATE USING (auth.uid() = id)
+  WITH CHECK (auth.uid() = id);
+CREATE POLICY "Users can insert own profile" ON profiles
+  FOR INSERT WITH CHECK (
+    auth.uid() = id
+    AND COALESCE(role, 'content_lead') = 'content_lead'
+  );
 
 -- Posts: Authenticated users can read
 CREATE POLICY "Users can view all posts" ON posts FOR SELECT USING (auth.uid() IS NOT NULL);
@@ -211,15 +217,7 @@ CREATE POLICY "Content leads full CRUD on posts" ON posts
     )
   );
 
--- Posts: Founders can update (status, notes, approved_by, approved_at)
-CREATE POLICY "Founders can update post status" ON posts
-  FOR UPDATE USING (
-    EXISTS (
-      SELECT 1 FROM profiles
-      WHERE profiles.id = auth.uid()
-      AND profiles.role = 'founder'
-    )
-  );
+-- Founder status transitions are handled via SECURITY DEFINER RPC in canonical migrations.
 
 -- Status history: Authenticated users can read/insert
 CREATE POLICY "Users can view status history" ON status_history FOR SELECT USING (auth.uid() IS NOT NULL);
