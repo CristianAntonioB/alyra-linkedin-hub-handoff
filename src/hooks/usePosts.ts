@@ -34,7 +34,8 @@ export function usePosts(filters?: PostFilters) {
         post_type:post_types(*),
         growth_loop:growth_loop_stages(*),
         owner:profiles!posts_owner_id_fkey(*),
-        approver:profiles!posts_approved_by_fkey(*)
+        approver:profiles!posts_approved_by_fkey(*),
+        analytics:post_analytics(*)
       `)
       .order('post_date', { ascending: false })
 

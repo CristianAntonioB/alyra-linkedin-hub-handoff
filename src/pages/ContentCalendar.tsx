@@ -4,6 +4,9 @@ import { Plus, Filter, Search, X } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostTable } from '@/components/posts/PostTable'
+import { ColumnVisibilityToggle } from '@/components/posts/ColumnVisibilityToggle'
+import { loadColumnVisibility } from '@/lib/columnVisibility'
+import type { ColumnVisibility } from '@/lib/columnVisibility'
 import {
   CalendarViewToggle,
   MonthCalendarView,
@@ -27,6 +30,7 @@ export function ContentCalendar() {
   const { contentPillars, growthLoopStages } = useReferenceData()
 
   const [showFilters, setShowFilters] = useState(false)
+  const [columnVisibility, setColumnVisibility] = useState<ColumnVisibility>(loadColumnVisibility)
 
   // View state from URL params
   const viewParam = searchParams.get('view') as CalendarView | null
@@ -206,6 +210,12 @@ export function ContentCalendar() {
                 </span>
               )}
             </button>
+            {view === 'table' && (
+              <ColumnVisibilityToggle
+                visibility={columnVisibility}
+                onChange={setColumnVisibility}
+              />
+            )}
             {hasActiveFilters && (
               <button
                 onClick={clearFilters}
@@ -354,6 +364,8 @@ export function ContentCalendar() {
             selectedIds={selectedIds}
             onToggleSelect={toggleSelect}
             onToggleSelectAll={toggleSelectAll}
+            onPostChanged={refetch}
+            columnVisibility={columnVisibility}
           />
         )}
 

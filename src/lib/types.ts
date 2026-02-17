@@ -1040,6 +1040,7 @@ export type PostWithRelations = Post & {
   growth_loop?: GrowthLoopStage | null
   owner?: Profile | null
   approver?: Profile | null
+  analytics?: PostAnalytics | null
 }
 
 // Status history entry

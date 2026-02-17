@@ -1,10 +1,14 @@
 import { useState, useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { ExternalLink, MoreHorizontal, Calendar, ChevronUp, ChevronDown } from 'lucide-react'
-import { StatusBadge } from './StatusBadge'
+import { ExternalLink, Calendar, ChevronUp, ChevronDown } from 'lucide-react'
 import { PillarBadge } from './PillarBadge'
-import { formatDate, getDayOfWeek, truncate, isAtRisk } from '@/lib/utils'
+import { InlineStatusEditor } from './InlineStatusEditor'
+import { PostActionMenu } from './PostActionMenu'
+import { EngagementMini } from './EngagementMini'
+import { PostPreviewPopover } from './PostPreviewPopover'
+import { formatDateSmart, truncate, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
+import type { ColumnVisibility } from '@/lib/columnVisibility'
 
 type SortField = 'post_date' | 'topic' | 'status' | 'owner'
 type SortDirection = 'asc' | 'desc'
@@ -15,14 +19,30 @@ interface PostTableProps {
   selectedIds?: Set<string>
   onToggleSelect?: (id: string) => void
   onToggleSelectAll?: () => void
+  onPostChanged?: () => void
+  columnVisibility?: ColumnVisibility
 }
 
-export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggleSelectAll }: PostTableProps) {
+const thClass = 'px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider'
+const thSortable = `${thClass} cursor-pointer hover:text-gray-700`
+
+export function PostTable({
+  posts,
+  loading,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onPostChanged,
+  columnVisibility,
+}: PostTableProps) {
   const hasBulk = !!selectedIds && !!onToggleSelect && !!onToggleSelectAll
   const allSelected = hasBulk && posts.length > 0 && selectedIds!.size === posts.length
   const navigate = useNavigate()
   const [sortField, setSortField] = useState<SortField>('post_date')
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc')
+
+  // Column visibility with defaults
+  const cols = columnVisibility ?? { hook: true, pillar: true, stage: true, owner: true, engagement: true }
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -61,6 +81,8 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
       : <ChevronDown className="h-3.5 w-3.5 inline ml-0.5" />
   }
 
+  const handlePostChanged = () => onPostChanged?.()
+
   if (loading) {
     return (
       <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
@@ -68,7 +90,7 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
           <table className="min-w-full">
             <thead className="bg-gray-50">
               <tr>
-                {['', 'Date', 'Day', 'Topic', 'Hook', 'Pillar', 'Stage', 'Status', 'Owner', 'Actions'].map((h) => (
+                {['', 'Date', 'Topic', 'Status', 'Actions'].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">{h}</th>
                 ))}
               </tr>
@@ -76,15 +98,11 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
             <tbody className="bg-white divide-y divide-gray-100">
               {[1, 2, 3, 4, 5].map((i) => (
                 <tr key={i} className="animate-pulse">
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-24" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-20" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-40" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-48" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-4" /></td>
                   <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-28" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-16" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-40" /></td>
                   <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-20" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-24" /></td>
-                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-12" /></td>
+                  <td className="px-4 py-3"><div className="h-4 bg-gray-100 rounded-lg w-8" /></td>
                 </tr>
               ))}
             </tbody>
@@ -110,7 +128,7 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
     <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden">
       <div className="overflow-x-auto">
         <table className="min-w-full divide-y divide-gray-100">
-          <thead className="bg-gray-50 sticky top-0 z-10">
+          <thead className="bg-gray-50 sticky top-0 z-10 shadow-[0_1px_3px_-1px_rgba(0,0,0,0.1)]">
             <tr className="border-b-2 border-gray-200">
               {hasBulk && (
                 <th className="px-3 py-3 w-10">
@@ -122,45 +140,25 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
                   />
                 </th>
               )}
-              <th
-                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
-                onClick={() => handleSort('post_date')}
-              >
+              <th className={thSortable} onClick={() => handleSort('post_date')}>
                 Date <SortIcon field="post_date" />
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Day
-              </th>
-              <th
-                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
-                onClick={() => handleSort('topic')}
-              >
+              <th className={thSortable} onClick={() => handleSort('topic')}>
                 Topic <SortIcon field="topic" />
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Hook
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Pillar
-              </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Stage
-              </th>
-              <th
-                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
-                onClick={() => handleSort('status')}
-              >
+              {cols.hook && <th className={thClass}>Hook</th>}
+              {cols.pillar && <th className={thClass}>Pillar</th>}
+              {cols.stage && <th className={thClass}>Stage</th>}
+              <th className={thSortable} onClick={() => handleSort('status')}>
                 Status <SortIcon field="status" />
               </th>
-              <th
-                className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider cursor-pointer hover:text-gray-700"
-                onClick={() => handleSort('owner')}
-              >
-                Owner <SortIcon field="owner" />
-              </th>
-              <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                Actions
-              </th>
+              {cols.engagement && <th className={thClass}>Engagement</th>}
+              {cols.owner && (
+                <th className={thSortable} onClick={() => handleSort('owner')}>
+                  Owner <SortIcon field="owner" />
+                </th>
+              )}
+              <th className={`${thClass} text-right`}>Actions</th>
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-100">
@@ -188,62 +186,78 @@ export function PostTable({ posts, loading, selectedIds, onToggleSelect, onToggl
                       />
                     </td>
                   )}
+                  {/* Date (merged with day) */}
                   <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                    {formatDate(post.post_date)}
+                    {formatDateSmart(post.post_date)}
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                    {getDayOfWeek(post.post_date)}
-                  </td>
+                  {/* Topic with preview popover */}
                   <td className="px-4 py-3 text-sm text-gray-900 max-w-xs">
                     <div className="flex items-center gap-2">
                       {atRisk && (
-                        <span className="inline-block w-2 h-2 bg-amber-500 rounded-full" title="At Risk"></span>
+                        <span className="inline-block w-2 h-2 bg-amber-500 rounded-full flex-shrink-0" title="At Risk" />
                       )}
-                      {truncate(post.topic, 40)}
+                      <PostPreviewPopover post={post}>
+                        <span className="hover:underline">{truncate(post.topic, 40)}</span>
+                      </PostPreviewPopover>
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
-                    {post.hook ? truncate(post.hook, 50) : '-'}
+                  {/* Hook */}
+                  {cols.hook && (
+                    <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
+                      {post.hook ? truncate(post.hook, 50) : '-'}
+                    </td>
+                  )}
+                  {/* Pillar */}
+                  {cols.pillar && (
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {post.content_pillar ? (
+                        <PillarBadge name={post.content_pillar.name} />
+                      ) : (
+                        <span className="text-sm text-gray-400">-</span>
+                      )}
+                    </td>
+                  )}
+                  {/* Stage */}
+                  {cols.stage && (
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {post.growth_loop ? `Stage ${post.growth_loop.stage_number}` : '-'}
+                    </td>
+                  )}
+                  {/* Status (inline editor) */}
+                  <td className="px-4 py-3 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                    <InlineStatusEditor post={post} onStatusChanged={handlePostChanged} />
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {post.content_pillar ? (
-                      <PillarBadge name={post.content_pillar.name} />
-                    ) : (
-                      <span className="text-sm text-gray-400">-</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                    {post.growth_loop ? `Stage ${post.growth_loop.stage_number}` : '-'}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <StatusBadge status={post.status} size="sm" />
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                    {post.owner?.name || '-'}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-right">
+                  {/* Engagement */}
+                  {cols.engagement && (
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {post.status === 'Posted' && post.analytics ? (
+                        <EngagementMini analytics={post.analytics} />
+                      ) : (
+                        <span className="text-sm text-gray-300">&mdash;</span>
+                      )}
+                    </td>
+                  )}
+                  {/* Owner */}
+                  {cols.owner && (
+                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                      {post.owner?.name || '-'}
+                    </td>
+                  )}
+                  {/* Actions */}
+                  <td className="px-4 py-3 whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center justify-end gap-2">
                       {post.draft_link && (
                         <a
                           href={post.draft_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
                           className="p-1 text-gray-400 hover:text-primary-600 rounded transition-colors duration-200"
                           title="View inspiration"
                         >
                           <ExternalLink className="h-4 w-4" />
                         </a>
                       )}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          navigate(`/posts/${post.id}`)
-                        }}
-                        className="p-1 text-gray-400 hover:text-gray-600 rounded transition-colors duration-200"
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </button>
+                      <PostActionMenu post={post} onPostChanged={handlePostChanged} />
                     </div>
                   </td>
                 </tr>

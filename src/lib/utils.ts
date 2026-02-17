@@ -1,6 +1,6 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
-import { format, parseISO, addDays, isWithinInterval, startOfDay } from 'date-fns'
+import { format, parseISO, addDays, subDays, isWithinInterval, startOfDay, isSameDay } from 'date-fns'
 import type { PostStatus, UserRole, PerformanceTier, SpecialPermissions } from './types'
 
 // Tailwind class merging utility
@@ -39,6 +39,22 @@ export function formatDateWithDay(dateString: string): string {
 // Get day of week from date
 export function getDayOfWeek(dateString: string): string {
   return format(parseISO(dateString), 'EEEE')
+}
+
+// Format date with smart relative labels and short day name
+export function formatDateSmart(dateString: string): string {
+  const date = parseISO(dateString)
+  const today = startOfDay(new Date())
+  const shortDay = format(date, 'EEE')
+
+  if (isSameDay(date, today)) return `Today (${shortDay})`
+  if (isSameDay(date, addDays(today, 1))) return `Tomorrow (${shortDay})`
+  if (isSameDay(date, subDays(today, 1))) return `Yesterday (${shortDay})`
+
+  const sameYear = date.getFullYear() === today.getFullYear()
+  return sameYear
+    ? format(date, 'EEE, MMM d')
+    : format(date, 'EEE, MMM d, yyyy')
 }
 
 // Format time for display (expects HH:MM or HH:MM:SS format)
