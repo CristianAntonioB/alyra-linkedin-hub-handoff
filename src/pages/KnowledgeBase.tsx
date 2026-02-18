@@ -1,10 +1,14 @@
-import { useState, useMemo, useCallback } from 'react'
-import { Plus, Search, BookOpen, FileText, File, Image, Link2, Sparkles } from 'lucide-react'
+import { useState, useMemo, useCallback, useEffect } from 'react'
+import {
+  Plus, Search, BookOpen, FileText, File, Image, Link2, Sparkles,
+  LayoutGrid, List, ArrowUpDown,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
 import { deleteKBItem } from '@/services/knowledgeBase'
 import { KBItemCard } from '@/components/knowledgeBase/KBItemCard'
+import { KBItemRow } from '@/components/knowledgeBase/KBItemRow'
 import { KBItemEditor } from '@/components/knowledgeBase/KBItemEditor'
 import { KBItemViewer } from '@/components/knowledgeBase/KBItemViewer'
 import { KBTagFilter } from '@/components/knowledgeBase/KBTagFilter'
@@ -13,6 +17,8 @@ import { SwipeFileQuickAdd } from '@/components/swipe/SwipeFileQuickAdd'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 type TypeFilter = 'all' | KBItemType
+type ViewMode = 'grid' | 'list'
+type SortOption = 'newest' | 'oldest' | 'a-z' | 'z-a' | 'updated'
 
 const typeFilterOptions: { value: TypeFilter; label: string; icon: typeof FileText }[] = [
   { value: 'all', label: 'All', icon: BookOpen },
@@ -22,10 +28,20 @@ const typeFilterOptions: { value: TypeFilter; label: string; icon: typeof FileTe
   { value: 'link', label: 'Links', icon: Link2 },
 ]
 
+const sortOptions: { value: SortOption; label: string }[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'a-z', label: 'A → Z' },
+  { value: 'z-a', label: 'Z → A' },
+  { value: 'updated', label: 'Recently updated' },
+]
+
 type ViewTab = 'library' | 'swipe'
 
+const VIEW_MODE_KEY = 'kb-view-mode'
+
 export function KnowledgeBase() {
-  const { items, loading, error, refetch } = useKnowledgeBase()
+  const { items, loading, error, refetch, favoriteIds, toggleFavorite } = useKnowledgeBase()
 
   // Tab state
   const [activeTab, setActiveTab] = useState<ViewTab>('library')
@@ -34,6 +50,17 @@ export function KnowledgeBase() {
   const [searchQuery, setSearchQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
+  const [sortBy, setSortBy] = useState<SortOption>('newest')
+  const [viewMode, setViewMode] = useState<ViewMode>(() => {
+    const saved = localStorage.getItem(VIEW_MODE_KEY)
+    return saved === 'list' ? 'list' : 'grid'
+  })
+  const [sortMenuOpen, setSortMenuOpen] = useState(false)
+
+  // Persist view mode
+  useEffect(() => {
+    localStorage.setItem(VIEW_MODE_KEY, viewMode)
+  }, [viewMode])
 
   // Modal state
   const [editorOpen, setEditorOpen] = useState(false)
@@ -43,7 +70,7 @@ export function KnowledgeBase() {
   const [deleting, setDeleting] = useState(false)
   const [swipeAddOpen, setSwipeAddOpen] = useState(false)
 
-  // Client-side filtering
+  // Client-side filtering + sorting
   const filteredItems = useMemo(() => {
     let result = items
 
@@ -59,19 +86,51 @@ export function KnowledgeBase() {
       )
     }
 
-    // Search filter
+    // Search filter (now includes content_text)
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase()
       result = result.filter(
         (item) =>
           item.title.toLowerCase().includes(query) ||
           (item.description && item.description.toLowerCase().includes(query)) ||
+          (item.content_text && item.content_text.toLowerCase().includes(query)) ||
           item.tags.some((tag) => tag.toLowerCase().includes(query))
       )
     }
 
-    return result
-  }, [items, typeFilter, selectedTags, searchQuery])
+    // Sort
+    const sorted = [...result]
+    switch (sortBy) {
+      case 'oldest':
+        sorted.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+        break
+      case 'a-z':
+        sorted.sort((a, b) => a.title.localeCompare(b.title))
+        break
+      case 'z-a':
+        sorted.sort((a, b) => b.title.localeCompare(a.title))
+        break
+      case 'updated':
+        sorted.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
+        break
+      case 'newest':
+      default:
+        sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+        break
+    }
+
+    // Favorites float to top
+    sorted.sort((a, b) => {
+      const aFav = favoriteIds.has(a.id) ? 1 : 0
+      const bFav = favoriteIds.has(b.id) ? 1 : 0
+      return bFav - aFav
+    })
+
+    return sorted
+  }, [items, typeFilter, selectedTags, searchQuery, sortBy, favoriteIds])
+
+  // Check if any filters are active
+  const hasActiveFilters = typeFilter !== 'all' || selectedTags.length > 0 || searchQuery.trim().length > 0
 
   // Handlers
   const handleAdd = useCallback(() => {
@@ -126,9 +185,19 @@ export function KnowledgeBase() {
 
   // Loading skeleton
   const renderSkeleton = () => (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div className={cn(
+      viewMode === 'grid'
+        ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6'
+        : 'flex flex-col gap-2'
+    )}>
       {Array.from({ length: 6 }).map((_, i) => (
-        <div key={i} className="animate-pulse bg-gray-100 rounded-xl h-52" />
+        <div
+          key={i}
+          className={cn(
+            'animate-pulse bg-gray-100 rounded-xl',
+            viewMode === 'grid' ? 'h-52' : 'h-14'
+          )}
+        />
       ))}
     </div>
   )
@@ -238,7 +307,7 @@ export function KnowledgeBase() {
           />
         ) : (
         <>
-        {/* Search + type filter */}
+        {/* Search + type filter + view/sort controls */}
         <div className="flex flex-col sm:flex-row gap-4">
           {/* Search bar */}
           <div className="relative flex-1">
@@ -276,12 +345,90 @@ export function KnowledgeBase() {
           </div>
         </div>
 
-        {/* Tag filter */}
-        <KBTagFilter
-          items={items}
-          selectedTags={selectedTags}
-          onTagsChange={setSelectedTags}
-        />
+        {/* Tag filter + view/sort controls */}
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <KBTagFilter
+              items={items}
+              selectedTags={selectedTags}
+              onTagsChange={setSelectedTags}
+            />
+          </div>
+
+          {/* View mode + sort */}
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Sort dropdown */}
+            <div className="relative">
+              <button
+                onClick={() => setSortMenuOpen((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
+              >
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {sortOptions.find(o => o.value === sortBy)?.label}
+                </span>
+              </button>
+
+              {sortMenuOpen && (
+                <>
+                  <div className="fixed inset-0 z-10" onClick={() => setSortMenuOpen(false)} />
+                  <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-lg border border-gray-200 shadow-lg z-20 py-1">
+                    {sortOptions.map((opt) => (
+                      <button
+                        key={opt.value}
+                        onClick={() => {
+                          setSortBy(opt.value)
+                          setSortMenuOpen(false)
+                        }}
+                        className={cn(
+                          'w-full px-3 py-1.5 text-sm text-left hover:bg-gray-50',
+                          sortBy === opt.value ? 'text-primary-700 font-medium' : 'text-gray-700'
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Grid/List toggle */}
+            <div className="flex border border-gray-300 rounded-lg overflow-hidden">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={cn(
+                  'p-2 transition-colors',
+                  viewMode === 'grid'
+                    ? 'bg-primary-50 text-primary-700'
+                    : 'bg-white text-gray-500 hover:bg-gray-50'
+                )}
+                title="Grid view"
+              >
+                <LayoutGrid className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={cn(
+                  'p-2 transition-colors border-l border-gray-300',
+                  viewMode === 'list'
+                    ? 'bg-primary-50 text-primary-700'
+                    : 'bg-white text-gray-500 hover:bg-gray-50'
+                )}
+                title="List view"
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Results count */}
+        {hasActiveFilters && items.length > 0 && (
+          <p className="text-xs text-gray-500">
+            Showing {filteredItems.length} of {items.length} items
+          </p>
+        )}
 
         {/* Error state */}
         {error && (
@@ -297,15 +444,31 @@ export function KnowledgeBase() {
           renderEmpty()
         ) : filteredItems.length === 0 ? (
           renderFilteredEmpty()
-        ) : (
+        ) : viewMode === 'grid' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredItems.map((item) => (
               <KBItemCard
                 key={item.id}
                 item={item}
+                isFavorite={favoriteIds.has(item.id)}
                 onView={handleView}
                 onEdit={handleEdit}
                 onDelete={handleDeleteRequest}
+                onToggleFavorite={toggleFavorite}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {filteredItems.map((item) => (
+              <KBItemRow
+                key={item.id}
+                item={item}
+                isFavorite={favoriteIds.has(item.id)}
+                onView={handleView}
+                onEdit={handleEdit}
+                onDelete={handleDeleteRequest}
+                onToggleFavorite={toggleFavorite}
               />
             ))}
           </div>

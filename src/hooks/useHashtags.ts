@@ -189,6 +189,36 @@ export function formatHashtagForInsertion(tag: string): string {
 }
 
 /**
+ * Smartly append hashtags to post content.
+ *
+ * - Empty content → just the hashtag string
+ * - Last non-empty line already starts with # → append with a space
+ * - Otherwise → insert \n\n before hashtags to separate from body
+ */
+export function appendHashtagsToContent(
+  existingContent: string,
+  newHashtags: string[],
+): string {
+  const formatted = newHashtags
+    .map(tag => tag.startsWith('#') ? tag : `#${tag}`)
+    .join(' ')
+
+  if (!formatted) return existingContent
+
+  const trimmed = existingContent.trim()
+  if (!trimmed) return formatted
+
+  const lines = trimmed.split('\n')
+  const lastNonEmptyLine = [...lines].reverse().find(line => line.trim().length > 0)
+  const endsWithHashtags = lastNonEmptyLine ? /^#\S/.test(lastNonEmptyLine.trim()) : false
+
+  if (endsWithHashtags) {
+    return `${trimmed} ${formatted}`
+  }
+  return `${trimmed}\n\n${formatted}`
+}
+
+/**
  * Hook for AI-powered hashtag suggestions based on post content
  */
 export function useAIHashtagSuggestions() {

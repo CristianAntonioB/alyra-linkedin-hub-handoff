@@ -3,11 +3,13 @@
  *
  * Fetches knowledge base items with optional filters and sets up
  * a realtime subscription so the list stays in sync across tabs.
+ * Also manages per-user favorites.
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '@/lib/supabase'
-import { fetchKBItems } from '@/services/knowledgeBase'
+import { useAuth } from '@/hooks/useAuth'
+import { fetchKBItems, fetchFavorites, addFavorite, removeFavorite } from '@/services/knowledgeBase'
 import type { KnowledgeBaseItem, KBItemType } from '@/lib/types'
 
 export interface KBFilters {
@@ -17,9 +19,11 @@ export interface KBFilters {
 }
 
 export function useKnowledgeBase(filters?: KBFilters) {
+  const { profile } = useAuth()
   const [items, setItems] = useState<KnowledgeBaseItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [favoriteIds, setFavoriteIds] = useState<Set<string>>(new Set())
 
   // Stabilise tags so array identity changes don't cause spurious refetches
   const tagsKey = useMemo(() => JSON.stringify(filters?.tags ?? []), [filters?.tags])
@@ -41,9 +45,23 @@ export function useKnowledgeBase(filters?: KBFilters) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters?.itemType, tagsKey, filters?.search])
 
+  const fetchUserFavorites = useCallback(async () => {
+    if (!profile?.id) return
+    try {
+      const ids = await fetchFavorites(profile.id)
+      setFavoriteIds(new Set(ids))
+    } catch {
+      // Non-critical — don't block KB loading
+    }
+  }, [profile?.id])
+
   useEffect(() => {
     fetchItems()
   }, [fetchItems])
+
+  useEffect(() => {
+    fetchUserFavorites()
+  }, [fetchUserFavorites])
 
   // Realtime subscription — refetch on any change to the table
   useEffect(() => {
@@ -67,5 +85,43 @@ export function useKnowledgeBase(filters?: KBFilters) {
     }
   }, [fetchItems])
 
-  return { items, loading, error, refetch: fetchItems }
+  const toggleFavorite = useCallback(
+    async (itemId: string) => {
+      if (!profile?.id) return
+      const isFav = favoriteIds.has(itemId)
+
+      // Optimistic update
+      setFavoriteIds((prev) => {
+        const next = new Set(prev)
+        if (isFav) {
+          next.delete(itemId)
+        } else {
+          next.add(itemId)
+        }
+        return next
+      })
+
+      try {
+        if (isFav) {
+          await removeFavorite(profile.id, itemId)
+        } else {
+          await addFavorite(profile.id, itemId)
+        }
+      } catch {
+        // Revert optimistic update on failure
+        setFavoriteIds((prev) => {
+          const next = new Set(prev)
+          if (isFav) {
+            next.add(itemId)
+          } else {
+            next.delete(itemId)
+          }
+          return next
+        })
+      }
+    },
+    [profile?.id, favoriteIds]
+  )
+
+  return { items, loading, error, refetch: fetchItems, favoriteIds, toggleFavorite }
 }

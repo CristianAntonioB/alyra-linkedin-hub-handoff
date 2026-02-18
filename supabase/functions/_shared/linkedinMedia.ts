@@ -11,47 +11,16 @@ type SupabaseEdgeClient = any
 const STORAGE_BUCKET = 'post-images'
 const LINKEDIN_API_VERSION = '202601'
 
-// --- Unicode Mathematical Bold/Italic → plain ASCII reverse map ---
-// The RichTextEditor uses SMP characters (U+1D400+) for bold/italic formatting.
-// LinkedIn's API may mishandle these multi-byte characters, so we strip them
-// before sending the commentary field.
+// --- LinkedIn "little text" reserved character escaping ---
+// LinkedIn's commentary field uses the "little" text format which reserves
+// certain characters for mentions, hashtags, and templates.
+// We escape characters that could cause parsing issues in normal post content.
+// We intentionally do NOT escape # (hashtags are desirable) or @ [ ] ( ) < >
+// (the @[Name](urn:...) mention pattern is too specific to trigger accidentally).
+const LITTLE_TEXT_RESERVED = /([{}|\\*_~])/g
 
-const REVERSE_UNICODE = new Map<string, string>()
-
-// Bold A-Z (U+1D400–U+1D419)
-for (let i = 0; i < 26; i++) {
-  REVERSE_UNICODE.set(String.fromCodePoint(0x1d400 + i), String.fromCharCode(65 + i))
-}
-// Bold a-z (U+1D41A–U+1D433)
-for (let i = 0; i < 26; i++) {
-  REVERSE_UNICODE.set(String.fromCodePoint(0x1d41a + i), String.fromCharCode(97 + i))
-}
-// Bold 0-9 (U+1D7CE–U+1D7D7)
-for (let i = 0; i < 10; i++) {
-  REVERSE_UNICODE.set(String.fromCodePoint(0x1d7ce + i), String.fromCharCode(48 + i))
-}
-// Italic A-Z (U+1D434–U+1D44D)
-for (let i = 0; i < 26; i++) {
-  REVERSE_UNICODE.set(String.fromCodePoint(0x1d434 + i), String.fromCharCode(65 + i))
-}
-// Italic a-z (U+1D44E–U+1D467, except 'h' which is at U+210E)
-for (let i = 0; i < 26; i++) {
-  const italic = i === 7
-    ? String.fromCodePoint(0x210e)
-    : String.fromCodePoint(0x1d44e + i)
-  REVERSE_UNICODE.set(italic, String.fromCharCode(97 + i))
-}
-
-/**
- * Strip Unicode Mathematical Bold/Italic characters back to plain ASCII.
- * Preserves all other characters (emojis, punctuation, etc.) unchanged.
- */
-function stripUnicodeFormatting(text: string): string {
-  let result = ''
-  for (const char of text) {
-    result += REVERSE_UNICODE.get(char) ?? char
-  }
-  return result
+function escapeLittleText(text: string): string {
+  return text.replace(LITTLE_TEXT_RESERVED, '\\$1')
 }
 
 const SUPPORTED_CONTENT_TYPES: Record<string, string> = {
@@ -172,22 +141,24 @@ export async function createLinkedInPost(
 ): Promise<string> {
   const authorUrn = `urn:li:person:${memberId}`
 
-  // Strip Unicode Mathematical Bold/Italic back to plain ASCII before sending
-  // to LinkedIn — SMP characters may cause their API to truncate content.
-  const cleanText = stripUnicodeFormatting(text)
+  // Escape reserved "little text" format characters to prevent LinkedIn
+  // from misinterpreting user content as template syntax.
+  // Unicode bold/italic characters are preserved — they render as formatted
+  // text on LinkedIn (same approach used by Typegrow, AuthoredUp, etc.).
+  const commentary = escapeLittleText(text)
 
   // Diagnostic logging — content pipeline verification
-  const textBytes = new TextEncoder().encode(cleanText).length
-  console.log(`[LinkedIn Publish] commentary: ${cleanText.length} chars, ${textBytes} bytes`)
-  console.log(`[LinkedIn Publish] first 200 chars: ${cleanText.slice(0, 200)}`)
-  if (cleanText.length > 200) {
-    console.log(`[LinkedIn Publish] last 200 chars: ${cleanText.slice(-200)}`)
+  const textBytes = new TextEncoder().encode(commentary).length
+  console.log(`[LinkedIn Publish] commentary: ${commentary.length} chars, ${textBytes} bytes`)
+  console.log(`[LinkedIn Publish] first 200 chars: ${commentary.slice(0, 200)}`)
+  if (commentary.length > 200) {
+    console.log(`[LinkedIn Publish] last 200 chars: ${commentary.slice(-200)}`)
   }
   console.log(`[LinkedIn Publish] imageUrn: ${imageUrn ?? 'none'}`)
 
   const payload: Record<string, unknown> = {
     author: authorUrn,
-    commentary: cleanText,
+    commentary,
     visibility: 'PUBLIC',
     distribution: {
       feedDistribution: 'MAIN_FEED',

@@ -20,7 +20,7 @@ import { uploadPostImage, getPostImageUrl, deletePostImage } from '@/services/po
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
 import RemixDropdown from '@/components/posts/RemixDropdown'
 import type { RemixMode } from '@/services/ai/remixService'
-import type { Post, PostStatus, CTAType, CTATypeInfo, PostFramework } from '@/lib/types'
+import type { Post, PostStatus, CTAType, CTATypeInfo, PostFramework, KnowledgeBaseItem } from '@/lib/types'
 
 type LinkedInMode = 'save_only' | 'schedule' | 'publish_now'
 
@@ -57,6 +57,8 @@ export function PostForm({ post, mode }: PostFormProps) {
   const [, setPublishWarning] = useState<string | null>(null)
   const [pendingLinkedInMode, setPendingLinkedInMode] = useState<'publish_now' | 'schedule' | null>(null)
   const chatSessionIdRef = useRef<string | null>(post?.ai_chat_session_id || null)
+
+  const [selectedKBItems, setSelectedKBItems] = useState<KnowledgeBaseItem[]>([])
 
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
   const remix = useRemixGeneration()
@@ -190,8 +192,17 @@ export function PostForm({ post, mode }: PostFormProps) {
   }
 
   const handleRemixSelect = async (mode: RemixMode) => {
+    const kbContext = selectedKBItems.length > 0
+      ? selectedKBItems
+          .map(item => item.content_text || '')
+          .filter(Boolean)
+          .join('\n\n---\n\n')
+          .substring(0, 4000)
+      : undefined
+
     const result = await remix.generateRemix(mode, {
       topic: formData.topic || undefined,
+      kbContext: kbContext || undefined,
     })
     if (result) {
       setFormData(prev => ({
@@ -437,7 +448,7 @@ export function PostForm({ post, mode }: PostFormProps) {
       )}
 
       {/* Content Section */}
-      <div className={cn(cardBase, 'p-6 border-t-2 border-t-primary-400/40')}>
+      <div className={cn(cardBase, 'p-6 border-t-2 border-t-primary-400/40 relative z-10')}>
         <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-100">
           <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-primary-50 ring-1 ring-primary-100">
             <FileText className="h-4 w-4 text-primary-600" />
@@ -526,6 +537,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               onImageSelect={handleImageSelect}
               onImageRemove={handleImageRemove}
               uploadingImage={uploadingImage}
+              onKBItemsChange={setSelectedKBItems}
             />
           </div>
 

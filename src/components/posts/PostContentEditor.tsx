@@ -24,11 +24,11 @@ import {
   useHashtagSuggestions,
   useHashtagAnalysis,
   useAIHashtagSuggestions,
-  formatHashtagForInsertion,
+  appendHashtagsToContent,
 } from '@/hooks/useHashtags'
 import { useContentQuality } from '@/hooks/useContentQuality'
 import { useAIChat } from '@/hooks/useAIChat'
-import type { CTAType, PostFramework, HookTemplate } from '@/lib/types'
+import type { CTAType, PostFramework, HookTemplate, KnowledgeBaseItem } from '@/lib/types'
 
 interface PostContentEditorProps {
   hook: string
@@ -53,6 +53,7 @@ interface PostContentEditorProps {
   onImageSelect?: (file: File) => void
   onImageRemove?: () => void
   uploadingImage?: boolean
+  onKBItemsChange?: (items: KnowledgeBaseItem[]) => void
 }
 
 export function PostContentEditor({
@@ -78,6 +79,7 @@ export function PostContentEditor({
   onImageSelect,
   onImageRemove,
   uploadingImage,
+  onKBItemsChange,
 }: PostContentEditorProps) {
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
@@ -119,13 +121,14 @@ export function PostContentEditor({
     onSessionIdChange?.(aiChat.sessionId)
   }, [aiChat.sessionId, onSessionIdChange])
 
-  // Insert hashtag at end of content
+  // Bubble selected KB items up to the parent (PostForm) for remix context
+  useEffect(() => {
+    onKBItemsChange?.(aiChat.selectedKBItems)
+  }, [aiChat.selectedKBItems, onKBItemsChange])
+
+  // Insert hashtag at end of content (with smart separation)
   const insertHashtag = (tag: string) => {
-    const formattedTag = formatHashtagForInsertion(tag)
-    const newContent = content.trim()
-      ? `${content.trim()} ${formattedTag}`
-      : formattedTag
-    onContentChange(newContent)
+    onContentChange(appendHashtagsToContent(content, [tag]))
   }
 
   return (
@@ -276,13 +279,13 @@ export function PostContentEditor({
                     Hook Templates
                   </button>
                 </div>
-                <textarea
+                <RichTextEditor
+                  showLabel={false}
                   value={hook}
-                  onChange={e => onHookChange(e.target.value)}
+                  onChange={onHookChange}
                   disabled={disabled}
                   rows={2}
                   placeholder="The attention-grabbing first line of your post..."
-                  className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150 disabled:bg-gray-50 disabled:cursor-not-allowed"
                 />
               </div>
 
@@ -294,6 +297,7 @@ export function PostContentEditor({
                 disabled={disabled}
                 rows={10}
                 placeholder="Write the full content of your LinkedIn post here..."
+                expandable
               />
 
               {/* Image Upload */}
@@ -545,13 +549,7 @@ export function PostContentEditor({
                 onContentChange(newBody)
               }}
               onInsertHashtags={(hashtags) => {
-                const hashtagStr = hashtags
-                  .map(t => t.startsWith('#') ? t : `#${t}`)
-                  .join(' ')
-                const newContent = content.trim()
-                  ? `${content.trim()}\n\n${hashtagStr}`
-                  : hashtagStr
-                onContentChange(newContent)
+                onContentChange(appendHashtagsToContent(content, hashtags))
               }}
               disabled={disabled}
               frameworkName={selectedFramework?.name}

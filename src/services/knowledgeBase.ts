@@ -160,6 +160,47 @@ export async function getKBFileUrl(filePath: string): Promise<string> {
 }
 
 // ============================================
+// Favorites
+// ============================================
+
+/**
+ * Fetch the current user's favorite KB item IDs.
+ */
+export async function fetchFavorites(userId: string): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('kb_favorites')
+    .select('item_id')
+    .eq('user_id', userId)
+
+  if (error) throw error
+  return (data ?? []).map((row) => row.item_id)
+}
+
+/**
+ * Add a KB item to the current user's favorites.
+ */
+export async function addFavorite(userId: string, itemId: string): Promise<void> {
+  const { error } = await supabase
+    .from('kb_favorites')
+    .insert({ user_id: userId, item_id: itemId })
+
+  if (error) throw error
+}
+
+/**
+ * Remove a KB item from the current user's favorites.
+ */
+export async function removeFavorite(userId: string, itemId: string): Promise<void> {
+  const { error } = await supabase
+    .from('kb_favorites')
+    .delete()
+    .eq('user_id', userId)
+    .eq('item_id', itemId)
+
+  if (error) throw error
+}
+
+// ============================================
 // Search
 // ============================================
 

@@ -833,6 +833,28 @@ export type Database = {
           },
         ]
       }
+      // Knowledge Base Favorites (junction table)
+      kb_favorites: {
+        Row: { user_id: string; item_id: string; created_at: string }
+        Insert: { user_id: string; item_id: string; created_at?: string }
+        Update: { user_id?: string; item_id?: string; created_at?: string }
+        Relationships: [
+          {
+            foreignKeyName: 'kb_favorites_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'kb_favorites_item_id_fkey'
+            columns: ['item_id']
+            isOneToOne: false
+            referencedRelation: 'knowledge_base_items'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       // Phase 28 tables
       post_frameworks: {
         Row: PostFramework

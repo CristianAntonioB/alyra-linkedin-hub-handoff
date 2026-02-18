@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { X, Edit3, FileText, Image, Link2, File, Download, ExternalLink } from 'lucide-react'
+import { X, Edit3, FileText, Image, Link2, File, Download, ExternalLink, Copy, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils'
 import { getKBFileUrl } from '@/services/knowledgeBase'
@@ -21,6 +21,7 @@ const typeBadgeConfig: Record<KBItemType, { label: string; className: string; ic
 export function KBItemViewer({ item, onClose, onEdit }: KBItemViewerProps) {
   const [fileUrl, setFileUrl] = useState<string | null>(null)
   const [fileUrlLoading, setFileUrlLoading] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const badgeConfig = typeBadgeConfig[item.item_type]
   const BadgeIcon = badgeConfig.icon
@@ -187,7 +188,30 @@ export function KBItemViewer({ item, onClose, onEdit }: KBItemViewerProps) {
           {/* Content text for text and file/image types */}
           {item.content_text && item.item_type !== 'link' && (
             <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-2">Content</h3>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-gray-700">Content</h3>
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(item.content_text!).then(() => {
+                      setCopied(true)
+                      setTimeout(() => setCopied(false), 2000)
+                    })
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-md hover:bg-gray-50 transition-colors"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="h-3 w-3 text-green-600" />
+                      <span className="text-green-600">Copied</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </button>
+              </div>
               <div className="rounded-lg bg-gray-50 border border-gray-200 p-4">
                 <pre className="text-sm text-gray-700 whitespace-pre-wrap font-sans leading-relaxed">
                   {item.content_text}

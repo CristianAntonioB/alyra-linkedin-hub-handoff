@@ -8,9 +8,10 @@
  * - Bullet and numbered list toolbar with toggle support
  */
 
-import { useState, useRef, useCallback, lazy, Suspense } from 'react'
+import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react'
+import { createPortal } from 'react-dom'
 import type { EmojiClickData, Theme } from 'emoji-picker-react'
-import { Smile, Bold, Italic, List, ListOrdered, AlertCircle, Loader2 } from 'lucide-react'
+import { Smile, Bold, Italic, List, ListOrdered, AlertCircle, Loader2, Maximize2, Minimize2 } from 'lucide-react'
 import {
   toUnicodeBold,
   fromUnicodeBold,
@@ -34,6 +35,7 @@ interface RichTextEditorProps {
   name?: string
   label?: string
   showLabel?: boolean
+  expandable?: boolean
 }
 
 const LINKEDIN_MAX_CHARS = 3000
@@ -66,9 +68,32 @@ export function RichTextEditor({
   name,
   label,
   showLabel = true,
+  expandable = false,
 }: RichTextEditorProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
+  const [isExpanded, setIsExpanded] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const expandedTextareaRef = useRef<HTMLTextAreaElement>(null)
+  const activeTextareaRef = isExpanded ? expandedTextareaRef : textareaRef
+
+  // Close expanded modal on Escape
+  useEffect(() => {
+    if (!isExpanded) return
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsExpanded(false)
+    }
+    document.addEventListener('keydown', handleEscape)
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [isExpanded])
+
+  // Auto-focus expanded textarea
+  useEffect(() => {
+    if (isExpanded && expandedTextareaRef.current) {
+      expandedTextareaRef.current.focus()
+      const len = expandedTextareaRef.current.value.length
+      expandedTextareaRef.current.setSelectionRange(len, len)
+    }
+  }, [isExpanded])
 
   // Calculate character count with LinkedIn emoji rules
   const charCount = calculateLinkedInCharCount(value)
@@ -90,7 +115,7 @@ export function RichTextEditor({
   // Insert text at cursor position
   const insertAtCursor = useCallback(
     (textToInsert: string) => {
-      const textarea = textareaRef.current
+      const textarea = activeTextareaRef.current
       if (!textarea) return
 
       const start = textarea.selectionStart
@@ -106,7 +131,7 @@ export function RichTextEditor({
         textarea.setSelectionRange(newPos, newPos)
       })
     },
-    [value, onChange]
+    [value, onChange, activeTextareaRef]
   )
 
   // Handle emoji selection
@@ -118,7 +143,7 @@ export function RichTextEditor({
   // Apply Unicode bold or italic formatting to selected text (with toggle)
   const applyUnicodeFormatting = useCallback(
     (format: 'bold' | 'italic') => {
-      const textarea = textareaRef.current
+      const textarea = activeTextareaRef.current
       if (!textarea) return
 
       const start = textarea.selectionStart
@@ -146,13 +171,13 @@ export function RichTextEditor({
         textarea.setSelectionRange(start, start + converted.length)
       })
     },
-    [value, onChange]
+    [value, onChange, activeTextareaRef]
   )
 
   // Toggle bullet or numbered list on selected lines
   const toggleListFormatting = useCallback(
     (type: 'bullet' | 'numbered') => {
-      const textarea = textareaRef.current
+      const textarea = activeTextareaRef.current
       if (!textarea) return
 
       const start = textarea.selectionStart
@@ -202,7 +227,7 @@ export function RichTextEditor({
         textarea.setSelectionRange(firstLineStart, firstLineStart + newBlock.length)
       })
     },
-    [value, onChange]
+    [value, onChange, activeTextareaRef]
   )
 
   // Keyboard shortcuts for bold/italic
@@ -320,6 +345,19 @@ export function RichTextEditor({
           )}
         </div>
 
+        {/* Expand toggle */}
+        {expandable && (
+          <>
+            <div className="w-px h-4 bg-gray-200 mx-0.5" />
+            <ToolbarButton
+              onAction={() => setIsExpanded(!isExpanded)}
+              title={isExpanded ? 'Exit fullscreen (Esc)' : 'Fullscreen editor'}
+            >
+              {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </ToolbarButton>
+          </>
+        )}
+
         {/* Spacer */}
         <div className="flex-1" />
 
@@ -359,6 +397,113 @@ export function RichTextEditor({
         <p className="text-xs text-gray-400">
           Note: Emojis count as 2 characters on LinkedIn
         </p>
+      )}
+
+      {/* Fullscreen modal */}
+      {isExpanded && createPortal(
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setIsExpanded(false)}
+          />
+          <div
+            className="relative bg-white rounded-xl shadow-xl w-full max-w-4xl h-[85vh] flex flex-col"
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+              <span className="text-sm font-medium text-gray-900">{label || 'Post Content'}</span>
+              <button
+                type="button"
+                onClick={() => setIsExpanded(false)}
+                className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+              >
+                <Minimize2 className="h-3 w-3" />
+                Close
+              </button>
+            </div>
+
+            {/* Toolbar */}
+            <div className="flex items-center gap-0.5 p-1.5 bg-gray-50/50 border-b border-gray-200">
+              <ToolbarButton onAction={() => applyUnicodeFormatting('bold')} title="Bold (Ctrl+B)">
+                <Bold className="h-4 w-4" />
+              </ToolbarButton>
+              <ToolbarButton onAction={() => applyUnicodeFormatting('italic')} title="Italic (Ctrl+I)">
+                <Italic className="h-4 w-4" />
+              </ToolbarButton>
+              <div className="w-px h-4 bg-gray-200 mx-0.5" />
+              <ToolbarButton onAction={() => toggleListFormatting('bullet')} title="Bullet list">
+                <List className="h-4 w-4" />
+              </ToolbarButton>
+              <ToolbarButton onAction={() => toggleListFormatting('numbered')} title="Numbered list">
+                <ListOrdered className="h-4 w-4" />
+              </ToolbarButton>
+              <div className="w-px h-4 bg-gray-200 mx-0.5" />
+              <div className="relative">
+                <ToolbarButton
+                  onAction={() => setShowEmojiPicker(!showEmojiPicker)}
+                  title="Insert emoji"
+                  active={showEmojiPicker}
+                >
+                  <Smile className="h-4 w-4" />
+                </ToolbarButton>
+                {showEmojiPicker && (
+                  <>
+                    <div className="fixed inset-0 z-[60]" onClick={() => setShowEmojiPicker(false)} />
+                    <div className="absolute left-0 top-full mt-1 z-[70]">
+                      <Suspense
+                        fallback={
+                          <div className="w-[320px] h-[400px] bg-white border border-gray-200 rounded-lg flex items-center justify-center">
+                            <Loader2 className="h-6 w-6 text-gray-400 animate-spin" />
+                          </div>
+                        }
+                      >
+                        <EmojiPicker
+                          onEmojiClick={handleEmojiClick}
+                          theme={'light' as Theme}
+                          width={320}
+                          height={400}
+                          searchPlaceHolder="Search emoji..."
+                          previewConfig={{ showPreview: false }}
+                        />
+                      </Suspense>
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="flex-1" />
+              <div className={`text-[11px] px-2 font-medium tabular-nums ${getCharCountColor()}`}>
+                {charCount.toLocaleString()} / {maxLength.toLocaleString()}
+              </div>
+            </div>
+
+            {/* Expanded textarea */}
+            <textarea
+              ref={expandedTextareaRef}
+              value={value}
+              onChange={e => onChange(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              disabled={disabled}
+              className="flex-1 w-full px-4 py-3 text-sm leading-relaxed bg-white border-none outline-none resize-none focus:ring-0"
+            />
+
+            {/* Footer */}
+            <div className="px-4 py-2 border-t border-gray-100">
+              {isOverLimit ? (
+                <div className="flex items-center gap-1 text-red-600 text-sm">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>Content exceeds LinkedIn&apos;s {maxLength.toLocaleString()} character limit</span>
+                </div>
+              ) : (
+                <p className="text-xs text-gray-400">
+                  Press Esc or click Close to exit fullscreen
+                </p>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   )
