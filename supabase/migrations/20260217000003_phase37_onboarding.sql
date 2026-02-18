@@ -12,10 +12,12 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN DEFAU
 
 -- ============================================================
 -- Supabase Storage Bucket: avatars
--- Note: The bucket must be created via Supabase Dashboard or
--- supabase CLI: supabase storage create avatars
--- These are the RLS policies for the storage bucket.
 -- ============================================================
+
+-- Create the public avatars bucket (idempotent)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('avatars', 'avatars', true)
+ON CONFLICT (id) DO NOTHING;
 
 -- Storage policies for the 'avatars' bucket
 -- Users can upload to their own folder (avatars/{user_id}/...)

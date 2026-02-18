@@ -1,7 +1,9 @@
-import { useState, useRef } from 'react'
-import { Camera, Loader2, X } from 'lucide-react'
+import { useState, useRef, useCallback } from 'react'
+import { Camera, Loader2, X, ZoomIn, ZoomOut } from 'lucide-react'
+import Cropper, { type Point, type Area } from 'react-easy-crop'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
+import { getCroppedImg } from './cropImage'
 
 interface AvatarUploadProps {
   userId: string
@@ -43,10 +45,21 @@ export function AvatarUpload({
   const [error, setError] = useState<string | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
+  // Crop modal state
+  const [cropModalOpen, setCropModalOpen] = useState(false)
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null)
+  const [crop, setCrop] = useState<Point>({ x: 0, y: 0 })
+  const [zoom, setZoom] = useState(1)
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<Area | null>(null)
+
   const displayUrl = previewUrl || currentUrl
   const initials = getInitials(name || 'U')
 
-  const handleFileSelect = async (file: File) => {
+  const onCropComplete = useCallback((_croppedArea: Area, pixels: Area) => {
+    setCroppedAreaPixels(pixels)
+  }, [])
+
+  const handleFileSelect = (file: File) => {
     setError(null)
 
     if (!ACCEPTED_TYPES.includes(file.type)) {
@@ -59,19 +72,37 @@ export function AvatarUpload({
       return
     }
 
-    // Show client-side preview
+    // Open crop modal instead of uploading directly
     const objectUrl = URL.createObjectURL(file)
-    setPreviewUrl(objectUrl)
+    setImageToCrop(objectUrl)
+    setCrop({ x: 0, y: 0 })
+    setZoom(1)
+    setCroppedAreaPixels(null)
+    setCropModalOpen(true)
+  }
 
-    // Upload to Supabase Storage
+  const handleCropSave = async () => {
+    if (!imageToCrop || !croppedAreaPixels) return
+
     setUploading(true)
+    setCropModalOpen(false)
+
     try {
-      const ext = file.name.split('.').pop() || 'jpg'
-      const filePath = `${userId}/avatar.${ext}`
+      const croppedBlob = await getCroppedImg(imageToCrop, croppedAreaPixels)
+
+      // Show preview of cropped image
+      const croppedPreview = URL.createObjectURL(croppedBlob)
+      setPreviewUrl(croppedPreview)
+
+      // Upload cropped blob (always JPEG from canvas)
+      const filePath = `${userId}/avatar.jpg`
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(filePath, file, { upsert: true })
+        .upload(filePath, croppedBlob, {
+          upsert: true,
+          contentType: 'image/jpeg',
+        })
 
       if (uploadError) {
         setError(`Upload failed: ${uploadError.message}`)
@@ -103,7 +134,15 @@ export function AvatarUpload({
       setPreviewUrl(null)
     } finally {
       setUploading(false)
+      if (imageToCrop) URL.revokeObjectURL(imageToCrop)
+      setImageToCrop(null)
     }
+  }
+
+  const handleCropCancel = () => {
+    setCropModalOpen(false)
+    if (imageToCrop) URL.revokeObjectURL(imageToCrop)
+    setImageToCrop(null)
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -163,6 +202,81 @@ export function AvatarUpload({
         <div className="flex items-center gap-1.5 text-xs text-red-600 max-w-[200px] text-center">
           <X className="h-3 w-3 shrink-0" />
           {error}
+        </div>
+      )}
+
+      {/* Crop Modal */}
+      {cropModalOpen && imageToCrop && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          {/* Backdrop */}
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={handleCropCancel}
+          />
+
+          {/* Dialog */}
+          <div className="relative bg-white rounded-lg shadow-xl w-full max-w-md mx-4 p-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">
+              Crop Profile Photo
+            </h3>
+
+            {/* Cropper container */}
+            <div className="relative w-full h-64 bg-gray-900 rounded-lg">
+              <Cropper
+                image={imageToCrop}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                cropShape="round"
+                showGrid={false}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={onCropComplete}
+              />
+            </div>
+
+            {/* Zoom slider */}
+            <div className="flex items-center gap-3 mt-4">
+              <ZoomOut className="h-4 w-4 text-gray-400 shrink-0" />
+              <input
+                type="range"
+                min={1}
+                max={3}
+                step={0.05}
+                value={zoom}
+                onChange={(e) => setZoom(Number(e.target.value))}
+                className="w-full h-1.5 bg-gray-200 rounded-full appearance-none cursor-pointer
+                  [&::-webkit-slider-thumb]:appearance-none
+                  [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4
+                  [&::-webkit-slider-thumb]:rounded-full
+                  [&::-webkit-slider-thumb]:bg-primary-600
+                  [&::-webkit-slider-thumb]:cursor-pointer
+                  [&::-webkit-slider-thumb]:shadow-sm
+                  [&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4
+                  [&::-moz-range-thumb]:rounded-full
+                  [&::-moz-range-thumb]:bg-primary-600
+                  [&::-moz-range-thumb]:border-0
+                  [&::-moz-range-thumb]:cursor-pointer"
+              />
+              <ZoomIn className="h-4 w-4 text-gray-400 shrink-0" />
+            </div>
+
+            {/* Action buttons */}
+            <div className="flex justify-end gap-3 mt-6">
+              <button
+                onClick={handleCropCancel}
+                className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCropSave}
+                className="px-4 py-2 rounded-md text-sm font-medium text-white bg-primary-600 hover:bg-primary-700"
+              >
+                Save
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
