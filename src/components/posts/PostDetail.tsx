@@ -544,8 +544,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
       {/* Actions & History - Right Column */}
       <div className="space-y-6">
-        {/* Publish Failure Reason (persisted) */}
-        {post.post_failure_reason && (
+        {/* Publish Failure Reason (persisted) — hidden when the overdue indicator already shows it inline */}
+        {post.post_failure_reason && !(displayStatus === 'Scheduled' && post.auto_schedule_enabled && !post.linkedin_post_urn && isImmediatePost) && (
           <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
             <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-red-700">
@@ -836,6 +836,12 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                         ? `Was scheduled for ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}. You can publish it manually below.`
                         : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}`}
                     </p>
+                    {isImmediatePost && post.post_failure_reason && (
+                      <p className="mt-1 text-red-700 font-medium">Last error: {post.post_failure_reason}</p>
+                    )}
+                    {isImmediatePost && !post.post_failure_reason && (
+                      <p className="mt-1 text-amber-600 text-xs">No publish attempt was recorded — verify the scheduled-publisher cron job is active in your Supabase dashboard.</p>
+                    )}
                   </div>
                 </div>
               )}
