@@ -521,6 +521,14 @@ serve(async (req) => {
 
     const profileId = userData.user.id
 
+    // Check if user is admin or founder (can act on any post)
+    const { data: callerProfile } = await supabaseAdmin
+      .from('profiles')
+      .select('role')
+      .eq('id', profileId)
+      .single()
+    const isPrivileged = callerProfile?.role === 'admin' || callerProfile?.role === 'founder'
+
     // Rate limiting
     const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['linkedin-actions'])
     if (!rateLimitResult.allowed) {
@@ -547,12 +555,14 @@ serve(async (req) => {
         return jsonResponse(400, { success: false, error: 'Missing postId.' }, corsHeaders)
       }
 
-      const { data: post, error: postError } = await supabaseAdmin
+      let publishQuery = supabaseAdmin
         .from('posts')
         .select('id, owner_id, status, linkedin_post_content, image_path')
         .eq('id', postId)
-        .eq('owner_id', profileId)
-        .single()
+      if (!isPrivileged) {
+        publishQuery = publishQuery.eq('owner_id', profileId)
+      }
+      const { data: post, error: postError } = await publishQuery.single()
 
       if (postError || !post) {
         return jsonResponse(404, { success: false, error: 'Post not found or access denied.' }, corsHeaders)
@@ -562,7 +572,7 @@ serve(async (req) => {
         connection = await refreshLinkedInToken(connection, supabaseAdmin)
       }
 
-      const result = await publishSinglePost(profileId, post, connection, supabaseAdmin)
+      const result = await publishSinglePost(post.owner_id, post, connection, supabaseAdmin)
       return jsonResponse(result.success ? 200 : 400, { success: result.success, result, error: result.error }, corsHeaders)
     }
 
@@ -624,12 +634,14 @@ serve(async (req) => {
         return jsonResponse(400, { success: false, error: 'Missing postId.' }, corsHeaders)
       }
 
-      const { data: post, error: postError } = await supabaseAdmin
+      let deleteQuery = supabaseAdmin
         .from('posts')
         .select('id, owner_id, linkedin_post_urn, status')
         .eq('id', postId)
-        .eq('owner_id', profileId)
-        .single()
+      if (!isPrivileged) {
+        deleteQuery = deleteQuery.eq('owner_id', profileId)
+      }
+      const { data: post, error: postError } = await deleteQuery.single()
 
       if (postError || !post) {
         return jsonResponse(404, { success: false, error: 'Post not found or access denied.' }, corsHeaders)
