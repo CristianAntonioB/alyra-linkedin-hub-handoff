@@ -299,10 +299,10 @@ async function publishPost(
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown publish error'
 
-    // Update post with failure reason
+    // Update post with failure reason and disable auto-schedule to prevent duplicate publishing
     await supabaseAdmin
       .from('posts')
-      .update({ post_failure_reason: message })
+      .update({ post_failure_reason: message, auto_schedule_enabled: false })
       .eq('id', post.id)
 
     return {
@@ -368,6 +368,7 @@ serve(async (req) => {
       .eq('status', 'Scheduled')
       .eq('auto_schedule_enabled', true)
       .not('linkedin_post_content', 'is', null)
+      .is('linkedin_post_urn', null)
 
     if (postsError) {
       return jsonResponse(500, { success: false, error: postsError.message }, corsHeaders)

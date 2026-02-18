@@ -150,9 +150,9 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setStatusError(null)
 
     try {
-      // Compose LinkedIn content from hook + body and save before publishing
+      // Compose LinkedIn content from hook + body and save before publishing; clear stale failure reason
       const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
-      await updatePost(post.id, { linkedin_post_content: linkedInContent })
+      await updatePost(post.id, { linkedin_post_content: linkedInContent, post_failure_reason: null })
 
       // Update status to Scheduled (with history logging)
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
@@ -243,10 +243,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setStatusError(null)
 
     try {
-      // Save linkedin_post_content before scheduling (same as handlePostToLinkedIn)
+      // Save linkedin_post_content before scheduling (same as handlePostToLinkedIn); clear stale failure reason
       if (canPublishToLinkedIn) {
         const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
-        await updatePost(post.id, { linkedin_post_content: linkedInContent })
+        await updatePost(post.id, { linkedin_post_content: linkedInContent, post_failure_reason: null })
       }
 
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
