@@ -1,16 +1,16 @@
 # Supabase Edge Functions Configuration
-# All functions validate JWTs internally via auth.getUser().
-# Gateway-level verification is disabled to avoid redundant checks
-# that are stricter about edge cases (clock skew, near-expiry tokens).
+# Gateway JWT verification is enabled for high-risk execution paths.
+# linkedin-auth keeps internal JWT validation for compatibility with
+# team-connection flows that parse role/profile context in-handler.
 
 [functions.ai-generate]
-verify_jwt = false
+verify_jwt = true
 
 [functions.linkedin-actions]
-verify_jwt = false
+verify_jwt = true
 
 [functions.linkedin-auth]
 verify_jwt = false
 
 [functions.scheduled-publisher]
-verify_jwt = false
+verify_jwt = true

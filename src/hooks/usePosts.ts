@@ -15,7 +15,8 @@ import { addDays, subDays, format, startOfDay } from 'date-fns'
 
 type PostInsertPayload = Database['public']['Tables']['posts']['Insert']
 type PostUpdatePayload = Database['public']['Tables']['posts']['Update']
-type StatusHistoryInsertPayload = Database['public']['Tables']['status_history']['Insert']
+const DEFAULT_POST_PAGE_SIZE = 100
+const MAX_POST_PAGE_SIZE = 200
 
 export function usePosts(filters?: PostFilters) {
   const [posts, setPosts] = useState<PostWithRelations[]>([])
@@ -59,6 +60,10 @@ export function usePosts(filters?: PostFilters) {
       query = query.lte('post_date', filters.dateTo)
     }
 
+    const pageSize = Math.min(Math.max(filters?.limit ?? DEFAULT_POST_PAGE_SIZE, 1), MAX_POST_PAGE_SIZE)
+    const pageOffset = Math.max(filters?.offset ?? 0, 0)
+    query = query.range(pageOffset, pageOffset + pageSize - 1)
+
     const { data, error: fetchError } = await query
 
     if (fetchError) {
@@ -68,7 +73,7 @@ export function usePosts(filters?: PostFilters) {
       setPosts(data as PostWithRelations[])
     }
     setLoading(false)
-  }, [filters?.status, filters?.contentPillarId, filters?.growthLoopStage, filters?.ownerId, filters?.dateFrom, filters?.dateTo])
+  }, [filters?.status, filters?.contentPillarId, filters?.growthLoopStage, filters?.ownerId, filters?.dateFrom, filters?.dateTo, filters?.limit, filters?.offset])
 
   useEffect(() => {
     fetchPosts()
@@ -360,19 +365,6 @@ export async function createPost(post: PostInsertPayload) {
     .single()
 
   if (error) throw error
-
-  // Log status history
-  const statusEntry: StatusHistoryInsertPayload = {
-    post_id: data.id,
-    previous_status: null,
-    new_status: 'Planned',
-    changed_by: post.owner_id ?? null,
-  }
-
-  const { error: historyError } = await supabase.from('status_history').insert(statusEntry)
-  if (historyError) {
-    console.error('Failed to log status history:', historyError)
-  }
 
   return data
 }

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { Profile, UserRole, SpecialPermissions } from '@/lib/types'
 
+const USER_LIST_LIMIT = 200
+
 export function useUserManagement() {
   const [users, setUsers] = useState<Profile[]>([])
   const [loading, setLoading] = useState(true)
@@ -14,8 +16,9 @@ export function useUserManagement() {
 
     const { data, error: fetchError } = await supabase
       .from('profiles')
-      .select('*')
+      .select('id, email, name, role, avatar_url, first_name, last_name, nickname, onboarding_completed, notification_prefs, special_permissions, created_at, updated_at')
       .order('created_at', { ascending: true })
+      .limit(USER_LIST_LIMIT)
 
     if (fetchError) {
       setError('Failed to load users')
@@ -32,6 +35,7 @@ export function useUserManagement() {
 
   // Realtime subscription for live user updates
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined
     const channel = supabase
       .channel('profiles-management')
       .on(
@@ -42,12 +46,16 @@ export function useUserManagement() {
           table: 'profiles',
         },
         () => {
-          fetchUsers()
+          clearTimeout(debounceTimer)
+          debounceTimer = setTimeout(() => {
+            fetchUsers()
+          }, 300)
         }
       )
       .subscribe()
 
     return () => {
+      clearTimeout(debounceTimer)
       supabase.removeChannel(channel)
     }
   }, [fetchUsers])

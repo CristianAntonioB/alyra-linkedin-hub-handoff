@@ -25,10 +25,10 @@ A visual content management system for LinkedIn posts, built for Alyra Ventures.
 ### 1. Set up Supabase
 
 1. Create a new project at [supabase.com](https://supabase.com)
-2. Go to SQL Editor and run the schema from `supabase/schema.sql`
-3. Apply timestamped migrations from `supabase/migrations/` in order
-4. Legacy `supabase/phase*.sql` files are reference/manual-recovery scripts only (see `supabase/README.md`)
-5. (Optional) Run `supabase/seed.sql` to add sample data
+2. Apply timestamped migrations from `supabase/migrations/` in order (this is the canonical setup path)
+3. Legacy `supabase/phase*.sql` files are reference/manual-recovery scripts only (see `supabase/README.md`)
+4. (Optional) Run `supabase/seed.sql` to add sample data
+5. Verification step: run `supabase db reset` in local dev and confirm all migrations apply cleanly
 
 ### 2. Configure Environment
 
@@ -46,6 +46,7 @@ If using LinkedIn integration, set these secrets in Supabase Edge Functions:
 - `LINKEDIN_CLIENT_ID`
 - `LINKEDIN_CLIENT_SECRET`
 - `LINKEDIN_REDIRECT_URI`
+- `SCHEDULED_PUBLISHER_SIGNATURE`
 
 Deploy edge functions:
 - `supabase/functions/linkedin-auth`

@@ -1,5 +1,7 @@
 -- Alyra LinkedIn Content Hub - Database Schema
--- Run this in your Supabase SQL Editor
+-- Legacy bootstrap snapshot (reference only).
+-- Canonical source of truth is supabase/migrations/*.sql.
+-- For new environments use migrations + `supabase db reset` validation.
 
 -- ============================================
 -- 1. REFERENCE TABLES (Lookup Data)

@@ -10,7 +10,10 @@ import { extractEdgeFunctionError } from '@/services/edgeFunctionErrors'
 import type { LinkedInConnectionSafe } from '@/lib/types'
 
 const LINKEDIN_AUTH_URL = 'https://www.linkedin.com/oauth/v2/authorization'
-const LINKEDIN_MAINTENANCE_MODE = import.meta.env.VITE_LINKEDIN_MAINTENANCE_MODE === 'true'
+
+function isMaintenanceModeEnabled(): boolean {
+  return import.meta.env.VITE_LINKEDIN_MAINTENANCE_MODE === 'true'
+}
 
 // Required scopes for posting and authentication.
 // NOTE: r_member_social is intentionally omitted — it requires the restricted
@@ -28,6 +31,11 @@ interface LinkedInAuthResponse {
   error?: string
 }
 
+export interface TokenHealthResult {
+  healthy: boolean
+  reason: 'ok' | 'invalid_token' | 'expired' | 'network_error' | 'missing_connection' | 'unknown'
+}
+
 /**
  * Generate the LinkedIn OAuth authorization URL.
  * Accepts optional overrides for clientId/redirectUri (from DB config).
@@ -37,7 +45,7 @@ export function getAuthorizationUrl(
   state: string,
   overrides?: { clientId?: string; redirectUri?: string }
 ): string {
-  if (LINKEDIN_MAINTENANCE_MODE) {
+  if (isMaintenanceModeEnabled()) {
     throw new Error('LinkedIn integration is temporarily in maintenance mode.')
   }
 
@@ -197,33 +205,41 @@ export function isTokenExpired(expiresAt: Date | string): boolean {
  * Pass `dbConfigured` to also consider DB-stored credentials.
  */
 export function isOAuthConfigured(dbConfigured?: boolean): boolean {
-  if (LINKEDIN_MAINTENANCE_MODE) return false
+  if (isMaintenanceModeEnabled()) return false
   if (dbConfigured) return true
   return !!(import.meta.env.VITE_LINKEDIN_CLIENT_ID && import.meta.env.VITE_LINKEDIN_REDIRECT_URI)
 }
 
 export function isLinkedInMaintenanceMode(): boolean {
-  return LINKEDIN_MAINTENANCE_MODE
+  return isMaintenanceModeEnabled()
 }
 
 /**
  * Phase 22: Lightweight token health check.
  * Calls the edge function to validate the current token is still valid.
- * Returns true if token is healthy, false if invalid/expired.
+ * Returns structured health details so callers can treat transient errors safely.
  */
-export async function checkTokenHealth(): Promise<boolean> {
+export async function checkTokenHealth(): Promise<TokenHealthResult> {
   try {
     const { data, error } = await supabase.functions.invoke<{
       success?: boolean
       healthy?: boolean
+      reason?: TokenHealthResult['reason']
       error?: string
     }>('linkedin-auth', {
       body: { action: 'check_token_health' },
     })
 
-    if (error || !data?.success) return false
-    return data.healthy ?? false
+    if (error || !data?.success) {
+      return { healthy: false, reason: 'network_error' }
+    }
+
+    const reason = data.reason || (data.healthy ? 'ok' : 'unknown')
+    return {
+      healthy: data.healthy ?? false,
+      reason,
+    }
   } catch {
-    return false
+    return { healthy: false, reason: 'network_error' }
   }
 }

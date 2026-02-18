@@ -14,6 +14,7 @@ import {
 import { getLinkedInPublicConfig } from '@/services/linkedin/linkedinAppConfig'
 
 const TOKEN_HEALTH_KEY = 'alyra_token_health_checked'
+const TOKEN_HEALTH_FAIL_COUNT_KEY = 'alyra_token_health_fail_count'
 
 interface UseLinkedInConnectionReturn {
   connection: LinkedInConnectionSafe | null
@@ -111,10 +112,35 @@ export function useLinkedInConnection(): UseLinkedInConnectionReturn {
 
     const runHealthCheck = async () => {
       sessionStorage.setItem(TOKEN_HEALTH_KEY, '1')
-      const healthy = await checkTokenHealth()
-      if (!healthy) {
+      const health = await checkTokenHealth()
+
+      if (health.healthy) {
+        sessionStorage.removeItem(TOKEN_HEALTH_FAIL_COUNT_KEY)
+        setIsTokenInvalid(false)
+        return
+      }
+
+      setIsTokenInvalid(true)
+      const shouldDeactivateImmediately =
+        health.reason === 'invalid_token'
+        || health.reason === 'expired'
+        || health.reason === 'missing_connection'
+
+      if (shouldDeactivateImmediately) {
         setIsTokenInvalid(true)
-        // Mark connection as inactive in DB
+        sessionStorage.removeItem(TOKEN_HEALTH_FAIL_COUNT_KEY)
+        await supabase
+          .from('linkedin_connections')
+          .update({ is_active: false })
+          .eq('id', connection.id)
+        return
+      }
+
+      const failures = Number(sessionStorage.getItem(TOKEN_HEALTH_FAIL_COUNT_KEY) || '0') + 1
+      sessionStorage.setItem(TOKEN_HEALTH_FAIL_COUNT_KEY, String(failures))
+
+      // On transient/network failures, require 2 consecutive failures before deactivating.
+      if (failures >= 2) {
         await supabase
           .from('linkedin_connections')
           .update({ is_active: false })

@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase'
 import { getAIConfig, isAIConfigured } from '@/services/ai'
 import { useAuth } from './useAuth'
 import type {
-  AIGenerationConfig,
+  AIGenerationConfigPublic,
   HookTemplate,
   HookTemplateFilters,
   PromptTemplate,
@@ -22,7 +22,7 @@ import type {
 
 export function useAIConfig() {
   const { profile } = useAuth()
-  const [config, setConfig] = useState<AIGenerationConfig | null>(null)
+  const [config, setConfig] = useState<AIGenerationConfigPublic | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 

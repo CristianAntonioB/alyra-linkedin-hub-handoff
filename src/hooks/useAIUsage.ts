@@ -68,24 +68,24 @@ export function useAIUsage(
     try {
       // Read monthly quota from ai_generation_config
       const { data: config } = await supabase
-        .from('ai_generation_config')
-        .select('monthly_ai_quota')
-        .limit(1)
-        .single()
+        .rpc('get_ai_public_config')
 
-      const limit = config?.monthly_ai_quota ?? 100
+      const configRow = Array.isArray(config) ? config[0] : config
+      const limit = configRow?.monthly_ai_quota ?? 100
 
-      // Count this month's generations
       const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      const { count, error: countErr } = await supabase
-        .from('ai_usage_metrics')
-        .select('id', { count: 'exact', head: true })
+        .toISOString()
+        .split('T')[0]
+      const { data: quotaUsage, error: countErr } = await supabase
+        .from('ai_quota_usage')
+        .select('usage_count')
         .eq('profile_id', user.id)
-        .gte('created_at', monthStart.toISOString())
+        .eq('period_start', monthStart)
+        .maybeSingle()
 
       if (countErr) throw new Error(countErr.message)
 
-      const used = count ?? 0
+      const used = quotaUsage?.usage_count ?? 0
       const remaining = Math.max(0, limit - used)
       const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
       const withinQuota = used < limit

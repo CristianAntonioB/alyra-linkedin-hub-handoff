@@ -12,6 +12,7 @@
 -- IMPORTANT: Replace the two placeholders below before executing:
 --   - YOUR_PROJECT_REF  → your Supabase project reference (e.g. abcdefghijkl)
 --   - YOUR_SERVICE_ROLE_KEY → your project's service_role key (Settings → API)
+--   - YOUR_SCHEDULED_PUBLISHER_SIGNATURE → value of edge secret SCHEDULED_PUBLISHER_SIGNATURE
 --
 -- Run this SQL in the Supabase SQL Editor, NOT via local migrations,
 -- because it requires project-specific secrets.
@@ -32,7 +33,7 @@ SELECT cron.schedule(
   $$
   SELECT net.http_post(
     url := 'https://YOUR_PROJECT_REF.supabase.co/functions/v1/scheduled-publisher',
-    headers := '{"Authorization": "Bearer YOUR_SERVICE_ROLE_KEY", "Content-Type": "application/json"}'::jsonb,
+    headers := '{"Authorization": "Bearer YOUR_SERVICE_ROLE_KEY", "X-Internal-Signature": "YOUR_SCHEDULED_PUBLISHER_SIGNATURE", "Content-Type": "application/json"}'::jsonb,
     body := '{}'::jsonb
   ) AS request_id;
   $$
@@ -56,5 +57,6 @@ SELECT cron.schedule(
 --   curl -X POST \
 --     https://YOUR_PROJECT_REF.supabase.co/functions/v1/scheduled-publisher \
 --     -H "Authorization: Bearer YOUR_SERVICE_ROLE_KEY" \
+--     -H "X-Internal-Signature: YOUR_SCHEDULED_PUBLISHER_SIGNATURE" \
 --     -H "Content-Type: application/json" \
 --     -d '{}'

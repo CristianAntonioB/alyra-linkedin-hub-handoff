@@ -108,13 +108,16 @@ export async function uploadImageToLinkedIn(
   }
 
   // Step 2 — Upload binary
+  const uploadBytes = new Uint8Array(imageBytes.byteLength)
+  uploadBytes.set(imageBytes)
+
   const uploadResponse = await fetch(uploadUrl, {
     method: 'PUT',
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': contentType,
     },
-    body: imageBytes,
+    body: new Blob([uploadBytes], { type: contentType }),
   })
 
   if (!uploadResponse.ok) {

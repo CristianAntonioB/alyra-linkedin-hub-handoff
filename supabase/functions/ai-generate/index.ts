@@ -69,6 +69,29 @@ interface AnthropicResponse {
   }
 }
 
+interface QuotaConsumeResult {
+  within_quota: boolean
+  used: number
+  quota_limit: number
+  remaining: number
+}
+
+interface UsageMetricPayload {
+  profile_id: string
+  provider: AIProvider
+  model: string
+  action: AIAction
+  input_tokens: number
+  output_tokens: number
+  estimated_cost_cents: number
+  metadata: Record<string, unknown>
+}
+
+const URL_FETCH_TIMEOUT_MS = 7000
+const URL_MAX_REDIRECTS = 3
+const URL_MAX_BYTES = 1_000_000
+const USAGE_INSERT_RETRIES = 2
+
 function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -357,17 +380,234 @@ function parseArrayResponse(content: string, expectedCount: number): string[] {
   return items.length > 0 ? items : [content]
 }
 
-async function extractURLContent(url: string): Promise<string> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), 5000)
+async function consumeAIQuota(supabaseAdmin: any, profileId: string): Promise<QuotaConsumeResult> {
+  const { data, error } = await supabaseAdmin.rpc('check_and_consume_ai_quota', {
+    p_profile_id: profileId,
+    p_usage_at: new Date().toISOString(),
+  })
+
+  if (error) {
+    throw new Error(`Failed to consume AI quota: ${error.message}`)
+  }
+
+  const row = Array.isArray(data) ? data[0] : data
+  if (!row || typeof row.within_quota !== 'boolean') {
+    throw new Error('Invalid AI quota response from server.')
+  }
+
+  return row as QuotaConsumeResult
+}
+
+async function insertUsageMetric(supabaseAdmin: any, payload: UsageMetricPayload): Promise<void> {
+  let lastError: string | null = null
+
+  for (let attempt = 1; attempt <= USAGE_INSERT_RETRIES; attempt += 1) {
+    const { error } = await supabaseAdmin.from('ai_usage_metrics').insert(payload)
+    if (!error) return
+
+    lastError = error.message
+    if (attempt < USAGE_INSERT_RETRIES) {
+      await new Promise((resolve) => setTimeout(resolve, 150 * attempt))
+    }
+  }
+
+  throw new Error(`Failed to persist AI usage metrics: ${lastError || 'unknown error'}`)
+}
+
+function parseIPv4(hostname: string): number[] | null {
+  const parts = hostname.split('.')
+  if (parts.length !== 4) return null
+  const octets = parts.map((part) => Number(part))
+  if (octets.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null
+  return octets
+}
+
+function isDisallowedIPv4(hostname: string): boolean {
+  const octets = parseIPv4(hostname)
+  if (!octets) return false
+
+  const [a, b, c, d] = octets
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    a >= 224 ||
+    (a === 100 && b >= 64 && b <= 127) ||
+    (a === 169 && b === 254) ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 192 && b === 88 && c === 99) ||
+    (a === 192 && b === 168) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113) ||
+    (a === 255 && b === 255 && c === 255 && d === 255)
+  )
+}
+
+function isDisallowedIPv6(hostname: string): boolean {
+  const value = hostname.toLowerCase()
+
+  if (value === '::' || value === '::1' || value.startsWith('ff')) return true
+  if (value.startsWith('fc') || value.startsWith('fd')) return true
+  if (/^fe[89ab]/.test(value)) return true
+  if (value.startsWith('2001:db8')) return true
+
+  if (value.startsWith('::ffff:')) {
+    const mappedIPv4 = value.slice('::ffff:'.length)
+    if (isDisallowedIPv4(mappedIPv4)) return true
+  }
+
+  return false
+}
+
+function isDisallowedHostname(hostname: string): boolean {
+  const value = hostname.toLowerCase()
+  return (
+    value === 'localhost' ||
+    value.endsWith('.localhost') ||
+    value.endsWith('.local') ||
+    value.endsWith('.internal') ||
+    value === 'metadata.google.internal'
+  )
+}
+
+async function resolveHostAddresses(hostname: string): Promise<string[]> {
+  if (parseIPv4(hostname) || hostname.includes(':')) {
+    return [hostname]
+  }
+
+  const denoWithResolve = Deno as unknown as {
+    resolveDns?: (query: string, recordType: 'A' | 'AAAA') => Promise<string[]>
+  }
+  if (!denoWithResolve.resolveDns) {
+    throw new Error('DNS resolution is unavailable in this runtime.')
+  }
+
+  const [aRecords, aaaaRecords] = await Promise.all([
+    denoWithResolve.resolveDns(hostname, 'A').catch(() => [] as string[]),
+    denoWithResolve.resolveDns(hostname, 'AAAA').catch(() => [] as string[]),
+  ])
+
+  return [...new Set([...aRecords, ...aaaaRecords])]
+}
+
+async function assertSafeOutboundUrl(rawUrl: string): Promise<URL> {
+  let parsed: URL
+
   try {
-    const response = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'Alyra-LinkedIn-Hub/1.0' },
-    })
-    clearTimeout(timeout)
-    if (!response.ok) throw new Error(`Failed to fetch URL: ${response.status}`)
-    const html = await response.text()
+    parsed = new URL(rawUrl)
+  } catch {
+    throw new Error('Invalid URL format.')
+  }
+
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Only HTTPS URLs are allowed.')
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('URLs with embedded credentials are not allowed.')
+  }
+  if (parsed.port && parsed.port !== '443') {
+    throw new Error('Only standard HTTPS port 443 is allowed.')
+  }
+  if (isDisallowedHostname(parsed.hostname)) {
+    throw new Error('Hostname is not allowed.')
+  }
+
+  const addresses = await resolveHostAddresses(parsed.hostname)
+  if (addresses.length === 0) {
+    throw new Error('Could not resolve URL hostname.')
+  }
+
+  for (const address of addresses) {
+    if (isDisallowedIPv4(address) || isDisallowedIPv6(address)) {
+      throw new Error('Resolved address is in a private or reserved network range.')
+    }
+  }
+
+  return parsed
+}
+
+async function readResponseTextWithLimit(response: Response, maxBytes: number): Promise<string> {
+  if (!response.body) {
+    const text = await response.text()
+    if (new TextEncoder().encode(text).length > maxBytes) {
+      throw new Error('Response body exceeded size limit.')
+    }
+    return text
+  }
+
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let totalBytes = 0
+  let doneReading = false
+
+  while (!doneReading) {
+    const { done, value } = await reader.read()
+    doneReading = done
+    if (doneReading) break
+    if (!value) continue
+
+    totalBytes += value.byteLength
+    if (totalBytes > maxBytes) {
+      throw new Error('Response body exceeded size limit.')
+    }
+    chunks.push(value)
+  }
+
+  const merged = new Uint8Array(totalBytes)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+
+  return new TextDecoder().decode(merged)
+}
+
+async function fetchUrlContentSafely(initialUrl: string): Promise<string> {
+  let currentUrl = initialUrl
+
+  for (let redirectCount = 0; redirectCount <= URL_MAX_REDIRECTS; redirectCount += 1) {
+    const safeUrl = await assertSafeOutboundUrl(currentUrl)
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), URL_FETCH_TIMEOUT_MS)
+
+    try {
+      const response = await fetch(safeUrl.toString(), {
+        signal: controller.signal,
+        redirect: 'manual',
+        headers: { 'User-Agent': 'Alyra-LinkedIn-Hub/1.0' },
+      })
+
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        const location = response.headers.get('location')
+        if (!location) {
+          throw new Error('Redirect response did not include a location header.')
+        }
+        if (redirectCount === URL_MAX_REDIRECTS) {
+          throw new Error('Too many redirects while fetching URL content.')
+        }
+        currentUrl = new URL(location, safeUrl).toString()
+        continue
+      }
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch URL: ${response.status}`)
+      }
+
+      return await readResponseTextWithLimit(response, URL_MAX_BYTES)
+    } finally {
+      clearTimeout(timeout)
+    }
+  }
+
+  throw new Error('URL fetch failed after redirects.')
+}
+
+async function extractURLContent(url: string): Promise<string> {
+  try {
+    const html = await fetchUrlContentSafely(url)
     return html
       .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
@@ -376,8 +616,9 @@ async function extractURLContent(url: string): Promise<string> {
       .trim()
       .substring(0, 3000)
   } catch (err) {
-    clearTimeout(timeout)
-    throw new Error(`URL extraction failed: ${err instanceof Error ? err.message : 'Unknown error'}`)
+    const reason = err instanceof Error ? err.message : 'Unknown error'
+    console.warn(`[ai-generate] URL extraction rejected for "${url}": ${reason}`)
+    throw new Error(`URL extraction failed: ${reason}`)
   }
 }
 
@@ -426,6 +667,15 @@ serve(async (req) => {
     if (!action || !['content', 'hooks', 'ctas', 'repurpose', 'extract_url', 'chat', 'analyze_voice'].includes(action)) {
       return jsonResponse(400, { success: false, error: 'Invalid or missing action. Must be one of: content, hooks, ctas, repurpose, extract_url, chat, analyze_voice' }, corsHeaders)
     }
+    if (action === 'extract_url' && !body.url) {
+      return jsonResponse(400, { success: false, error: 'URL is required for extract_url action' }, corsHeaders)
+    }
+    if (action === 'chat' && (!body.messages || !Array.isArray(body.messages) || body.messages.length === 0)) {
+      return jsonResponse(400, { success: false, error: 'Messages array is required for chat action' }, corsHeaders)
+    }
+    if (action === 'analyze_voice' && (!body.posts || !Array.isArray(body.posts) || body.posts.length === 0)) {
+      return jsonResponse(400, { success: false, error: 'Posts array is required for analyze_voice action' }, corsHeaders)
+    }
 
     // Fetch AI configuration
     const { data: config, error: configError } = await supabaseAdmin
@@ -449,11 +699,22 @@ serve(async (req) => {
 
     // Handle extract_url action separately
     if (action === 'extract_url') {
-      if (!body.url) {
-        return jsonResponse(400, { success: false, error: 'URL is required for extract_url action' }, corsHeaders)
-      }
-      const urlText = await extractURLContent(body.url)
+      const targetUrl = body.url as string
+      const urlText = await extractURLContent(targetUrl)
       const summaryPrompt = `Summarize the following webpage content for use as context when writing a LinkedIn post. Focus on the key ideas, data points, and quotable insights. Be concise (200-300 words max):\n\n${urlText}`
+
+      const quota = await consumeAIQuota(supabaseAdmin, profileId)
+      if (!quota.within_quota) {
+        return jsonResponse(429, {
+          success: false,
+          error: 'Monthly AI generation quota exceeded. Please wait until next month or increase your quota.',
+          quota: {
+            used: quota.used,
+            limit: quota.quota_limit,
+            remaining: quota.remaining,
+          },
+        }, corsHeaders)
+      }
 
       let urlResult: { content: string; inputTokens: number; outputTokens: number }
       if (aiConfig.provider === 'openai') {
@@ -464,7 +725,7 @@ serve(async (req) => {
 
       const urlCostCents = estimateCostCents(aiConfig.provider, aiConfig.model_preference, urlResult.inputTokens, urlResult.outputTokens)
 
-      await supabaseAdmin.from('ai_usage_metrics').insert({
+      await insertUsageMetric(supabaseAdmin, {
         profile_id: profileId,
         provider: aiConfig.provider,
         model: aiConfig.model_preference,
@@ -472,7 +733,7 @@ serve(async (req) => {
         input_tokens: urlResult.inputTokens,
         output_tokens: urlResult.outputTokens,
         estimated_cost_cents: urlCostCents,
-        metadata: { url: body.url },
+        metadata: { url: targetUrl },
       })
 
       return jsonResponse(200, {
@@ -488,24 +749,34 @@ serve(async (req) => {
 
     // Handle chat action — multi-turn conversation
     if (action === 'chat') {
-      if (!body.messages || !Array.isArray(body.messages) || body.messages.length === 0) {
-        return jsonResponse(400, { success: false, error: 'Messages array is required for chat action' }, corsHeaders)
-      }
-
+      const chatMessages = body.messages as ChatMessage[]
       const systemPrompt = body.systemContext
         ? `${CHAT_SYSTEM_PROMPT}\n\n${body.systemContext}`
         : CHAT_SYSTEM_PROMPT
 
+      const quota = await consumeAIQuota(supabaseAdmin, profileId)
+      if (!quota.within_quota) {
+        return jsonResponse(429, {
+          success: false,
+          error: 'Monthly AI generation quota exceeded. Please wait until next month or increase your quota.',
+          quota: {
+            used: quota.used,
+            limit: quota.quota_limit,
+            remaining: quota.remaining,
+          },
+        }, corsHeaders)
+      }
+
       let chatResult: { content: string; inputTokens: number; outputTokens: number }
       if (aiConfig.provider === 'openai') {
-        chatResult = await callOpenAIChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, body.messages)
+        chatResult = await callOpenAIChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, chatMessages)
       } else {
-        chatResult = await callAnthropicChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, body.messages)
+        chatResult = await callAnthropicChat(aiConfig.api_key_encrypted, aiConfig.model_preference, systemPrompt, chatMessages)
       }
 
       const chatCost = estimateCostCents(aiConfig.provider, aiConfig.model_preference, chatResult.inputTokens, chatResult.outputTokens)
 
-      await supabaseAdmin.from('ai_usage_metrics').insert({
+      await insertUsageMetric(supabaseAdmin, {
         profile_id: profileId,
         provider: aiConfig.provider,
         model: aiConfig.model_preference,
@@ -513,7 +784,7 @@ serve(async (req) => {
         input_tokens: chatResult.inputTokens,
         output_tokens: chatResult.outputTokens,
         estimated_cost_cents: chatCost,
-        metadata: { messageCount: body.messages.length },
+        metadata: { messageCount: chatMessages.length },
       })
 
       return jsonResponse(200, {
@@ -529,11 +800,8 @@ serve(async (req) => {
 
     // Handle analyze_voice action — extract writing voice from past posts
     if (action === 'analyze_voice') {
-      if (!body.posts || !Array.isArray(body.posts) || body.posts.length === 0) {
-        return jsonResponse(400, { success: false, error: 'Posts array is required for analyze_voice action' }, corsHeaders)
-      }
-
-      const postsText = body.posts
+      const sourcePosts = body.posts as Array<{ hook: string; content_body: string }>
+      const postsText = sourcePosts
         .map((p: { hook: string; content_body: string }, i: number) => `Post ${i + 1}:\n${p.hook || ''}\n${p.content_body || ''}`)
         .join('\n\n---\n\n')
 
@@ -552,6 +820,19 @@ ${postsText}
 
 Return ONLY the JSON object, no additional text.`
 
+      const quota = await consumeAIQuota(supabaseAdmin, profileId)
+      if (!quota.within_quota) {
+        return jsonResponse(429, {
+          success: false,
+          error: 'Monthly AI generation quota exceeded. Please wait until next month or increase your quota.',
+          quota: {
+            used: quota.used,
+            limit: quota.quota_limit,
+            remaining: quota.remaining,
+          },
+        }, corsHeaders)
+      }
+
       let voiceResult: { content: string; inputTokens: number; outputTokens: number }
       if (aiConfig.provider === 'openai') {
         voiceResult = await callOpenAI(aiConfig.api_key_encrypted, aiConfig.model_preference, voicePrompt)
@@ -561,7 +842,7 @@ Return ONLY the JSON object, no additional text.`
 
       const voiceCost = estimateCostCents(aiConfig.provider, aiConfig.model_preference, voiceResult.inputTokens, voiceResult.outputTokens)
 
-      await supabaseAdmin.from('ai_usage_metrics').insert({
+      await insertUsageMetric(supabaseAdmin, {
         profile_id: profileId,
         provider: aiConfig.provider,
         model: aiConfig.model_preference,
@@ -569,7 +850,7 @@ Return ONLY the JSON object, no additional text.`
         input_tokens: voiceResult.inputTokens,
         output_tokens: voiceResult.outputTokens,
         estimated_cost_cents: voiceCost,
-        metadata: { postsCount: body.posts.length },
+        metadata: { postsCount: sourcePosts.length },
       })
 
       return jsonResponse(200, {
@@ -591,6 +872,19 @@ Return ONLY the JSON object, no additional text.`
       ? `${DEFAULT_SYSTEM_PROMPT}\n\n${body.voiceContext}`
       : DEFAULT_SYSTEM_PROMPT
 
+    const quota = await consumeAIQuota(supabaseAdmin, profileId)
+    if (!quota.within_quota) {
+      return jsonResponse(429, {
+        success: false,
+        error: 'Monthly AI generation quota exceeded. Please wait until next month or increase your quota.',
+        quota: {
+          used: quota.used,
+          limit: quota.quota_limit,
+          remaining: quota.remaining,
+        },
+      }, corsHeaders)
+    }
+
     // Call the appropriate AI provider
     let result: { content: string; inputTokens: number; outputTokens: number }
 
@@ -603,7 +897,7 @@ Return ONLY the JSON object, no additional text.`
     // Log usage metrics
     const costCents = estimateCostCents(aiConfig.provider, aiConfig.model_preference, result.inputTokens, result.outputTokens)
 
-    await supabaseAdmin.from('ai_usage_metrics').insert({
+    await insertUsageMetric(supabaseAdmin, {
       profile_id: profileId,
       provider: aiConfig.provider,
       model: aiConfig.model_preference,

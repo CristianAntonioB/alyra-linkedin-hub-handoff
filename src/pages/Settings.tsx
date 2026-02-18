@@ -144,7 +144,7 @@ export function Settings() {
           setProvider(config.provider)
           setModel(config.model_preference)
           setIsEnabled(config.is_enabled)
-          setHasExistingKey(!!config.api_key_encrypted)
+          setHasExistingKey(!!config.api_key_configured)
         }
       } catch (error) {
         console.error('Failed to load AI config:', error)

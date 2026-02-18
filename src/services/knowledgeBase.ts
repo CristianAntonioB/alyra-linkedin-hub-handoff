@@ -28,6 +28,8 @@ export async function fetchKBItems(filters?: {
   itemType?: KBItemType
   tags?: string[]
   search?: string
+  limit?: number
+  offset?: number
 }): Promise<KnowledgeBaseItem[]> {
   let query = supabase
     .from(TABLE)
@@ -46,6 +48,10 @@ export async function fetchKBItems(filters?: {
     const term = `%${filters.search}%`
     query = query.or(`title.ilike.${term},description.ilike.${term}`)
   }
+
+  const pageSize = Math.min(Math.max(filters?.limit ?? 100, 1), 200)
+  const pageOffset = Math.max(filters?.offset ?? 0, 0)
+  query = query.range(pageOffset, pageOffset + pageSize - 1)
 
   const { data, error } = await query
 

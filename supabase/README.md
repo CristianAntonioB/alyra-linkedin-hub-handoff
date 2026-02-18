@@ -4,6 +4,12 @@
 
 - Use `supabase/migrations/` as the canonical, ordered schema history.
 - For new environments, apply migrations in timestamp order.
+- Use `supabase db reset` locally as the verification step after migration changes.
+
+## schema.sql Status
+
+- `supabase/schema.sql` is a legacy bootstrap snapshot for reference only.
+- Do not mix `schema.sql` execution with canonical timestamped migrations in new environments.
 
 ## Legacy Phase SQL Files
 

@@ -111,7 +111,7 @@ describe('publishPostNow', () => {
 })
 
 describe('auto-schedule toggles', () => {
-  it('enables auto-scheduling and marks the post Scheduled', async () => {
+  it('enables auto-scheduling without mutating status directly', async () => {
     const eqMock = vi.fn().mockResolvedValue({ error: null })
     const updateMock = vi.fn().mockReturnValue({ eq: eqMock })
     fromMock.mockReturnValue({ update: updateMock })
@@ -122,7 +122,6 @@ describe('auto-schedule toggles', () => {
     expect(fromMock).toHaveBeenCalledWith('posts')
     expect(updateMock).toHaveBeenCalledWith({
       auto_schedule_enabled: true,
-      status: 'Scheduled',
     })
     expect(eqMock).toHaveBeenCalledWith('id', 'post-1')
   })

@@ -490,7 +490,7 @@ serve(async (req) => {
         .maybeSingle()
 
       if (connErr || !conn) {
-        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+        return jsonResponse(200, { success: true, healthy: false, reason: 'missing_connection' }, corsHeaders)
       }
 
       // Check if token is already expired
@@ -501,7 +501,7 @@ serve(async (req) => {
           .from('linkedin_connections')
           .update({ is_active: false, updated_at: new Date().toISOString() })
           .eq('id', conn.id)
-        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+        return jsonResponse(200, { success: true, healthy: false, reason: 'expired' }, corsHeaders)
       }
 
       // Lightweight API call to validate token
@@ -510,17 +510,17 @@ serve(async (req) => {
           headers: { Authorization: `Bearer ${conn.access_token}` },
         })
         if (response.ok) {
-          return jsonResponse(200, { success: true, healthy: true }, corsHeaders)
+          return jsonResponse(200, { success: true, healthy: true, reason: 'ok' }, corsHeaders)
         }
         // Token is invalid — mark connection as inactive
         await supabaseAdmin
           .from('linkedin_connections')
           .update({ is_active: false, updated_at: new Date().toISOString() })
           .eq('id', conn.id)
-        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+        return jsonResponse(200, { success: true, healthy: false, reason: 'invalid_token' }, corsHeaders)
       } catch {
         // Network error — don't mark as invalid, just report unhealthy
-        return jsonResponse(200, { success: true, healthy: false }, corsHeaders)
+        return jsonResponse(200, { success: true, healthy: false, reason: 'network_error' }, corsHeaders)
       }
     }
 

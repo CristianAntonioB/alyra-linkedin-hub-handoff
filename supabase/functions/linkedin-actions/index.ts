@@ -246,12 +246,16 @@ async function publishSinglePost(
       imageResult.imageUrn
     )
 
+    const imageNote = imageResult.imageError
+      ? ` (image upload failed: ${imageResult.imageError})`
+      : ''
+    const transitionNotes = `Published to LinkedIn: ${linkedInUrn}${imageNote}`
+
     const { error: updateError } = await supabaseAdmin
       .from('posts')
       .update({
         linkedin_post_urn: linkedInUrn,
         posted_at: new Date().toISOString(),
-        status: 'Posted',
         post_failure_reason: null,
       })
       .eq('id', post.id)
@@ -261,21 +265,14 @@ async function publishSinglePost(
       throw new Error(updateError.message)
     }
 
-    const imageNote = imageResult.imageError
-      ? ` (image upload failed: ${imageResult.imageError})`
-      : ''
+    const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
+      p_post_id: post.id,
+      p_new_status: 'Posted',
+      p_notes: transitionNotes,
+    })
 
-    const { error: historyError } = await supabaseAdmin
-      .from('status_history')
-      .insert({
-        post_id: post.id,
-        previous_status: post.status,
-        new_status: 'Posted',
-        notes: `Published to LinkedIn: ${linkedInUrn}${imageNote}`,
-      })
-
-    if (historyError) {
-      throw new Error(historyError.message)
+    if (transitionError) {
+      throw new Error(`Failed to transition status to Posted: ${transitionError.message}`)
     }
 
     return {
@@ -602,8 +599,9 @@ serve(async (req) => {
         scheduled_time: string | null
         timezone: string | null
       }) => {
-        if (!post.post_date || !post.scheduled_time) return false
-        const scheduledAt = toUTCDate(post.post_date, post.scheduled_time, post.timezone || 'America/New_York')
+        if (!post.post_date) return false
+        const scheduledTime = post.scheduled_time || '09:00:00'
+        const scheduledAt = toUTCDate(post.post_date, scheduledTime, post.timezone || 'America/New_York')
         return scheduledAt.getTime() <= now.getTime()
       })
 

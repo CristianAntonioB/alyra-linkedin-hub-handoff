@@ -1,5 +1,4 @@
 type NoWrite = Record<string, never>
-type EmptySchema = Record<never, never>
 // Database types for Supabase
 export type Database = {
   public: {
@@ -804,6 +803,20 @@ export type Database = {
           },
         ]
       }
+      ai_quota_usage: {
+        Row: AIQuotaUsage
+        Insert: AIQuotaUsageInsert
+        Update: AIQuotaUsageUpdate
+        Relationships: [
+          {
+            foreignKeyName: 'ai_quota_usage_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       workflow_preferences: {
         Row: WorkflowPreference
         Insert: WorkflowPreferenceInsert
@@ -917,11 +930,43 @@ export type Database = {
         ]
       }
     }
-    Views: EmptySchema
+    Views: {
+      ai_generation_config_public: {
+        Row: AIGenerationConfigPublic
+        Insert: NoWrite
+        Update: NoWrite
+        Relationships: []
+      }
+    }
     Functions: {
       get_linkedin_public_config: {
         Args: Record<string, never>
         Returns: { client_id: string; redirect_uri: string }[]
+      }
+      get_ai_public_config: {
+        Args: Record<string, never>
+        Returns: {
+          id: string
+          provider: AIProvider
+          model_preference: string
+          is_enabled: boolean
+          monthly_ai_quota: number
+          api_key_configured: boolean
+          created_at: string
+          updated_at: string
+        }[]
+      }
+      check_and_consume_ai_quota: {
+        Args: {
+          p_profile_id: string
+          p_usage_at?: string | null
+        }
+        Returns: {
+          within_quota: boolean
+          used: number
+          quota_limit: number
+          remaining: number
+        }[]
       }
       transition_post_status: {
         Args: {
@@ -1105,6 +1150,8 @@ export type PostFilters = {
   ownerId?: string | null
   dateFrom?: string | null
   dateTo?: string | null
+  limit?: number | null
+  offset?: number | null
 }
 
 // ============================================
@@ -1361,6 +1408,17 @@ export type AIGenerationConfig = {
   updated_at: string
 }
 
+export type AIGenerationConfigPublic = {
+  id: string
+  provider: AIProvider
+  model_preference: string
+  is_enabled: boolean
+  monthly_ai_quota: number
+  api_key_configured: boolean
+  created_at: string
+  updated_at: string
+}
+
 export type AIGenerationConfigInsert = Omit<AIGenerationConfig, 'id' | 'created_at' | 'updated_at'>
 
 export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
@@ -1387,6 +1445,25 @@ export type AIUsageMetric = {
 }
 
 export type AIUsageMetricInsert = Omit<AIUsageMetric, 'id' | 'created_at'>
+
+export type AIQuotaUsage = {
+  profile_id: string
+  period_start: string
+  usage_count: number
+  updated_at: string
+}
+
+export type AIQuotaUsageInsert = {
+  profile_id: string
+  period_start: string
+  usage_count?: number
+  updated_at?: string
+}
+
+export type AIQuotaUsageUpdate = {
+  usage_count?: number
+  updated_at?: string
+}
 
 // ============================================
 // Workflow Preferences Types (Phase 8)

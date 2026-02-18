@@ -16,6 +16,8 @@ export interface KBFilters {
   itemType?: KBItemType
   tags?: string[]
   search?: string
+  limit?: number
+  offset?: number
 }
 
 export function useKnowledgeBase(filters?: KBFilters) {
@@ -43,7 +45,7 @@ export function useKnowledgeBase(filters?: KBFilters) {
       setLoading(false)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters?.itemType, tagsKey, filters?.search])
+  }, [filters?.itemType, tagsKey, filters?.search, filters?.limit, filters?.offset])
 
   const fetchUserFavorites = useCallback(async () => {
     if (!profile?.id) return
@@ -65,6 +67,7 @@ export function useKnowledgeBase(filters?: KBFilters) {
 
   // Realtime subscription — refetch on any change to the table
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | undefined
     const channel = supabase
       .channel('kb-items-changes')
       .on(
@@ -75,12 +78,16 @@ export function useKnowledgeBase(filters?: KBFilters) {
           table: 'knowledge_base_items',
         },
         () => {
-          fetchItems()
+          clearTimeout(debounceTimer)
+          debounceTimer = setTimeout(() => {
+            fetchItems()
+          }, 300)
         }
       )
       .subscribe()
 
     return () => {
+      clearTimeout(debounceTimer)
       supabase.removeChannel(channel)
     }
   }, [fetchItems])

@@ -52,6 +52,9 @@ describe('getAuthorizationUrl', () => {
   })
 
   it('throws when OAuth client env vars are missing', async () => {
+    vi.stubEnv('VITE_LINKEDIN_CLIENT_ID', '')
+    vi.stubEnv('VITE_LINKEDIN_REDIRECT_URI', '')
+
     const { getAuthorizationUrl } = await loadModule()
     expect(() => getAuthorizationUrl('state')).toThrow(/configuration missing/i)
   })

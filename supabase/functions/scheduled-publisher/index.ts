@@ -5,7 +5,9 @@
  * scheduled posts to LinkedIn when their scheduled time arrives.
  *
  * Setup: Use Supabase dashboard to create a cron job that calls this function
- * every 5 minutes using pg_net.
+ * every 5 minutes using pg_net. The caller must provide both:
+ * - Authorization: Bearer <service_role_jwt>
+ * - X-Internal-Signature: <SCHEDULED_PUBLISHER_SIGNATURE>
  */
 
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
@@ -49,6 +51,13 @@ interface PublishResult {
 // without repository DB type context, which causes false-positive "never" inferences.
 type SupabaseEdgeClient = any
 
+interface ScheduledPublisherJwtPayload {
+  role?: string
+  app_metadata?: {
+    role?: string
+  }
+}
+
 function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders: Record<string, string>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -63,6 +72,69 @@ function isTokenExpired(expiresAt: string): boolean {
   const expiryMs = new Date(expiresAt).getTime()
   const bufferMs = 5 * 60 * 1000
   return Number.isNaN(expiryMs) || Date.now() > (expiryMs - bufferMs)
+}
+
+function decodeBase64Url(input: string): string {
+  const normalized = input.replace(/-/g, '+').replace(/_/g, '/')
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4)
+  return atob(padded)
+}
+
+function parseJwtPayload(authHeader: string | null): ScheduledPublisherJwtPayload | null {
+  if (!authHeader) return null
+  const token = authHeader.replace(/^Bearer\s+/i, '').trim()
+  const parts = token.split('.')
+  if (parts.length < 2) return null
+
+  try {
+    return JSON.parse(decodeBase64Url(parts[1])) as ScheduledPublisherJwtPayload
+  } catch {
+    return null
+  }
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  }
+  return diff === 0
+}
+
+function authorizeScheduledPublisherRequest(req: Request): { ok: true } | { ok: false; status: number; error: string } {
+  const authHeader = req.headers.get('Authorization')
+  if (!authHeader) {
+    return { ok: false, status: 401, error: 'Missing authorization header.' }
+  }
+
+  const payload = parseJwtPayload(authHeader)
+  const jwtRole =
+    (typeof payload?.role === 'string' ? payload.role : null)
+    ?? (typeof payload?.app_metadata?.role === 'string' ? payload.app_metadata.role : null)
+
+  const allowedRoles = new Set(
+    ['service_role', ...(Deno.env.get('SCHEDULED_PUBLISHER_ALLOWED_ROLES') || '')
+      .split(',')
+      .map((role) => role.trim())
+      .filter(Boolean)]
+  )
+
+  if (!jwtRole || !allowedRoles.has(jwtRole)) {
+    return { ok: false, status: 403, error: 'Unauthorized role for scheduled publisher execution.' }
+  }
+
+  const expectedSignature = Deno.env.get('SCHEDULED_PUBLISHER_SIGNATURE')
+  if (!expectedSignature) {
+    return { ok: false, status: 500, error: 'SCHEDULED_PUBLISHER_SIGNATURE is not configured.' }
+  }
+
+  const signatureHeader = req.headers.get('X-Internal-Signature')
+  if (!signatureHeader || !timingSafeEqual(signatureHeader.trim(), expectedSignature.trim())) {
+    return { ok: false, status: 403, error: 'Invalid internal signature.' }
+  }
+
+  return { ok: true }
 }
 
 async function getLinkedInConfig(supabaseAdmin?: SupabaseEdgeClient) {
@@ -187,13 +259,17 @@ async function publishPost(
       imageResult.imageUrn
     )
 
-    // Update post with LinkedIn URN and status
+    const imageNote = imageResult.imageError
+      ? ` (image upload failed: ${imageResult.imageError})`
+      : ''
+    const transitionNotes = `Auto-published to LinkedIn: ${linkedInUrn}${imageNote}`
+
+    // Persist publish metadata before status transition to avoid duplicate auto-publish attempts.
     const { error: updateError } = await supabaseAdmin
       .from('posts')
       .update({
         linkedin_post_urn: linkedInUrn,
         posted_at: new Date().toISOString(),
-        status: 'Posted',
         post_failure_reason: null,
         auto_schedule_enabled: false,
       })
@@ -203,22 +279,14 @@ async function publishPost(
       throw new Error(updateError.message)
     }
 
-    const imageNote = imageResult.imageError
-      ? ` (image upload failed: ${imageResult.imageError})`
-      : ''
+    const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
+      p_post_id: post.id,
+      p_new_status: 'Posted',
+      p_notes: transitionNotes,
+    })
 
-    // Log status history
-    const { error: historyError } = await supabaseAdmin
-      .from('status_history')
-      .insert({
-        post_id: post.id,
-        previous_status: post.status,
-        new_status: 'Posted',
-        notes: `Auto-published to LinkedIn: ${linkedInUrn}${imageNote}`,
-      })
-
-    if (historyError) {
-      console.error('Failed to log status history:', historyError.message)
+    if (transitionError) {
+      throw new Error(`Failed to transition status to Posted: ${transitionError.message}`)
     }
 
     return {
@@ -254,6 +322,11 @@ serve(async (req) => {
   const corsHeaders = getCorsHeaders(origin)
 
   try {
+    const authz = authorizeScheduledPublisherRequest(req)
+    if (!authz.ok) {
+      return jsonResponse(authz.status, { success: false, error: authz.error }, corsHeaders)
+    }
+
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 

@@ -8,7 +8,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
-import type { AIGenerationConfig, AIProvider } from '@/lib/types'
+import type { AIGenerationConfigPublic, AIProvider } from '@/lib/types'
 
 export interface AIConfigStatus {
   isConfigured: boolean
@@ -35,22 +35,20 @@ export interface GenerateArrayResult {
 /**
  * Check if AI generation is configured for a user
  */
-export async function getAIConfig(): Promise<AIGenerationConfig | null> {
+export async function getAIConfig(): Promise<AIGenerationConfigPublic | null> {
   const { data, error } = await supabase
-    .from('ai_generation_config')
-    .select('*')
-    .limit(1)
-    .single()
+    .rpc('get_ai_public_config')
 
   if (error || !data) return null
-  return data
+  if (Array.isArray(data) && data.length === 0) return null
+  return (Array.isArray(data) ? data[0] : data) as AIGenerationConfigPublic
 }
 
 /**
  * Check if AI is configured and enabled
  */
-export function isAIConfigured(config: AIGenerationConfig | null): boolean {
-  return config !== null && config.is_enabled && config.api_key_encrypted !== null
+export function isAIConfigured(config: AIGenerationConfigPublic | null): boolean {
+  return config !== null && config.is_enabled && config.api_key_configured
 }
 
 /**
@@ -129,22 +127,24 @@ export async function saveAIConfig(
  * Throws if quota is exceeded; warns at 80%.
  */
 export async function checkAIQuota(profileId: string): Promise<{ withinQuota: boolean; usedPercent: number; remaining: number }> {
-  const { data: config } = await supabase
-    .from('ai_generation_config')
-    .select('monthly_ai_quota')
-    .limit(1)
-    .single()
-
+  const config = await getAIConfig()
   const limit = config?.monthly_ai_quota ?? 100
 
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-  const { count } = await supabase
-    .from('ai_usage_metrics')
-    .select('id', { count: 'exact', head: true })
+    .toISOString()
+    .split('T')[0]
+  const { data: quotaUsage, error: quotaUsageError } = await supabase
+    .from('ai_quota_usage')
+    .select('usage_count')
     .eq('profile_id', profileId)
-    .gte('created_at', monthStart.toISOString())
+    .eq('period_start', monthStart)
+    .maybeSingle()
 
-  const used = count ?? 0
+  if (quotaUsageError) {
+    throw quotaUsageError
+  }
+
+  const used = quotaUsage?.usage_count ?? 0
   const remaining = Math.max(0, limit - used)
   const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
   const withinQuota = used < limit
