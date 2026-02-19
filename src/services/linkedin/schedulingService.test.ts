@@ -111,7 +111,22 @@ describe('publishPostNow', () => {
 })
 
 describe('ensureFreshSession + invokeLinkedInAction', () => {
-  it('proactively refreshes when cached session is expired', async () => {
+  it('passes current session token explicitly in headers', async () => {
+    const deleteResult = { success: true, linkedInDeleted: true }
+    invokeMock.mockResolvedValue({
+      data: { success: true, result: deleteResult },
+      error: null,
+    })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    await deletePostFromLinkedIn('post-1')
+
+    expect(invokeMock.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: 'Bearer tok' },
+    })
+  })
+
+  it('proactively refreshes when cached session is expired and passes new token', async () => {
     const pastExpiry = Math.floor(Date.now() / 1000) - 60 // 60 s ago
     getSessionMock.mockResolvedValue({
       data: { session: { access_token: 'old', expires_at: pastExpiry } },
@@ -129,7 +144,11 @@ describe('ensureFreshSession + invokeLinkedInAction', () => {
 
     expect(result.success).toBe(true)
     expect(refreshSessionMock).toHaveBeenCalledOnce()
-    expect(invokeMock).toHaveBeenCalledTimes(1) // no 401, only one invoke
+    expect(invokeMock).toHaveBeenCalledTimes(1)
+    // Must use the refreshed token, not the stale one
+    expect(invokeMock.mock.calls[0][1]).toMatchObject({
+      headers: { Authorization: 'Bearer tok2' },
+    })
   })
 
   it('returns error when no session and refresh fails', async () => {
@@ -162,7 +181,7 @@ describe('ensureFreshSession + invokeLinkedInAction', () => {
     expect(invokeMock).not.toHaveBeenCalled()
   })
 
-  it('retries after refreshing session when edge function returns 401', async () => {
+  it('retries with explicit refreshed token when edge function returns 401', async () => {
     const deleteResult = { success: true, linkedInDeleted: true }
 
     invokeMock
@@ -185,6 +204,12 @@ describe('ensureFreshSession + invokeLinkedInAction', () => {
     expect(result.linkedInDeleted).toBe(true)
     expect(refreshSessionMock).toHaveBeenCalledOnce()
     expect(invokeMock).toHaveBeenCalledTimes(2)
+
+    // The retry must pass the refreshed token explicitly in headers
+    const retryCall = invokeMock.mock.calls[1]
+    expect(retryCall[1]).toMatchObject({
+      headers: { Authorization: 'Bearer tok2' },
+    })
   })
 
   it('returns session-expired error when reactive refresh also fails', async () => {

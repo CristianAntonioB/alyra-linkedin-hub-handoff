@@ -22,19 +22,20 @@ function isJwtError(error: unknown): boolean {
   return false
 }
 
-async function ensureFreshSession(): Promise<{ error?: string }> {
+async function getFreshAccessToken(): Promise<{ accessToken?: string; error?: string }> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) {
     const { data, error } = await supabase.auth.refreshSession()
     if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
-    return {}
+    return { accessToken: data.session.access_token }
   }
   const expiresAt = (session.expires_at ?? 0) * 1000
   if (expiresAt > 0 && expiresAt - 30_000 < Date.now()) {
     const { data, error } = await supabase.auth.refreshSession()
     if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+    return { accessToken: data.session.access_token }
   }
-  return {}
+  return { accessToken: session.access_token }
 }
 
 export interface SyncResult {
@@ -56,29 +57,32 @@ interface SyncActionResponse {
  */
 export async function syncAllPostAnalytics(): Promise<SyncResult> {
   return withRetry(async () => {
-    // Proactive refresh if the cached session is stale
-    const pre = await ensureFreshSession()
+    // Get a fresh token (proactive refresh when stale)
+    const pre = await getFreshAccessToken()
     if (pre.error) throw new Error(pre.error)
 
-    const invoke = () =>
-      Promise.race([
+    const invoke = (token?: string) => {
+      const headers = token ? { Authorization: `Bearer ${token}` } : undefined
+      return Promise.race([
         supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
           body: { action: 'sync_analytics' },
+          headers,
         }),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('LinkedIn request timed out. Please try again.')), EDGE_INVOKE_TIMEOUT_MS),
         ),
       ])
+    }
 
-    let { data, error } = await invoke()
+    let { data, error } = await invoke(pre.accessToken)
 
-    // Reactive 401 fallback: refresh and retry once
+    // Reactive 401 fallback: force refresh and pass the new token explicitly
     if (error && isJwtError(error)) {
       const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
       if (refreshError || !refreshData.session) {
         throw new Error('Session expired. Please sign in again.')
       }
-      const retried = await invoke()
+      const retried = await invoke(refreshData.session.access_token)
       data = retried.data
       error = retried.error
     }

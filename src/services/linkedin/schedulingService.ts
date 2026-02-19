@@ -55,46 +55,53 @@ function isJwtError(error: unknown): boolean {
 }
 
 async function invokeOnce<T>(
-  body: Record<string, unknown>
+  body: Record<string, unknown>,
+  accessToken?: string
 ): Promise<{ data: LinkedInActionResponse<T> | null; error: unknown }> {
+  // Pass the token explicitly so we never rely on the client's stale cache.
+  const headers = accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined
   return Promise.race([
-    supabase.functions.invoke<LinkedInActionResponse<T>>('linkedin-actions', { body }),
+    supabase.functions.invoke<LinkedInActionResponse<T>>('linkedin-actions', { body, headers }),
     timeoutAfter(EDGE_INVOKE_TIMEOUT_MS, 'LinkedIn request timed out. Please try again.'),
   ])
 }
 
-async function ensureFreshSession(): Promise<{ error?: string }> {
+/**
+ * Return a guaranteed-fresh access token, refreshing proactively when the
+ * cached session is expired or about to expire (30 s buffer).
+ */
+async function getFreshAccessToken(): Promise<{ accessToken?: string; error?: string }> {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session) {
     const { data, error } = await supabase.auth.refreshSession()
     if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
-    return {}
+    return { accessToken: data.session.access_token }
   }
-  // Proactively refresh if the cached token has expired (or will within 30 s)
   const expiresAt = (session.expires_at ?? 0) * 1000
   if (expiresAt > 0 && expiresAt - 30_000 < Date.now()) {
     const { data, error } = await supabase.auth.refreshSession()
     if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+    return { accessToken: data.session.access_token }
   }
-  return {}
+  return { accessToken: session.access_token }
 }
 
 async function invokeLinkedInAction<T>(
   body: Record<string, unknown>
 ): Promise<{ data: LinkedInActionResponse<T> | null; error: unknown }> {
-  // Layer 1: proactive refresh if the cached session is stale
-  const pre = await ensureFreshSession()
+  // Layer 1: get a fresh token (proactive refresh when stale)
+  const pre = await getFreshAccessToken()
   if (pre.error) return { data: null, error: new Error(pre.error) }
 
-  const result = await invokeOnce<T>(body)
+  const result = await invokeOnce<T>(body, pre.accessToken)
 
-  // Layer 2: reactive 401 fallback (token expired between check and request)
+  // Layer 2: reactive 401 fallback — force refresh and pass the new token explicitly
   if (result.error && isJwtError(result.error)) {
     const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
     if (refreshError || !refreshData.session) {
       return { data: null, error: new Error('Session expired. Please sign in again.') }
     }
-    return invokeOnce<T>(body)
+    return invokeOnce<T>(body, refreshData.session.access_token)
   }
 
   return result
