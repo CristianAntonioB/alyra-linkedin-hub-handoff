@@ -34,6 +34,21 @@ function roundToFiveMinutes(time: string): string {
   return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
 }
 
+/** Pre-built time options at 5-minute intervals (6:00 AM – 10:55 PM). */
+const TIME_OPTIONS: { value: string; label: string }[] = (() => {
+  const opts: { value: string; label: string }[] = []
+  for (let h = 6; h <= 22; h++) {
+    for (let m = 0; m < 60; m += 5) {
+      const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+      const hour12 = h % 12 || 12
+      const ampm = h >= 12 ? 'PM' : 'AM'
+      const label = `${hour12}:${String(m).padStart(2, '0')} ${ampm}`
+      opts.push({ value, label })
+    }
+  }
+  return opts
+})()
+
 interface PostFormProps {
   post?: Post
   mode: 'create' | 'edit'
@@ -643,15 +658,17 @@ export function PostForm({ post, mode }: PostFormProps) {
             <label htmlFor="scheduled_time" className="block text-xs font-medium text-gray-600 mb-1.5">
               Scheduled Time
             </label>
-            <input
-              type="time"
+            <select
               id="scheduled_time"
               name="scheduled_time"
-              step={300}
-              value={formData.scheduled_time || ''}
+              value={formData.scheduled_time || '09:00'}
               onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            />
+              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+            >
+              {TIME_OPTIONS.map((t) => (
+                <option key={t.value} value={t.value}>{t.label}</option>
+              ))}
+            </select>
           </div>
 
           <div>
