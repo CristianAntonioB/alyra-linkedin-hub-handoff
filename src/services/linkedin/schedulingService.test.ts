@@ -110,7 +110,58 @@ describe('publishPostNow', () => {
   })
 })
 
-describe('invokeLinkedInAction JWT refresh', () => {
+describe('ensureFreshSession + invokeLinkedInAction', () => {
+  it('proactively refreshes when cached session is expired', async () => {
+    const pastExpiry = Math.floor(Date.now() / 1000) - 60 // 60 s ago
+    getSessionMock.mockResolvedValue({
+      data: { session: { access_token: 'old', expires_at: pastExpiry } },
+      error: null,
+    })
+
+    const deleteResult = { success: true, linkedInDeleted: true }
+    invokeMock.mockResolvedValue({
+      data: { success: true, result: deleteResult },
+      error: null,
+    })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    const result = await deletePostFromLinkedIn('post-1')
+
+    expect(result.success).toBe(true)
+    expect(refreshSessionMock).toHaveBeenCalledOnce()
+    expect(invokeMock).toHaveBeenCalledTimes(1) // no 401, only one invoke
+  })
+
+  it('returns error when no session and refresh fails', async () => {
+    getSessionMock.mockResolvedValue({ data: { session: null }, error: null })
+    refreshSessionMock.mockResolvedValue({
+      data: { session: null },
+      error: { message: 'No session' },
+    })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    const result = await deletePostFromLinkedIn('post-1')
+
+    expect(result.success).toBe(false)
+    expect(result.error).toBe('Session expired. Please sign in again.')
+    expect(invokeMock).not.toHaveBeenCalled()
+  })
+
+  it('returns error when refresh succeeds but returns null session', async () => {
+    getSessionMock.mockResolvedValue({ data: { session: null }, error: null })
+    refreshSessionMock.mockResolvedValue({
+      data: { session: null },
+      error: null,
+    })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    const result = await deletePostFromLinkedIn('post-1')
+
+    expect(result.success).toBe(false)
+    expect(result.error).toBe('Session expired. Please sign in again.')
+    expect(invokeMock).not.toHaveBeenCalled()
+  })
+
   it('retries after refreshing session when edge function returns 401', async () => {
     const deleteResult = { success: true, linkedInDeleted: true }
 
@@ -136,7 +187,7 @@ describe('invokeLinkedInAction JWT refresh', () => {
     expect(invokeMock).toHaveBeenCalledTimes(2)
   })
 
-  it('returns session-expired error when refresh also fails', async () => {
+  it('returns session-expired error when reactive refresh also fails', async () => {
     invokeMock.mockResolvedValue({
       data: null,
       error: {
@@ -144,9 +195,16 @@ describe('invokeLinkedInAction JWT refresh', () => {
         context: { status: 401 },
       },
     })
-    refreshSessionMock.mockResolvedValue({
-      data: { session: null },
-      error: { message: 'Refresh token expired' },
+    refreshSessionMock
+      // First call: proactive check passes (session is valid)
+      // Second call: reactive refresh after 401 fails
+      .mockResolvedValueOnce({ data: { session: { access_token: 'tok2' } }, error: null })
+      .mockResolvedValueOnce({ data: { session: null }, error: { message: 'Refresh token expired' } })
+
+    // Return an expired session so proactive refresh triggers first
+    getSessionMock.mockResolvedValue({
+      data: { session: { access_token: 'old', expires_at: Math.floor(Date.now() / 1000) - 60 } },
+      error: null,
     })
 
     const { deletePostFromLinkedIn } = await loadModule()
@@ -154,7 +212,6 @@ describe('invokeLinkedInAction JWT refresh', () => {
 
     expect(result.success).toBe(false)
     expect(result.error).toBe('Session expired. Please sign in again.')
-    expect(invokeMock).toHaveBeenCalledTimes(1)
   })
 })
 

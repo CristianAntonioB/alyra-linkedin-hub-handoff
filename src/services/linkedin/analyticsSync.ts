@@ -9,6 +9,34 @@
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
 
+const EDGE_INVOKE_TIMEOUT_MS = 20000
+
+function isJwtError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const msg = String((error as { message?: string }).message || '')
+  if (/Invalid JWT|JWT expired/i.test(msg)) return true
+  const ctx = (error as { context?: unknown }).context
+  if (ctx && typeof (ctx as Response).status === 'number') {
+    return (ctx as Response).status === 401
+  }
+  return false
+}
+
+async function ensureFreshSession(): Promise<{ error?: string }> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+    return {}
+  }
+  const expiresAt = (session.expires_at ?? 0) * 1000
+  if (expiresAt > 0 && expiresAt - 30_000 < Date.now()) {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+  }
+  return {}
+}
+
 export interface SyncResult {
   success: boolean
   postsProcessed: number
@@ -28,15 +56,32 @@ interface SyncActionResponse {
  */
 export async function syncAllPostAnalytics(): Promise<SyncResult> {
   return withRetry(async () => {
-    // Ensure session is fresh before calling the edge function
-    const { error: sessionError } = await supabase.auth.getSession()
-    if (sessionError) throw new Error('Session expired. Please sign in again.')
+    // Proactive refresh if the cached session is stale
+    const pre = await ensureFreshSession()
+    if (pre.error) throw new Error(pre.error)
 
-    const { data, error } = await supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
-      body: {
-        action: 'sync_analytics',
-      },
-    })
+    const invoke = () =>
+      Promise.race([
+        supabase.functions.invoke<SyncActionResponse>('linkedin-actions', {
+          body: { action: 'sync_analytics' },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('LinkedIn request timed out. Please try again.')), EDGE_INVOKE_TIMEOUT_MS),
+        ),
+      ])
+
+    let { data, error } = await invoke()
+
+    // Reactive 401 fallback: refresh and retry once
+    if (error && isJwtError(error)) {
+      const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
+      if (refreshError || !refreshData.session) {
+        throw new Error('Session expired. Please sign in again.')
+      }
+      const retried = await invoke()
+      data = retried.data
+      error = retried.error
+    }
 
     if (error) {
       const { extractEdgeFunctionError } = await import('@/services/edgeFunctionErrors')

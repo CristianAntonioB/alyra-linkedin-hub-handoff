@@ -63,21 +63,35 @@ async function invokeOnce<T>(
   ])
 }
 
+async function ensureFreshSession(): Promise<{ error?: string }> {
+  const { data: { session } } = await supabase.auth.getSession()
+  if (!session) {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+    return {}
+  }
+  // Proactively refresh if the cached token has expired (or will within 30 s)
+  const expiresAt = (session.expires_at ?? 0) * 1000
+  if (expiresAt > 0 && expiresAt - 30_000 < Date.now()) {
+    const { data, error } = await supabase.auth.refreshSession()
+    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
+  }
+  return {}
+}
+
 async function invokeLinkedInAction<T>(
   body: Record<string, unknown>
 ): Promise<{ data: LinkedInActionResponse<T> | null; error: unknown }> {
-  // Ensure session is fresh before calling the edge function
-  const { error: sessionError } = await supabase.auth.getSession()
-  if (sessionError) {
-    return { data: null, error: new Error('Session expired. Please sign in again.') }
-  }
+  // Layer 1: proactive refresh if the cached session is stale
+  const pre = await ensureFreshSession()
+  if (pre.error) return { data: null, error: new Error(pre.error) }
 
   const result = await invokeOnce<T>(body)
 
-  // On JWT error, refresh session once and retry
+  // Layer 2: reactive 401 fallback (token expired between check and request)
   if (result.error && isJwtError(result.error)) {
-    const { error: refreshError } = await supabase.auth.refreshSession()
-    if (refreshError) {
+    const { data: refreshData, error: refreshError } = await supabase.auth.refreshSession()
+    if (refreshError || !refreshData.session) {
       return { data: null, error: new Error('Session expired. Please sign in again.') }
     }
     return invokeOnce<T>(body)
