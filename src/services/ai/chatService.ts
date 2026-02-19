@@ -77,7 +77,7 @@ export function buildSystemContext(ctx: ChatContext): string {
       .map(item => item.content_text || '')
       .filter(Boolean)
       .join('\n\n---\n\n')
-      .substring(0, 4000)
+      .substring(0, 12000)
     if (kbText) parts.push(`KNOWLEDGE BASE CONTEXT:\n${kbText}`)
   }
 

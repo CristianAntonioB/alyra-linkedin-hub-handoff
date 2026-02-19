@@ -135,7 +135,7 @@ export function KBItemPicker({ selectedItems, onSelectionChange, items, loading,
                     className="h-3.5 w-3.5 rounded border-gray-300 text-amber-500 focus:ring-amber-300"
                   />
                   {getTypeIcon(item.item_type)}
-                  <span className="text-xs text-gray-700 truncate">{item.title}</span>
+                  <span className="text-xs text-gray-700 truncate" title={item.title}>{item.title}</span>
                 </label>
               ))
             )}

@@ -36,6 +36,8 @@ export function KBItemEditor({ item, onSave, onClose }: KBItemEditorProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [extractionStatus, setExtractionStatus] = useState<'idle' | 'extracting' | 'success' | 'error'>('idle')
+  const [extractionMessage, setExtractionMessage] = useState<string | null>(null)
 
   // Lock body scroll while modal is open
   useEffect(() => {
@@ -63,6 +65,57 @@ export function KBItemEditor({ item, onSave, onClose }: KBItemEditorProps) {
   const removeTag = useCallback((tagToRemove: string) => {
     setTags((prev) => prev.filter((t) => t !== tagToRemove))
   }, [])
+
+  // Reset extraction state when item type changes
+  useEffect(() => {
+    setExtractionStatus('idle')
+    setExtractionMessage(null)
+  }, [itemType])
+
+  const handleFileSelect = useCallback(
+    async (file: File) => {
+      setSelectedFile(file)
+
+      // Only attempt extraction for 'file' type (not 'image')
+      if (itemType !== 'file') return
+
+      const { canExtractText, extractTextFromFile } = await import('@/lib/fileTextExtract')
+
+      if (!canExtractText(file)) return
+
+      setExtractionStatus('extracting')
+      setExtractionMessage(null)
+
+      try {
+        const result = await extractTextFromFile(file)
+
+        if (!result.text) {
+          setExtractionStatus('error')
+          setExtractionMessage('No text content found in this file')
+          return
+        }
+
+        setContentText(result.text)
+        setExtractionStatus('success')
+
+        if (result.truncated) {
+          setExtractionMessage(
+            `Extracted ${result.charCount.toLocaleString()} characters (truncated to ${result.text.length.toLocaleString()})`
+          )
+        } else {
+          setExtractionMessage(
+            `Extracted ${result.charCount.toLocaleString()} characters`
+          )
+        }
+      } catch (err) {
+        setExtractionStatus('error')
+        setExtractionMessage(
+          err instanceof Error ? err.message : 'Failed to extract text from file'
+        )
+      }
+    },
+    [itemType]
+  )
 
   const handleSubmit = useCallback(
     async (e: FormEvent) => {
@@ -253,7 +306,9 @@ export function KBItemEditor({ item, onSave, onClose }: KBItemEditorProps) {
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-accent-500 focus:border-accent-500 text-sm resize-none"
               />
               <p className="mt-1 text-xs text-gray-400">
-                This text will be used as context for AI content generation
+                {itemType === 'file'
+                  ? 'Auto-extracted from file. Edit as needed \u2014 this text is used as context for AI generation.'
+                  : 'This text will be used as context for AI content generation'}
               </p>
             </div>
           )}
@@ -282,11 +337,41 @@ export function KBItemEditor({ item, onSave, onClose }: KBItemEditorProps) {
                 {itemType === 'image' ? 'Image' : 'File'}
               </label>
               <FileUploadZone
-                onFileSelect={setSelectedFile}
+                onFileSelect={handleFileSelect}
                 accept={itemType === 'image' ? 'image/*' : undefined}
                 currentFileName={item?.file_name}
                 disabled={saving}
+                hint={itemType === 'file' ? 'PDF, DOCX, TXT auto-extracted' : undefined}
               />
+
+              {/* Extraction status indicator */}
+              {itemType === 'file' && extractionStatus !== 'idle' && (
+                <div className={cn(
+                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm mt-2',
+                  extractionStatus === 'extracting' && 'bg-blue-50 text-blue-700',
+                  extractionStatus === 'success' && 'bg-green-50 text-green-700',
+                  extractionStatus === 'error' && 'bg-amber-50 text-amber-700',
+                )}>
+                  {extractionStatus === 'extracting' && (
+                    <>
+                      <span className="h-4 w-4 border-2 border-blue-400 border-t-transparent rounded-full animate-spin shrink-0" />
+                      Extracting text from file...
+                    </>
+                  )}
+                  {extractionStatus === 'success' && (
+                    <>
+                      <FileText className="h-4 w-4 shrink-0" />
+                      {extractionMessage}
+                    </>
+                  )}
+                  {extractionStatus === 'error' && (
+                    <>
+                      <FileText className="h-4 w-4 shrink-0" />
+                      {extractionMessage}
+                    </>
+                  )}
+                </div>
+              )}
             </div>
           )}
 

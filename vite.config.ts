@@ -38,6 +38,15 @@ export default defineConfig(({ mode }) => ({
           if (id.includes('@supabase/supabase-js') || id.includes('@supabase/')) {
             return 'vendor-supabase'
           }
+
+          // File text extraction libraries — lazy-loaded only when uploading KB files.
+          if (id.includes('pdfjs-dist')) {
+            return 'vendor-pdfjs'
+          }
+
+          if (id.includes('mammoth')) {
+            return 'vendor-mammoth'
+          }
         },
       },
     },
