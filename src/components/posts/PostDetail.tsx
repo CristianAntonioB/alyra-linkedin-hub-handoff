@@ -150,9 +150,9 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setStatusError(null)
 
     try {
-      // Compose LinkedIn content from hook + body and save before publishing; clear stale failure reason
+      // Compose LinkedIn content from hook + body and save before publishing
       const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
-      await updatePost(post.id, { linkedin_post_content: linkedInContent, post_failure_reason: null })
+      await updatePost(post.id, { linkedin_post_content: linkedInContent })
 
       // Update status to Scheduled (with history logging)
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
@@ -165,6 +165,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           // Revert status back to Approved so the user can retry
           await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
           return
+        }
+        // Handle partial success: LinkedIn published but status transition failed
+        if (result.statusTransitioned === false) {
+          try {
+            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Posted', userId: profile.id, ...optimisticCallbacks })
+          } catch {
+            setPublishWarning('Post published to LinkedIn successfully, but status could not be updated. Click "Mark as Posted" to update the status manually.')
+          }
         }
         if (post.image_path && result.imageIncluded === false) {
           setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
@@ -215,6 +223,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       if (!result.success) {
         setPublishError(result.error || 'Failed to publish to LinkedIn')
         return
+      }
+      // Handle partial success: LinkedIn published but status transition failed
+      if (result.statusTransitioned === false) {
+        try {
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Posted', userId: profile.id, ...optimisticCallbacks })
+        } catch {
+          setPublishWarning('Post published to LinkedIn successfully, but status could not be updated. Click "Mark as Posted" to update the status manually.')
+        }
       }
       if (post.image_path && result.imageIncluded === false) {
         setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
@@ -842,6 +858,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                     {isImmediatePost && !post.post_failure_reason && (
                       <p className="mt-1 text-amber-600 text-xs">No publish attempt was recorded — verify the scheduled-publisher cron job is active in your Supabase dashboard.</p>
                     )}
+                  </div>
+                </div>
+              )}
+
+              {/* Recovery banner: post is on LinkedIn but status is still Scheduled */}
+              {post.linkedin_post_urn && (
+                <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-amber-700">
+                    <p className="font-medium">Published on LinkedIn but status was not updated</p>
+                    <p className="mt-0.5">This post was successfully published to LinkedIn, but the app status is still &ldquo;Scheduled.&rdquo; Click &ldquo;Mark as Posted&rdquo; below to fix this.</p>
                   </div>
                 </div>
               )}

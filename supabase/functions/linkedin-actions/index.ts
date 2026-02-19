@@ -46,6 +46,7 @@ interface ScheduledPostResult {
   error?: string
   imageIncluded?: boolean
   imageError?: string
+  statusTransitioned?: boolean
 }
 
 interface ProcessScheduledPostsResult {
@@ -265,20 +266,29 @@ async function publishSinglePost(
       throw new Error(updateError.message)
     }
 
-    const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
-      p_post_id: post.id,
-      p_new_status: 'Posted',
-      p_notes: transitionNotes,
-    })
+    // Attempt status transition — non-fatal if it fails since LinkedIn publish and URN are already saved
+    let statusTransitioned = true
+    try {
+      const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
+        p_post_id: post.id,
+        p_new_status: 'Posted',
+        p_notes: transitionNotes,
+      })
 
-    if (transitionError) {
-      throw new Error(`Failed to transition status to Posted: ${transitionError.message}`)
+      if (transitionError) {
+        console.error(`[publishSinglePost] Status transition failed for post ${post.id}: ${transitionError.message}`)
+        statusTransitioned = false
+      }
+    } catch (transitionErr) {
+      console.error(`[publishSinglePost] Status transition threw for post ${post.id}:`, transitionErr)
+      statusTransitioned = false
     }
 
     return {
       postId: post.id,
       success: true,
       linkedInUrn,
+      statusTransitioned,
       imageIncluded: post.image_path ? !!imageResult.imageUrn : undefined,
       imageError: imageResult.imageError || undefined,
     }
@@ -554,7 +564,7 @@ serve(async (req) => {
 
       let publishQuery = supabaseAdmin
         .from('posts')
-        .select('id, owner_id, status, linkedin_post_content, image_path')
+        .select('id, owner_id, status, linkedin_post_content, image_path, linkedin_post_urn')
         .eq('id', postId)
       if (!isPrivileged) {
         publishQuery = publishQuery.eq('owner_id', profileId)
@@ -563,6 +573,32 @@ serve(async (req) => {
 
       if (postError || !post) {
         return jsonResponse(404, { success: false, error: 'Post not found or access denied.' }, corsHeaders)
+      }
+
+      // Duplicate-publish guard: if already on LinkedIn, just fix the status
+      if (post.linkedin_post_urn) {
+        let statusTransitioned = true
+        try {
+          const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
+            p_post_id: post.id,
+            p_new_status: 'Posted',
+            p_notes: `Status recovered: post already published as ${post.linkedin_post_urn}`,
+          })
+          if (transitionError) {
+            console.error(`[publish_now] Recovery transition failed for post ${post.id}: ${transitionError.message}`)
+            statusTransitioned = false
+          }
+        } catch (err) {
+          console.error(`[publish_now] Recovery transition threw for post ${post.id}:`, err)
+          statusTransitioned = false
+        }
+        const result: ScheduledPostResult = {
+          postId: post.id,
+          success: true,
+          linkedInUrn: post.linkedin_post_urn,
+          statusTransitioned,
+        }
+        return jsonResponse(200, { success: true, result }, corsHeaders)
       }
 
       if (isTokenExpired(connection.token_expires_at)) {
@@ -585,6 +621,7 @@ serve(async (req) => {
         .eq('status', 'Scheduled')
         .eq('auto_schedule_enabled', true)
         .not('linkedin_post_content', 'is', null)
+        .is('linkedin_post_urn', null)
 
       if (postsError) {
         return jsonResponse(500, { success: false, error: postsError.message }, corsHeaders)

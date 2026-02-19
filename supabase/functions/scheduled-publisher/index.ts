@@ -45,6 +45,7 @@ interface PublishResult {
   error?: string
   imageIncluded?: boolean
   imageError?: string
+  statusTransitioned?: boolean
 }
 
 // Keep edge-function client permissive because Deno check resolves esm.sh generics
@@ -279,20 +280,29 @@ async function publishPost(
       throw new Error(updateError.message)
     }
 
-    const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
-      p_post_id: post.id,
-      p_new_status: 'Posted',
-      p_notes: transitionNotes,
-    })
+    // Attempt status transition — non-fatal if it fails since LinkedIn publish and URN are already saved
+    let statusTransitioned = true
+    try {
+      const { error: transitionError } = await supabaseAdmin.rpc('transition_post_status', {
+        p_post_id: post.id,
+        p_new_status: 'Posted',
+        p_notes: transitionNotes,
+      })
 
-    if (transitionError) {
-      throw new Error(`Failed to transition status to Posted: ${transitionError.message}`)
+      if (transitionError) {
+        console.error(`[publishPost] Status transition failed for post ${post.id}: ${transitionError.message}`)
+        statusTransitioned = false
+      }
+    } catch (transitionErr) {
+      console.error(`[publishPost] Status transition threw for post ${post.id}:`, transitionErr)
+      statusTransitioned = false
     }
 
     return {
       postId: post.id,
       success: true,
       linkedInUrn,
+      statusTransitioned,
       imageIncluded: post.image_path ? !!imageResult.imageUrn : undefined,
       imageError: imageResult.imageError || undefined,
     }
