@@ -10,6 +10,7 @@ import { PostContentEditor } from '@/components/posts/PostContentEditor'
 import { FrameworkPicker } from '@/components/posts/FrameworkPicker'
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog'
 import { ConfirmLinkedInDialog } from '@/components/common/ConfirmLinkedInDialog'
+import { ScrollTimePicker } from '@/components/common/ScrollTimePicker'
 import { linkChatSessionToPost } from '@/hooks/useAIChat'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
@@ -32,24 +33,6 @@ function roundToFiveMinutes(time: string): string {
   const mins = rounded % 60
   const hours = (h + Math.floor(rounded / 60)) % 24
   return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
-}
-
-const HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-const MINUTES = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]
-
-/** Parse "HH:MM" (24h) into { hour12, minute, ampm } for the three-select UI. */
-function parse24to12(time: string): { hour12: number; minute: number; ampm: 'AM' | 'PM' } {
-  const [h, m] = time.split(':').map(Number)
-  const hour24 = isNaN(h) ? 9 : h
-  const minute = isNaN(m) ? 0 : m
-  return { hour12: hour24 % 12 || 12, minute, ampm: hour24 >= 12 ? 'PM' : 'AM' }
-}
-
-/** Convert { hour12, minute, ampm } back to "HH:MM" (24h) for storage. */
-function to24(hour12: number, minute: number, ampm: 'AM' | 'PM'): string {
-  let h = hour12 % 12
-  if (ampm === 'PM') h += 12
-  return `${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
 }
 
 interface PostFormProps {
@@ -658,47 +641,14 @@ export function PostForm({ post, mode }: PostFormProps) {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1.5">
+            <label htmlFor="scheduled_time" className="block text-xs font-medium text-gray-600 mb-1.5">
               Scheduled Time
             </label>
-            {(() => {
-              const parsed = parse24to12(formData.scheduled_time || '09:00')
-              const selectClass = 'flex-1 min-w-0 px-2 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150'
-              const updateTime = (hour12: number, minute: number, ampm: 'AM' | 'PM') => {
-                setFormData((prev) => ({ ...prev, scheduled_time: to24(hour12, minute, ampm) }))
-              }
-              return (
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={parsed.hour12}
-                    onChange={(e) => updateTime(Number(e.target.value), parsed.minute, parsed.ampm)}
-                    className={selectClass}
-                  >
-                    {HOURS.map((h) => (
-                      <option key={h} value={h}>{h}</option>
-                    ))}
-                  </select>
-                  <span className="text-gray-400 font-medium">:</span>
-                  <select
-                    value={parsed.minute}
-                    onChange={(e) => updateTime(parsed.hour12, Number(e.target.value), parsed.ampm)}
-                    className={selectClass}
-                  >
-                    {MINUTES.map((m) => (
-                      <option key={m} value={m}>{String(m).padStart(2, '0')}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={parsed.ampm}
-                    onChange={(e) => updateTime(parsed.hour12, parsed.minute, e.target.value as 'AM' | 'PM')}
-                    className="w-[4.25rem] px-1.5 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-                  >
-                    <option value="AM">AM</option>
-                    <option value="PM">PM</option>
-                  </select>
-                </div>
-              )
-            })()}
+            <ScrollTimePicker
+              id="scheduled_time"
+              value={formData.scheduled_time || '09:00'}
+              onChange={(time) => setFormData((prev) => ({ ...prev, scheduled_time: time }))}
+            />
           </div>
 
           <div>
