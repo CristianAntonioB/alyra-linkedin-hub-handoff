@@ -43,7 +43,15 @@ function timeoutAfter(ms: number, message: string): Promise<never> {
 function isJwtError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false
   const msg = String((error as { message?: string }).message || '')
-  return /Invalid JWT|JWT expired/i.test(msg)
+  if (/Invalid JWT|JWT expired/i.test(msg)) return true
+
+  // FunctionsHttpError stores the real error in .context (a Response).
+  // Checking .status is synchronous and does NOT consume the body.
+  const ctx = (error as { context?: unknown }).context
+  if (ctx && typeof (ctx as Response).status === 'number') {
+    return (ctx as Response).status === 401
+  }
+  return false
 }
 
 async function invokeOnce<T>(

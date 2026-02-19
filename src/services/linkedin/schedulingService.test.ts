@@ -110,6 +110,54 @@ describe('publishPostNow', () => {
   })
 })
 
+describe('invokeLinkedInAction JWT refresh', () => {
+  it('retries after refreshing session when edge function returns 401', async () => {
+    const deleteResult = { success: true, linkedInDeleted: true }
+
+    invokeMock
+      .mockResolvedValueOnce({
+        data: null,
+        error: {
+          message: 'Edge Function returned a non-2xx status code',
+          context: { status: 401 },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { success: true, result: deleteResult },
+        error: null,
+      })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    const result = await deletePostFromLinkedIn('post-1')
+
+    expect(result.success).toBe(true)
+    expect(result.linkedInDeleted).toBe(true)
+    expect(refreshSessionMock).toHaveBeenCalledOnce()
+    expect(invokeMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('returns session-expired error when refresh also fails', async () => {
+    invokeMock.mockResolvedValue({
+      data: null,
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: { status: 401 },
+      },
+    })
+    refreshSessionMock.mockResolvedValue({
+      data: { session: null },
+      error: { message: 'Refresh token expired' },
+    })
+
+    const { deletePostFromLinkedIn } = await loadModule()
+    const result = await deletePostFromLinkedIn('post-1')
+
+    expect(result.success).toBe(false)
+    expect(result.error).toBe('Session expired. Please sign in again.')
+    expect(invokeMock).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('auto-schedule toggles', () => {
   it('enables auto-scheduling without mutating status directly', async () => {
     const eqMock = vi.fn().mockResolvedValue({ error: null })
