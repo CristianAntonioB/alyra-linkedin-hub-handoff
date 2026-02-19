@@ -24,6 +24,16 @@ import type { Post, PostStatus, CTAType, CTATypeInfo, PostFramework, KnowledgeBa
 
 type LinkedInMode = 'save_only' | 'schedule' | 'publish_now'
 
+/** Round a "HH:MM" time string to the nearest 5-minute mark to align with the cron schedule. */
+function roundToFiveMinutes(time: string): string {
+  const [h, m] = time.split(':').map(Number)
+  if (isNaN(h) || isNaN(m)) return time
+  const rounded = Math.round(m / 5) * 5
+  const mins = rounded % 60
+  const hours = (h + Math.floor(rounded / 60)) % 24
+  return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
+}
+
 interface PostFormProps {
   post?: Post
   mode: 'create' | 'edit'
@@ -73,7 +83,7 @@ export function PostForm({ post, mode }: PostFormProps) {
 
   const [formData, setFormData] = useState({
     post_date: post?.post_date || new Date().toISOString().split('T')[0],
-    scheduled_time: post?.scheduled_time || '09:00',
+    scheduled_time: roundToFiveMinutes(post?.scheduled_time || '09:00'),
     topic: post?.topic || '',
     hook: post?.hook || '',
     content_body: post?.content_body || '',
@@ -100,7 +110,7 @@ export function PostForm({ post, mode }: PostFormProps) {
 
   const initialData = useMemo(() => ({
     post_date: post?.post_date || new Date().toISOString().split('T')[0],
-    scheduled_time: post?.scheduled_time || '09:00',
+    scheduled_time: roundToFiveMinutes(post?.scheduled_time || '09:00'),
     topic: post?.topic || '',
     hook: post?.hook || '',
     content_body: post?.content_body || '',
@@ -167,9 +177,11 @@ export function PostForm({ post, mode }: PostFormProps) {
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
   ) => {
     const { name, value } = e.target
+    // Snap scheduled_time to 5-minute intervals to match cron schedule
+    const finalValue = name === 'scheduled_time' && value ? roundToFiveMinutes(value) : value
     setFormData((prev) => ({
       ...prev,
-      [name]: value === '' ? null : value,
+      [name]: finalValue === '' ? null : finalValue,
     }))
   }
 
@@ -635,6 +647,7 @@ export function PostForm({ post, mode }: PostFormProps) {
               type="time"
               id="scheduled_time"
               name="scheduled_time"
+              step={300}
               value={formData.scheduled_time || ''}
               onChange={handleChange}
               className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
