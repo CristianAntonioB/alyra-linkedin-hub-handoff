@@ -7,7 +7,7 @@
 verify_jwt = true
 
 [functions.linkedin-actions]
-verify_jwt = true
+verify_jwt = false
 
 [functions.linkedin-auth]
 verify_jwt = false
