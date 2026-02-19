@@ -225,7 +225,7 @@ async function callOpenAI(apiKey: string, model: string, prompt: string, systemP
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: model || 'gpt-4o-mini',
+      model: model || 'gpt-4.1-mini',
       messages: [
         { role: 'system', content: systemPrompt },
         { role: 'user', content: prompt },
@@ -261,7 +261,7 @@ async function callOpenAIChat(apiKey: string, model: string, systemPrompt: strin
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: model || 'gpt-4o-mini',
+      model: model || 'gpt-4.1-mini',
       messages: openAIMessages,
       temperature: 0.7,
       max_tokens: 2000,
@@ -344,20 +344,26 @@ async function callAnthropicChat(apiKey: string, model: string, systemPrompt: st
 }
 
 function estimateCostCents(provider: AIProvider, model: string, inputTokens: number, outputTokens: number): number {
-  // Pricing per 1M tokens (approximate)
+  // Pricing per 1M tokens (approximate, in cents)
   const pricing: Record<string, { input: number; output: number }> = {
-    // OpenAI
+    // OpenAI — GPT-4.1 series
+    'gpt-4.1': { input: 200, output: 800 },
+    'gpt-4.1-mini': { input: 40, output: 160 },
+    'gpt-4.1-nano': { input: 10, output: 40 },
+    // OpenAI — GPT-4o series
     'gpt-4o': { input: 250, output: 1000 },
     'gpt-4o-mini': { input: 15, output: 60 },
+    // OpenAI — Legacy (kept for historical cost tracking)
     'gpt-4-turbo': { input: 1000, output: 3000 },
     'gpt-3.5-turbo': { input: 50, output: 150 },
     // Anthropic
     'claude-haiku-4-5-20251001': { input: 80, output: 400 },
+    'claude-sonnet-4-6': { input: 300, output: 1500 },
     'claude-sonnet-4-5-20250929': { input: 300, output: 1500 },
     'claude-opus-4-6': { input: 1500, output: 7500 },
   }
 
-  const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4o-mini'] : pricing['claude-haiku-4-5-20251001'])
+  const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4.1-mini'] : pricing['claude-haiku-4-5-20251001'])
   const inputCost = (inputTokens / 1_000_000) * modelPricing.input * 100
   const outputCost = (outputTokens / 1_000_000) * modelPricing.output * 100
   return Math.ceil(inputCost + outputCost)

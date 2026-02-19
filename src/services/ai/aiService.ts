@@ -60,7 +60,7 @@ export async function getAIConfigStatus(): Promise<AIConfigStatus> {
   return {
     isConfigured: isAIConfigured(config),
     provider: config?.provider || 'none',
-    modelPreference: config?.model_preference || 'gpt-4o-mini',
+    modelPreference: config?.model_preference || 'gpt-4.1-mini',
   }
 }
 

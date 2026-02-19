@@ -80,7 +80,7 @@ export function Settings() {
   // AI config state
   const [provider, setProvider] = useState<AIProvider>('none')
   const [apiKey, setApiKey] = useState('')
-  const [model, setModel] = useState('gpt-4o-mini')
+  const [model, setModel] = useState('gpt-4.1-mini')
   const [isEnabled, setIsEnabled] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -194,8 +194,8 @@ export function Settings() {
 
   const handleProviderChange = (newProvider: AIProvider) => {
     setProvider(newProvider)
-    if (newProvider === 'openai') setModel('gpt-4o-mini')
-    else if (newProvider === 'anthropic') setModel('claude-3-haiku-20240307')
+    if (newProvider === 'openai') setModel('gpt-4.1-mini')
+    else if (newProvider === 'anthropic') setModel('claude-haiku-4-5-20251001')
     setApiKey('')
     setHasExistingKey(false)
   }

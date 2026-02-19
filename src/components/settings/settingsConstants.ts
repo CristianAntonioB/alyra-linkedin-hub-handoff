@@ -8,20 +8,22 @@ export const ROLES: { value: UserRole; label: string }[] = [
 ]
 
 export const PROVIDERS: { value: AIProvider; label: string; description: string }[] = [
-  { value: 'openai', label: 'OpenAI', description: 'GPT-4o, GPT-4o-mini, GPT-3.5' },
-  { value: 'anthropic', label: 'Anthropic', description: 'Claude 3.5 Sonnet, Claude 3 Haiku' },
+  { value: 'openai', label: 'OpenAI', description: 'GPT-4.1, GPT-4.1 Mini, GPT-4o' },
+  { value: 'anthropic', label: 'Anthropic', description: 'Claude 4.5 Haiku, Claude 4.6 Sonnet/Opus' },
   { value: 'none', label: 'Disabled', description: 'AI generation disabled' },
 ]
 
 export const MODELS: Record<AIProvider, { value: string; label: string }[]> = {
   openai: [
-    { value: 'gpt-4o-mini', label: 'GPT-4o Mini (Recommended)' },
+    { value: 'gpt-4.1-mini', label: 'GPT-4.1 Mini (Recommended)' },
+    { value: 'gpt-4.1-nano', label: 'GPT-4.1 Nano' },
+    { value: 'gpt-4.1', label: 'GPT-4.1' },
+    { value: 'gpt-4o-mini', label: 'GPT-4o Mini' },
     { value: 'gpt-4o', label: 'GPT-4o' },
-    { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
-    { value: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo' },
   ],
   anthropic: [
     { value: 'claude-haiku-4-5-20251001', label: 'Claude 4.5 Haiku (Recommended)' },
+    { value: 'claude-sonnet-4-6', label: 'Claude 4.6 Sonnet' },
     { value: 'claude-sonnet-4-5-20250929', label: 'Claude 4.5 Sonnet' },
     { value: 'claude-opus-4-6', label: 'Claude 4.6 Opus' },
   ],
