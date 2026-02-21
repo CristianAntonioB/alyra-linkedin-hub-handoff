@@ -528,13 +528,17 @@ serve(async (req) => {
 
     const profileId = userData.user.id
 
-    // Check if user is admin or founder (can act on any post)
+    // Check if user is admin, founder, or content_lead with delegated permissions
     const { data: callerProfile } = await supabaseAdmin
       .from('profiles')
-      .select('role')
+      .select('role, special_permissions')
       .eq('id', profileId)
       .single()
-    const isPrivileged = callerProfile?.role === 'admin' || callerProfile?.role === 'founder'
+    const specialPerms = (callerProfile?.special_permissions ?? {}) as Record<string, boolean>
+    const isPrivileged = callerProfile?.role === 'admin'
+      || callerProfile?.role === 'founder'
+      || specialPerms.can_publish_linkedin === true
+      || specialPerms.can_schedule_linkedin === true
 
     // Rate limiting
     const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['linkedin-actions'])
