@@ -96,7 +96,7 @@ export function UserManagement({
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">LinkedIn Access</th>
+                <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Content Permissions</th>
                 <th className="text-left py-3 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
               </tr>
             </thead>
@@ -160,23 +160,28 @@ export function UserManagement({
                       {hasRoleAccess ? (
                         <span className="text-xs text-gray-400 italic">Included with role</span>
                       ) : (
-                        <div className="flex items-center gap-3">
-                          <PermissionToggle
-                            label="Publish"
-                            checked={perms.can_publish_linkedin === true}
-                            disabled={isCurrentUser || isUpdating}
-                            onChange={(checked) =>
-                              onPermissionChange(u.id, { ...perms, can_publish_linkedin: checked })
-                            }
-                          />
-                          <PermissionToggle
-                            label="Schedule"
-                            checked={perms.can_schedule_linkedin === true}
-                            disabled={isCurrentUser || isUpdating}
-                            onChange={(checked) =>
-                              onPermissionChange(u.id, { ...perms, can_schedule_linkedin: checked })
-                            }
-                          />
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-3">
+                            <PermissionToggle
+                              label="Publish"
+                              checked={perms.can_publish_linkedin === true}
+                              disabled={isCurrentUser || isUpdating}
+                              onChange={(checked) =>
+                                onPermissionChange(u.id, { ...perms, can_publish_linkedin: checked })
+                              }
+                            />
+                            <PermissionToggle
+                              label="Schedule"
+                              checked={perms.can_schedule_linkedin === true}
+                              disabled={isCurrentUser || isUpdating}
+                              onChange={(checked) =>
+                                onPermissionChange(u.id, { ...perms, can_schedule_linkedin: checked })
+                              }
+                            />
+                          </div>
+                          {(perms.can_publish_linkedin || perms.can_schedule_linkedin) && (
+                            <p className="text-[10px] text-green-600">Full content workflow enabled</p>
+                          )}
                         </div>
                       )}
                     </td>

@@ -112,7 +112,9 @@ export const permissions = {
   canCreatePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canEditPost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canDeletePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canApprovePost: (role: UserRole) => ['founder', 'admin'].includes(role),
+  canApprovePost: (role: UserRole, specialPerms?: SpecialPermissions) =>
+    ['founder', 'admin'].includes(role) ||
+    (specialPerms?.can_publish_linkedin === true || specialPerms?.can_schedule_linkedin === true),
   canMoveToReview: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canViewAllUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
   canManageUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
@@ -127,6 +129,10 @@ export const permissions = {
     ['admin', 'founder'].includes(role) || specialPerms?.can_publish_linkedin === true,
   canScheduleLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
     ['admin', 'founder'].includes(role) || specialPerms?.can_schedule_linkedin === true,
+  canManagePublishingStatus: (role: UserRole, specialPerms?: SpecialPermissions) =>
+    ['admin', 'founder'].includes(role) ||
+    specialPerms?.can_publish_linkedin === true ||
+    specialPerms?.can_schedule_linkedin === true,
 }
 
 // Generate week range string

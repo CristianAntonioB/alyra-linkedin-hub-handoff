@@ -18,7 +18,7 @@ export function useAuth() {
     canCreatePost: permissions.canCreatePost(role),
     canEditPost: permissions.canEditPost(role),
     canDeletePost: permissions.canDeletePost(role),
-    canApprovePost: permissions.canApprovePost(role),
+    canApprovePost: permissions.canApprovePost(role, auth.profile?.special_permissions),
     canMoveToReview: permissions.canMoveToReview(role),
     canViewAllUsers: permissions.canViewAllUsers(role),
     canManageUsers: permissions.canManageUsers(role),
@@ -31,6 +31,7 @@ export function useAuth() {
     // Phase 31: LinkedIn publish/schedule permissions
     canPublishLinkedIn: permissions.canPublishLinkedIn(role, auth.profile?.special_permissions),
     canScheduleLinkedIn: permissions.canScheduleLinkedIn(role, auth.profile?.special_permissions),
+    canManagePublishingStatus: permissions.canManagePublishingStatus(role, auth.profile?.special_permissions),
     // Role checks
     isFounder: role === 'founder',
     isContentLead: role === 'content_lead',

@@ -26,9 +26,8 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const navigate = useNavigate()
-  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
+  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn, canManagePublishingStatus } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
-  const canManagePublishingStatus = canEditPost || canPublishLinkedIn || canScheduleLinkedIn
   // Optimistic status overlay — shows the new status instantly before server confirms
   const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
   const displayStatus = optimisticStatus ?? post.status

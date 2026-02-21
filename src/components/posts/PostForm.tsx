@@ -612,66 +612,68 @@ export function PostForm({ post, mode }: PostFormProps) {
         </div>
       </div>
 
-      {/* Scheduling Section */}
-      <div className={cn(cardBase, 'p-6 border-t-2 border-t-purple-400/40')}>
-        <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-100">
-          <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-purple-50 ring-1 ring-purple-100">
-            <Calendar className="h-4 w-4 text-purple-600" />
+      {/* Scheduling Section — hidden for content leads without publish/schedule permissions */}
+      {(canPublishLinkedIn || canScheduleLinkedIn) && (
+        <div className={cn(cardBase, 'p-6 border-t-2 border-t-purple-400/40')}>
+          <div className="flex items-center gap-3 mb-5 pb-4 border-b border-gray-100">
+            <div className="flex items-center justify-center h-8 w-8 rounded-lg bg-purple-50 ring-1 ring-purple-100">
+              <Calendar className="h-4 w-4 text-purple-600" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-gray-900 tracking-wide">Scheduling</h3>
+              <p className="text-xs text-gray-400 mt-0.5">When to publish</p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-sm font-semibold text-gray-900 tracking-wide">Scheduling</h3>
-            <p className="text-xs text-gray-400 mt-0.5">When to publish</p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div>
+              <label htmlFor="post_date" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Post Date *
+              </label>
+              <input
+                type="date"
+                id="post_date"
+                name="post_date"
+                value={formData.post_date}
+                onChange={handleChange}
+                required
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="scheduled_time" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Scheduled Time
+              </label>
+              <ScrollTimePicker
+                id="scheduled_time"
+                value={formData.scheduled_time || '09:00'}
+                onChange={(time) => setFormData((prev) => ({ ...prev, scheduled_time: time }))}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="timezone" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Timezone
+              </label>
+              <select
+                id="timezone"
+                name="timezone"
+                value={formData.timezone}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                {US_TIMEZONE_OPTIONS.map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
         </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div>
-            <label htmlFor="post_date" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Post Date *
-            </label>
-            <input
-              type="date"
-              id="post_date"
-              name="post_date"
-              value={formData.post_date}
-              onChange={handleChange}
-              required
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="scheduled_time" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Scheduled Time
-            </label>
-            <ScrollTimePicker
-              id="scheduled_time"
-              value={formData.scheduled_time || '09:00'}
-              onChange={(time) => setFormData((prev) => ({ ...prev, scheduled_time: time }))}
-            />
-          </div>
-
-          <div>
-            <label htmlFor="timezone" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Timezone
-            </label>
-            <select
-              id="timezone"
-              name="timezone"
-              value={formData.timezone}
-              onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            >
-              {US_TIMEZONE_OPTIONS.map((tz) => (
-                <option key={tz.value} value={tz.value}>
-                  {tz.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-      </div>
+      )}
 
       {/* Strategy Section */}
       <div className={cn(cardBase, 'p-6 border-t-2 border-t-emerald-400/40')}>

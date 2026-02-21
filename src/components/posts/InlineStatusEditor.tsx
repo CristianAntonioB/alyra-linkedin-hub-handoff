@@ -4,6 +4,7 @@ import { StatusBadge } from './StatusBadge'
 import { useClickOutside } from '@/hooks/useClickOutside'
 import { statusTransitions, statusAccentColors } from '@/lib/utils'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
+import { useAuth } from '@/hooks/useAuth'
 import type { PostWithRelations, PostStatus } from '@/lib/types'
 
 interface InlineStatusEditorProps {
@@ -16,10 +17,17 @@ export function InlineStatusEditor({ post, onStatusChanged }: InlineStatusEditor
   const [loading, setLoading] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
+  const { canApprovePost, canManagePublishingStatus } = useAuth()
   const close = useCallback(() => setIsOpen(false), [])
   useClickOutside(ref, close)
 
   const validTransitions = statusTransitions[post.status]
+  const allowedTransitions = validTransitions.filter((status) => {
+    if (status === 'Approved' && !canApprovePost) return false
+    if (status === 'Scheduled' && !canManagePublishingStatus) return false
+    if (status === 'Posted' && !canManagePublishingStatus) return false
+    return true
+  })
 
   const handleSelect = async (newStatus: PostStatus) => {
     setLoading(true)
@@ -40,7 +48,7 @@ export function InlineStatusEditor({ post, onStatusChanged }: InlineStatusEditor
   }
 
   // No valid transitions (e.g. Posted) — render static badge
-  if (validTransitions.length === 0) {
+  if (allowedTransitions.length === 0) {
     return <StatusBadge status={post.status} size="sm" />
   }
 
@@ -76,7 +84,7 @@ export function InlineStatusEditor({ post, onStatusChanged }: InlineStatusEditor
             <p className="px-3 py-1 text-[10px] font-medium text-gray-400 uppercase tracking-wider">
               Move to
             </p>
-            {validTransitions.map((status) => (
+            {allowedTransitions.map((status) => (
               <button
                 key={status}
                 onClick={() => handleSelect(status)}
