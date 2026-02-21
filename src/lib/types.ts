@@ -819,6 +819,20 @@ export type Database = {
           },
         ]
       }
+      tavily_usage: {
+        Row: TavilyUsage
+        Insert: TavilyUsageInsert
+        Update: TavilyUsageUpdate
+        Relationships: [
+          {
+            foreignKeyName: 'tavily_usage_profile_id_fkey'
+            columns: ['profile_id']
+            isOneToOne: false
+            referencedRelation: 'profiles'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       workflow_preferences: {
         Row: WorkflowPreference
         Insert: WorkflowPreferenceInsert
@@ -971,6 +985,10 @@ export type Database = {
           quota_limit: number
           remaining: number
         }[]
+      }
+      increment_tavily_usage: {
+        Args: { p_profile_id: string }
+        Returns: undefined
       }
       transition_post_status: {
         Args: {
@@ -1470,6 +1488,29 @@ export type AIQuotaUsageInsert = {
 
 export type AIQuotaUsageUpdate = {
   usage_count?: number
+  updated_at?: string
+}
+
+// ============================================
+// Tavily Usage Types (Phase 41)
+// ============================================
+
+export type TavilyUsage = {
+  profile_id: string
+  period_start: string
+  search_count: number
+  updated_at: string
+}
+
+export type TavilyUsageInsert = {
+  profile_id: string
+  period_start: string
+  search_count?: number
+  updated_at?: string
+}
+
+export type TavilyUsageUpdate = {
+  search_count?: number
   updated_at?: string
 }
 

@@ -551,6 +551,8 @@ async function performResearch(
   action: AIAction,
   topic: string,
   tavilyApiKey: string,
+  supabaseAdmin: any,
+  profileId: string,
   pillar?: string,
   ctaType?: string,
 ): Promise<string> {
@@ -562,6 +564,13 @@ async function performResearch(
 
   const query = buildResearchQuery(action, topic, pillar, ctaType)
   const results = await searchTavily(tavilyApiKey, query)
+
+  // Log the Tavily API call for usage tracking (fire-and-forget)
+  try {
+    await supabaseAdmin.rpc('increment_tavily_usage', { p_profile_id: profileId })
+  } catch (err) {
+    console.warn('[ai-generate] Failed to log Tavily usage:', err)
+  }
 
   setCachedResearch(action, topic, results)
   return formatResearchContext(results)
@@ -916,7 +925,7 @@ serve(async (req) => {
       let chatResearch = ''
       if (researchEnabled) {
         const chatTopic = body.systemContext?.match(/TOPIC:\s*(.+)/)?.[1]?.trim() || body.topic || ''
-        chatResearch = await performResearch('chat', chatTopic, tavilyApiKey, body.pillar, body.ctaType)
+        chatResearch = await performResearch('chat', chatTopic, tavilyApiKey, supabaseAdmin, profileId, body.pillar, body.ctaType)
       }
 
       const systemPromptParts = [CHAT_SYSTEM_PROMPT]
@@ -1040,7 +1049,7 @@ Return ONLY the JSON object, no additional text.`
     // Perform LinkedIn research for direct actions
     let directResearch = ''
     if (researchEnabled && body.topic) {
-      directResearch = await performResearch(action, body.topic, tavilyApiKey, body.pillar, body.ctaType)
+      directResearch = await performResearch(action, body.topic, tavilyApiKey, supabaseAdmin, profileId, body.pillar, body.ctaType)
     }
 
     // Build system prompt with optional voice context and research

@@ -5,7 +5,7 @@
  * hero banner, and visual accent bars per category.
  */
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { Navigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
@@ -15,6 +15,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { useLinkedInAppConfig } from '@/hooks/useLinkedInAppConfig'
 import { useVoiceProfile } from '@/hooks/useVoiceProfile'
 import { useAIUsage } from '@/hooks/useAIUsage'
+import { useTavilyUsage } from '@/hooks/useTavilyUsage'
 import { useSettingsNav } from '@/hooks/useSettingsNav'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
@@ -67,6 +68,7 @@ export function Settings() {
     lastUpdatedAt: usageLastUpdatedAt,
     refetch: refetchUsage,
   } = useAIUsage(undefined, undefined, 5 * 60 * 1000) // auto-refresh every 5 min
+  const { tavilyUsage } = useTavilyUsage(5 * 60 * 1000)
 
   const canTrain = eligiblePostCount !== null && eligiblePostCount >= MIN_POSTS_FOR_ANALYSIS
 
@@ -97,6 +99,9 @@ export function Settings() {
   const [hasExistingKey, setHasExistingKey] = useState(false)
   const [costBudgetCents, setCostBudgetCents] = useState<number | null>(null)
   const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
+  // Snapshot of loaded AI config for cancel-edit restoration
+  const loadedAIConfig = useRef<{ provider: AIProvider; model: string } | null>(null)
 
   // Build visible sections based on permissions
   const visibleSections = useMemo<SettingsSection[]>(() => {
@@ -157,6 +162,7 @@ export function Settings() {
           setHasExistingKey(!!config.api_key_configured)
           setWebResearchEnabled(config.web_research_enabled ?? true)
           setCostBudgetCents(config.monthly_cost_budget_cents ?? null)
+          loadedAIConfig.current = { provider: config.provider, model: config.model_preference }
         }
       } catch (error) {
         console.error('Failed to load AI config:', error)
@@ -231,6 +237,7 @@ export function Settings() {
         setIsEnabled(willBeEnabled)
         if (apiKey.trim()) setHasExistingKey(true)
         setApiKey('')
+        loadedAIConfig.current = { provider, model }
       } else {
         setMessage({ type: 'error', text: 'Failed to save settings. Please try again.' })
       }
@@ -264,6 +271,20 @@ export function Settings() {
     })
     if (liClientSecret.trim()) setLiClientSecret('')
     setSavingLinkedIn(false)
+  }
+
+  const handleLinkedInCancelEdit = () => {
+    setLiClientId(linkedInAppConfig?.client_id ?? '')
+    setLiClientSecret('')
+    setLiRedirectUri(linkedInAppConfig?.redirect_uri ?? '')
+  }
+
+  const handleAICancelEdit = () => {
+    if (loadedAIConfig.current) {
+      setProvider(loadedAIConfig.current.provider)
+      setModel(loadedAIConfig.current.model)
+    }
+    setApiKey('')
   }
 
   const handleRoleChange = async (userId: string, newRole: UserRole) => {
@@ -372,8 +393,10 @@ export function Settings() {
                 onApiKeyChange={setApiKey}
                 onModelChange={setModel}
                 onSave={handleSave}
+                onCancelEdit={handleAICancelEdit}
                 webResearchEnabled={webResearchEnabled}
                 onWebResearchToggle={setWebResearchEnabled}
+                tavilyUsage={tavilyUsage}
                 usageSummary={usageSummary}
                 usageQuota={usageQuota}
                 usageLoading={usageLoading}
@@ -409,6 +432,7 @@ export function Settings() {
                   onClientSecretChange={setLiClientSecret}
                   onRedirectUriChange={setLiRedirectUri}
                   onSaveConfig={handleLinkedInConfigSave}
+                  onCancelEdit={handleLinkedInCancelEdit}
                   isOAuthReady={isOAuthReady}
                   isTeamConnected={isTeamConnected}
                   isTeamExpired={isTeamExpired}

@@ -1,5 +1,7 @@
-import { Linkedin, Key, Users, CheckCircle2, AlertCircle, AlertTriangle, Loader2, Unlink, ExternalLink } from 'lucide-react'
+import { useState } from 'react'
+import { Linkedin, Key, Users, CheckCircle2, AlertCircle, AlertTriangle, Loader2, Unlink, ExternalLink, Pencil, X } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
+import { ConfirmSaveDialog } from '@/components/common/ConfirmSaveDialog'
 import type { LinkedInConnectionSafe } from '@/lib/types'
 
 interface LinkedInSettingsProps {
@@ -15,6 +17,7 @@ interface LinkedInSettingsProps {
   onClientSecretChange: (v: string) => void
   onRedirectUriChange: (v: string) => void
   onSaveConfig: () => void
+  onCancelEdit: () => void
   // Connection
   isOAuthReady: boolean
   isTeamConnected: boolean
@@ -28,11 +31,32 @@ interface LinkedInSettingsProps {
 
 export function LinkedInSettings({
   liClientId, liClientSecret, liRedirectUri, hasExistingSecret, isConfigured,
-  savingConfig, configMessage, onClientIdChange, onClientSecretChange, onRedirectUriChange, onSaveConfig,
+  savingConfig, configMessage, onClientIdChange, onClientSecretChange, onRedirectUriChange, onSaveConfig, onCancelEdit,
   isOAuthReady, isTeamConnected, isTeamExpired, teamConnection, linkedInLoading, linkedInError,
   onConnect, onDisconnect,
 }: LinkedInSettingsProps) {
+  const [editing, setEditing] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  // If not configured yet, always allow editing (first-time setup)
+  const locked = isConfigured && !editing
+
   const canSaveConfig = liClientId.trim() && liRedirectUri.trim() && (liClientSecret.trim() || hasExistingSecret)
+
+  const handleCancelEdit = () => {
+    setEditing(false)
+    onCancelEdit()
+  }
+
+  const handleSaveClick = () => {
+    setConfirmOpen(true)
+  }
+
+  const handleConfirmSave = () => {
+    setConfirmOpen(false)
+    onSaveConfig()
+    setEditing(false)
+  }
 
   return (
     <div className={cn(cardBase, 'p-6')}>
@@ -50,10 +74,21 @@ export function LinkedInSettings({
 
       {/* ─── API Credentials ─── */}
       <div>
-        <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2 mb-4">
-          <Key className="h-4 w-4" />
-          API Credentials
-        </h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+            <Key className="h-4 w-4" />
+            API Credentials
+          </h3>
+          {locked && (
+            <button
+              onClick={() => setEditing(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#0a66c2] bg-[#0a66c2]/5 border border-[#0a66c2]/20 rounded-lg hover:bg-[#0a66c2]/10 transition-colors"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Edit Credentials
+            </button>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
@@ -65,8 +100,14 @@ export function LinkedInSettings({
               type="text"
               value={liClientId}
               onChange={e => onClientIdChange(e.target.value)}
+              disabled={locked}
               placeholder="Enter your LinkedIn app Client ID"
-              className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2] transition-all duration-200 placeholder:text-gray-400"
+              className={cn(
+                'w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl transition-all duration-200 placeholder:text-gray-400',
+                locked
+                  ? 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                  : 'bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]'
+              )}
             />
           </div>
 
@@ -79,8 +120,14 @@ export function LinkedInSettings({
               type="text"
               value={liRedirectUri}
               onChange={e => onRedirectUriChange(e.target.value)}
+              disabled={locked}
               placeholder={`${window.location.origin}/auth/linkedin/callback`}
-              className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2] transition-all duration-200 placeholder:text-gray-400"
+              className={cn(
+                'w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl transition-all duration-200 placeholder:text-gray-400',
+                locked
+                  ? 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                  : 'bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]'
+              )}
             />
             <p className="text-xs text-gray-500 mt-1">
               Must match the redirect URI configured in your LinkedIn Developer App.
@@ -99,8 +146,14 @@ export function LinkedInSettings({
               type="password"
               value={liClientSecret}
               onChange={e => onClientSecretChange(e.target.value)}
+              disabled={locked}
               placeholder={hasExistingSecret ? '••••••••••••••••' : 'Enter your LinkedIn app Client Secret'}
-              className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2] transition-all duration-200 placeholder:text-gray-400"
+              className={cn(
+                'w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl transition-all duration-200 placeholder:text-gray-400',
+                locked
+                  ? 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                  : 'bg-white focus:ring-2 focus:ring-[#0a66c2]/20 focus:border-[#0a66c2]'
+              )}
             />
             {hasExistingSecret && !liClientSecret && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -128,34 +181,45 @@ export function LinkedInSettings({
           </div>
         )}
 
-        <div className="mt-4 flex items-center gap-4">
-          <button
-            onClick={onSaveConfig}
-            disabled={savingConfig || !canSaveConfig}
-            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#0a66c2] text-white rounded-xl text-sm font-medium hover:bg-[#004182] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {savingConfig ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Linkedin className="h-4 w-4" />
-                Save Credentials
-              </>
+        {!locked && (
+          <div className="mt-4 flex items-center gap-3">
+            <button
+              onClick={handleSaveClick}
+              disabled={savingConfig || !canSaveConfig}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-[#0a66c2] text-white rounded-xl text-sm font-medium hover:bg-[#004182] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {savingConfig ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Linkedin className="h-4 w-4" />
+                  Save Credentials
+                </>
+              )}
+            </button>
+            {editing && (
+              <button
+                onClick={handleCancelEdit}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors"
+              >
+                <X className="h-4 w-4" />
+                Cancel
+              </button>
             )}
-          </button>
-          <a
-            href="https://www.linkedin.com/developers/apps"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-sm text-[#0a66c2] hover:underline"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            LinkedIn Developer Portal
-          </a>
-        </div>
+            <a
+              href="https://www.linkedin.com/developers/apps"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-sm text-[#0a66c2] hover:underline"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              LinkedIn Developer Portal
+            </a>
+          </div>
+        )}
       </div>
 
       {/* ─── Team Connection ─── */}
@@ -258,6 +322,16 @@ export function LinkedInSettings({
           )}
         </div>
       )}
+
+      {/* Confirmation dialog */}
+      <ConfirmSaveDialog
+        isOpen={confirmOpen}
+        title="Update LinkedIn Credentials"
+        message="Are you sure you want to update your LinkedIn API credentials? This may affect your team's ability to publish posts if the values are incorrect."
+        loading={savingConfig}
+        onConfirm={handleConfirmSave}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   )
 }

@@ -1,9 +1,12 @@
-import { Bot, Cpu, Key, CheckCircle2, AlertCircle, Loader2, Mic, RefreshCw, Settings as SettingsIcon, Search } from 'lucide-react'
+import { useState } from 'react'
+import { Bot, Cpu, Key, CheckCircle2, AlertCircle, Loader2, Mic, RefreshCw, Settings as SettingsIcon, Search, Pencil, X } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import { PROVIDERS, MODELS } from './settingsConstants'
 import { AIUsageTracker } from './AIUsageTracker'
+import { ConfirmSaveDialog } from '@/components/common/ConfirmSaveDialog'
 import type { AIProvider, VoiceProfileData } from '@/lib/types'
 import type { AIUsageSummary, AIQuotaStatus } from '@/hooks/useAIUsage'
+import type { TavilyUsageStatus } from '@/hooks/useTavilyUsage'
 
 interface AISettingsProps {
   // AI Config
@@ -19,9 +22,11 @@ interface AISettingsProps {
   onApiKeyChange: (key: string) => void
   onModelChange: (model: string) => void
   onSave: () => void
+  onCancelEdit: () => void
   // Web Research
   webResearchEnabled: boolean
   onWebResearchToggle: (enabled: boolean) => void
+  tavilyUsage: TavilyUsageStatus | null
   // Usage Tracker
   usageSummary: AIUsageSummary | null
   usageQuota: AIQuotaStatus | null
@@ -45,13 +50,35 @@ interface AISettingsProps {
 
 export function AISettings({
   provider, apiKey, model, isEnabled, hasExistingKey, canConfigureAI, saving, message,
-  onProviderChange, onApiKeyChange, onModelChange, onSave,
-  webResearchEnabled, onWebResearchToggle,
+  onProviderChange, onApiKeyChange, onModelChange, onSave, onCancelEdit,
+  webResearchEnabled, onWebResearchToggle, tavilyUsage,
   usageSummary, usageQuota, usageLoading, usageLastUpdatedAt, onUsageRefresh,
   costBudgetCents, onCostBudgetChange,
   voiceData, postsAnalyzed, lastTrainedAt, voiceLoading, voiceError, isTraining, canTrain,
   eligiblePostCount, minPostsForAnalysis, onRetrain,
 }: AISettingsProps) {
+  const [editing, setEditing] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+
+  // If AI hasn't been configured yet, allow editing (first-time setup)
+  const isAlreadyConfigured = hasExistingKey && provider !== 'none'
+  const locked = isAlreadyConfigured && !editing
+
+  const handleCancelEdit = () => {
+    setEditing(false)
+    onCancelEdit()
+  }
+
+  const handleSaveClick = () => {
+    setConfirmOpen(true)
+  }
+
+  const handleConfirmSave = () => {
+    setConfirmOpen(false)
+    onSave()
+    setEditing(false)
+  }
+
   return (
     <div className={cn(cardBase, 'p-6')}>
       {/* AI Configuration Header */}
@@ -60,10 +87,19 @@ export function AISettings({
         <div className="p-2 bg-accent-50 rounded-lg">
           <Bot className="h-5 w-5 text-accent-600" />
         </div>
-        <div>
+        <div className="flex-1">
           <h2 className="text-lg font-semibold text-gray-900">AI Configuration</h2>
           <p className="text-sm text-gray-500">Configure your AI provider for content generation</p>
         </div>
+        {locked && (
+          <button
+            onClick={() => setEditing(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-accent-600 bg-accent-50 border border-accent-200 rounded-lg hover:bg-accent-100 transition-colors"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Edit Configuration
+          </button>
+        )}
       </div>
 
       {/* Provider Selection */}
@@ -78,13 +114,13 @@ export function AISettings({
               key={p.value}
               type="button"
               onClick={() => onProviderChange(p.value)}
-              disabled={!canConfigureAI}
+              disabled={!canConfigureAI || locked}
               className={cn(
                 'relative p-4 rounded-xl border-2 text-left transition-all duration-200',
                 provider === p.value
                   ? 'border-primary-500 bg-primary-50 shadow-sm'
                   : 'border-gray-200 hover:border-gray-300 hover:shadow-card',
-                !canConfigureAI && 'opacity-50 cursor-not-allowed'
+                (!canConfigureAI || locked) && 'opacity-50 cursor-not-allowed'
               )}
             >
               <div className={cn(
@@ -123,8 +159,13 @@ export function AISettings({
                 value={apiKey}
                 onChange={e => onApiKeyChange(e.target.value)}
                 placeholder={hasExistingKey ? '••••••••••••••••' : `Enter your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key`}
-                disabled={!canConfigureAI}
-                className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200 placeholder:text-gray-400 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                disabled={!canConfigureAI || locked}
+                className={cn(
+                  'w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl transition-all duration-200 placeholder:text-gray-400',
+                  locked
+                    ? 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                    : 'bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 disabled:bg-gray-50 disabled:cursor-not-allowed'
+                )}
               />
               {hasExistingKey && !apiKey && (
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -147,8 +188,13 @@ export function AISettings({
               <select
                 value={model}
                 onChange={e => onModelChange(e.target.value)}
-                disabled={!canConfigureAI}
-                className="w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all duration-200 disabled:bg-gray-50 disabled:cursor-not-allowed"
+                disabled={!canConfigureAI || locked}
+                className={cn(
+                  'w-full px-4 py-2.5 text-sm border border-gray-200 rounded-xl transition-all duration-200',
+                  locked
+                    ? 'bg-gray-50 text-gray-500 cursor-not-allowed'
+                    : 'bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 disabled:bg-gray-50 disabled:cursor-not-allowed'
+                )}
               >
                 {MODELS[provider].map(m => (
                   <option key={m.value} value={m.value}>{m.label}</option>
@@ -188,25 +234,36 @@ export function AISettings({
       </div>
 
       {/* Save button */}
-      <div className="pt-4 border-t border-gray-100">
-        <button
-          onClick={onSave}
-          disabled={saving || !canConfigureAI}
-          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {saving ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Saving...
-            </>
-          ) : (
-            <>
-              <SettingsIcon className="h-4 w-4" />
-              Save AI Settings
-            </>
+      {!locked && (
+        <div className="pt-4 border-t border-gray-100 flex items-center gap-3">
+          <button
+            onClick={handleSaveClick}
+            disabled={saving || !canConfigureAI}
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-primary-600 text-white rounded-xl text-sm font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              <>
+                <SettingsIcon className="h-4 w-4" />
+                Save AI Settings
+              </>
+            )}
+          </button>
+          {editing && (
+            <button
+              onClick={handleCancelEdit}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors"
+            >
+              <X className="h-4 w-4" />
+              Cancel
+            </button>
           )}
-        </button>
-      </div>
+        </div>
+      )}
 
       {/* ─── API Usage & Cost Tracker Sub-section ─── */}
       {provider !== 'none' && isEnabled && (
@@ -261,6 +318,40 @@ export function AISettings({
             Adds ~2-4s per unique topic but significantly improves engagement optimization.
             Requires a Tavily API key configured in the server environment. Free tier includes 1,000 searches/month.
           </p>
+
+          {/* Tavily usage bar */}
+          {webResearchEnabled && tavilyUsage && (
+            <div className="mt-3 ml-[52px]">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-xs font-medium text-gray-600">Web Searches This Month</span>
+                <span className="text-xs text-gray-500">
+                  <span className="font-semibold">{tavilyUsage.used.toLocaleString()}</span>
+                  <span className="text-gray-400"> / {tavilyUsage.limit.toLocaleString()}</span>
+                  <span className="ml-1 text-gray-400">({tavilyUsage.usedPercent}%)</span>
+                </span>
+              </div>
+              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                <div
+                  className={cn(
+                    'h-full rounded-full transition-all duration-500',
+                    tavilyUsage.usedPercent < 60
+                      ? 'bg-gradient-to-r from-emerald-400 to-emerald-500'
+                      : tavilyUsage.usedPercent < 80
+                        ? 'bg-gradient-to-r from-yellow-400 to-yellow-500'
+                        : tavilyUsage.usedPercent < 95
+                          ? 'bg-gradient-to-r from-orange-400 to-orange-500'
+                          : 'bg-gradient-to-r from-red-400 to-red-500',
+                  )}
+                  style={{ width: `${Math.min(100, tavilyUsage.usedPercent)}%` }}
+                />
+              </div>
+              {tavilyUsage.usedPercent >= 95 && (
+                <p className="text-xs text-red-600 mt-1 font-medium">
+                  Approaching Tavily free tier limit. Web research may stop working this month.
+                </p>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -381,6 +472,16 @@ export function AISettings({
           )}
         </button>
       </div>
+
+      {/* Confirmation dialog */}
+      <ConfirmSaveDialog
+        isOpen={confirmOpen}
+        title="Update AI Configuration"
+        message="Are you sure you want to update your AI settings? Incorrect API keys or provider changes may temporarily disable AI-powered features."
+        loading={saving}
+        onConfirm={handleConfirmSave}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </div>
   )
 }
