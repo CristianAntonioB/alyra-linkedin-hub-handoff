@@ -114,12 +114,12 @@ export const permissions = {
   canDeletePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
   canApprovePost: (role: UserRole) => ['founder', 'admin'].includes(role),
   canMoveToReview: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canViewAllUsers: (role: UserRole) => role === 'admin',
-  canManageUsers: (role: UserRole) => role === 'admin',
+  canViewAllUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
+  canManageUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
   // Phase 8: AI & Settings permissions
   canConfigureAI: (role: UserRole) => ['admin', 'founder'].includes(role),
   canUseAIGeneration: (role: UserRole) => ['content_lead', 'admin', 'founder'].includes(role),
-  canManageTemplates: (role: UserRole) => role === 'admin',
+  canManageTemplates: (role: UserRole) => ['admin', 'founder'].includes(role),
   canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
   canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),
   // Phase 31: LinkedIn publish/schedule permissions (role-based + delegated)

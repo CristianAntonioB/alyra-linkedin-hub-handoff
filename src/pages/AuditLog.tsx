@@ -16,7 +16,7 @@ const ACTION_STYLES: Record<AuditAction, string> = {
 const TABLE_OPTIONS = ['posts', 'profiles', 'conversations']
 
 export function AuditLog() {
-  const { isAdmin } = useAuth()
+  const { isAdmin, isFounder } = useAuth()
   const [page, setPage] = useState(0)
   const [tableFilter, setTableFilter] = useState<string>('')
   const [actionFilter, setActionFilter] = useState<AuditAction | ''>('')
@@ -35,7 +35,7 @@ export function AuditLog() {
 
   const resetPage = () => setPage(0)
 
-  if (!isAdmin) return <Navigate to="/" replace />
+  if (!isAdmin && !isFounder) return <Navigate to="/" replace />
 
   return (
     <PageContainer

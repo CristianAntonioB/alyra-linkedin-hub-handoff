@@ -135,7 +135,7 @@ export function ProfileSettings({
         )}>
           {roleLabel}
         </span>
-        {!isAdmin && (
+        {!isAdmin && role !== 'founder' && (
           <p className="text-xs text-gray-400 mt-1.5">Contact an admin to change your role</p>
         )}
       </div>

@@ -75,7 +75,7 @@ function NavItemLink({ item }: { item: NavItem }) {
 }
 
 export function Sidebar() {
-  const { profile, signOut, canCreatePost, isAdmin, canAccessSettings } = useAuth()
+  const { profile, signOut, canCreatePost, isAdmin, isFounder, canAccessSettings } = useAuth()
 
   return (
     <div className="flex h-screen w-64 flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700">
@@ -112,7 +112,7 @@ export function Sidebar() {
           <>
             <div className="mx-3 mt-5 mb-3 border-t border-gray-200/60" />
             <div className="space-y-1">
-              {isAdmin && (
+              {(isAdmin || isFounder) && (
                 <NavLink
                   to="/audit"
                   className={({ isActive }) =>
