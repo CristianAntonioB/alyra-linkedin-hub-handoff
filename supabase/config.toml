@@ -4,7 +4,7 @@
 # team-connection flows that parse role/profile context in-handler.
 
 [functions.ai-generate]
-verify_jwt = true
+verify_jwt = false
 
 [functions.linkedin-actions]
 verify_jwt = false

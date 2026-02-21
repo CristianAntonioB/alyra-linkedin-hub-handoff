@@ -164,7 +164,7 @@ export async function checkAIQuota(profileId: string): Promise<{ withinQuota: bo
 
 /**
  * Call the AI Edge Function
- * Uses supabase.functions.invoke() for correct gateway authentication.
+ * Uses invokeEdgeFunctionWithAuth() to bypass SDK middleware race conditions.
  */
 export async function callAIEdgeFunction<T>(body: Record<string, unknown>): Promise<T> {
   // Phase 22: enforce quota before calling the edge function
