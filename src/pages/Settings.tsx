@@ -14,6 +14,7 @@ import { useUserManagement } from '@/hooks/useUserManagement'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { useLinkedInAppConfig } from '@/hooks/useLinkedInAppConfig'
 import { useVoiceProfile } from '@/hooks/useVoiceProfile'
+import { useAIUsage } from '@/hooks/useAIUsage'
 import { useSettingsNav } from '@/hooks/useSettingsNav'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
@@ -59,6 +60,13 @@ export function Settings() {
     eligiblePostCount,
     MIN_POSTS_FOR_ANALYSIS,
   } = useVoiceProfile()
+  const {
+    summary: usageSummary,
+    quota: usageQuota,
+    loading: usageLoading,
+    lastUpdatedAt: usageLastUpdatedAt,
+    refetch: refetchUsage,
+  } = useAIUsage(undefined, undefined, 5 * 60 * 1000) // auto-refresh every 5 min
 
   const canTrain = eligiblePostCount !== null && eligiblePostCount >= MIN_POSTS_FOR_ANALYSIS
 
@@ -87,6 +95,7 @@ export function Settings() {
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [hasExistingKey, setHasExistingKey] = useState(false)
+  const [costBudgetCents, setCostBudgetCents] = useState<number | null>(null)
   const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
   // Build visible sections based on permissions
@@ -147,6 +156,7 @@ export function Settings() {
           setIsEnabled(config.is_enabled)
           setHasExistingKey(!!config.api_key_configured)
           setWebResearchEnabled(config.web_research_enabled ?? true)
+          setCostBudgetCents(config.monthly_cost_budget_cents ?? null)
         }
       } catch (error) {
         console.error('Failed to load AI config:', error)
@@ -229,6 +239,18 @@ export function Settings() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const handleCostBudgetChange = async (cents: number | null) => {
+    if (!user?.id) return
+    setCostBudgetCents(cents)
+    await saveAIConfig(user.id, {
+      provider,
+      api_key_encrypted: undefined,
+      model_preference: model,
+      is_enabled: isEnabled,
+      monthly_cost_budget_cents: cents,
+    })
   }
 
   const handleLinkedInConfigSave = async () => {
@@ -352,6 +374,13 @@ export function Settings() {
                 onSave={handleSave}
                 webResearchEnabled={webResearchEnabled}
                 onWebResearchToggle={setWebResearchEnabled}
+                usageSummary={usageSummary}
+                usageQuota={usageQuota}
+                usageLoading={usageLoading}
+                usageLastUpdatedAt={usageLastUpdatedAt}
+                onUsageRefresh={refetchUsage}
+                costBudgetCents={costBudgetCents}
+                onCostBudgetChange={handleCostBudgetChange}
                 voiceData={voiceData}
                 postsAnalyzed={postsAnalyzed}
                 lastTrainedAt={lastTrainedAt}

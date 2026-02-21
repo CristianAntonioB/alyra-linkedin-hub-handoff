@@ -1,7 +1,9 @@
 import { Bot, Cpu, Key, CheckCircle2, AlertCircle, Loader2, Mic, RefreshCw, Settings as SettingsIcon, Search } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import { PROVIDERS, MODELS } from './settingsConstants'
+import { AIUsageTracker } from './AIUsageTracker'
 import type { AIProvider, VoiceProfileData } from '@/lib/types'
+import type { AIUsageSummary, AIQuotaStatus } from '@/hooks/useAIUsage'
 
 interface AISettingsProps {
   // AI Config
@@ -20,6 +22,14 @@ interface AISettingsProps {
   // Web Research
   webResearchEnabled: boolean
   onWebResearchToggle: (enabled: boolean) => void
+  // Usage Tracker
+  usageSummary: AIUsageSummary | null
+  usageQuota: AIQuotaStatus | null
+  usageLoading: boolean
+  usageLastUpdatedAt: Date | null
+  onUsageRefresh: () => void
+  costBudgetCents: number | null
+  onCostBudgetChange: (cents: number | null) => void
   // Voice Profile
   voiceData: VoiceProfileData | null
   postsAnalyzed: number
@@ -37,6 +47,8 @@ export function AISettings({
   provider, apiKey, model, isEnabled, hasExistingKey, canConfigureAI, saving, message,
   onProviderChange, onApiKeyChange, onModelChange, onSave,
   webResearchEnabled, onWebResearchToggle,
+  usageSummary, usageQuota, usageLoading, usageLastUpdatedAt, onUsageRefresh,
+  costBudgetCents, onCostBudgetChange,
   voiceData, postsAnalyzed, lastTrainedAt, voiceLoading, voiceError, isTraining, canTrain,
   eligiblePostCount, minPostsForAnalysis, onRetrain,
 }: AISettingsProps) {
@@ -195,6 +207,22 @@ export function AISettings({
           )}
         </button>
       </div>
+
+      {/* ─── API Usage & Cost Tracker Sub-section ─── */}
+      {provider !== 'none' && isEnabled && (
+        <div className="mt-6 pt-6 border-t border-gray-100">
+          <AIUsageTracker
+            summary={usageSummary}
+            quota={usageQuota}
+            loading={usageLoading}
+            lastUpdatedAt={usageLastUpdatedAt}
+            onRefresh={onUsageRefresh}
+            costBudgetCents={costBudgetCents}
+            onCostBudgetChange={onCostBudgetChange}
+            canConfigure={canConfigureAI}
+          />
+        </div>
+      )}
 
       {/* ─── Web Research Sub-section ─── */}
       {provider !== 'none' && isEnabled && (

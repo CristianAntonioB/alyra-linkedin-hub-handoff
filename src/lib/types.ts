@@ -953,6 +953,7 @@ export type Database = {
           model_preference: string
           is_enabled: boolean
           monthly_ai_quota: number
+          monthly_cost_budget_cents: number | null
           web_research_enabled: boolean
           api_key_configured: boolean
           created_at: string
@@ -1407,6 +1408,7 @@ export type AIGenerationConfig = {
   model_preference: string
   is_enabled: boolean
   monthly_ai_quota: number
+  monthly_cost_budget_cents: number | null
   web_research_enabled: boolean
   created_at: string
   updated_at: string
@@ -1418,6 +1420,7 @@ export type AIGenerationConfigPublic = {
   model_preference: string
   is_enabled: boolean
   monthly_ai_quota: number
+  monthly_cost_budget_cents: number | null
   web_research_enabled: boolean
   api_key_configured: boolean
   created_at: string

@@ -1,8 +1,9 @@
 /**
- * AI Usage Metrics Hook (Phase 8 + Phase 22 Quota)
+ * AI Usage Metrics Hook (Phase 8 + Phase 22 Quota + Phase 40 Live Tracker)
  *
  * Tracks AI generation usage, costs, and provides aggregated statistics.
  * Phase 22: Adds quota enforcement — checkQuota() reads monthly limit from config.
+ * Phase 40: Adds auto-refresh interval, lastUpdatedAt, cost budget, per-action cost.
  */
 
 import { useState, useEffect, useCallback } from 'react'
@@ -18,7 +19,7 @@ export interface AIUsageSummary {
   totalInputTokens: number
   totalOutputTokens: number
   totalCostCents: number
-  byAction: Record<string, { count: number; tokens: number }>
+  byAction: Record<string, { count: number; tokens: number; costCents: number }>
 }
 
 export interface AIQuotaStatus {
@@ -27,6 +28,7 @@ export interface AIQuotaStatus {
   remaining: number
   used: number
   limit: number
+  costBudgetCents: number | null
 }
 
 export interface UseAIUsageReturn {
@@ -35,6 +37,7 @@ export interface UseAIUsageReturn {
   quota: AIQuotaStatus | null
   loading: boolean
   error: string | null
+  lastUpdatedAt: Date | null
   refetch: () => Promise<void>
   checkQuota: () => Promise<AIQuotaStatus | null>
 }
@@ -49,7 +52,8 @@ const defaultSummary: AIUsageSummary = {
 
 export function useAIUsage(
   startDate?: Date,
-  endDate?: Date
+  endDate?: Date,
+  refreshIntervalMs?: number
 ): UseAIUsageReturn {
   const { user, canViewAIMetrics } = useAuth()
   const [usage, setUsage] = useState<AIUsageRecord[]>([])
@@ -57,10 +61,11 @@ export function useAIUsage(
   const [quota, setQuota] = useState<AIQuotaStatus | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null)
 
   /**
    * Check the current month's usage against the configured quota.
-   * Returns { withinQuota, usedPercent, remaining, used, limit }.
+   * Returns { withinQuota, usedPercent, remaining, used, limit, costBudgetCents }.
    */
   const checkQuota = useCallback(async (): Promise<AIQuotaStatus | null> => {
     if (!user?.id) return null
@@ -72,6 +77,7 @@ export function useAIUsage(
 
       const configRow = Array.isArray(config) ? config[0] : config
       const limit = configRow?.monthly_ai_quota ?? 100
+      const costBudgetCents = configRow?.monthly_cost_budget_cents ?? null
 
       const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
         .toISOString()
@@ -90,7 +96,7 @@ export function useAIUsage(
       const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
       const withinQuota = used < limit
 
-      const status: AIQuotaStatus = { withinQuota, usedPercent, remaining, used, limit }
+      const status: AIQuotaStatus = { withinQuota, usedPercent, remaining, used, limit, costBudgetCents }
       setQuota(status)
       return status
     } catch (err) {
@@ -113,7 +119,7 @@ export function useAIUsage(
       const start = startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1)
       const end = endDate || new Date()
 
-      // Fetch usage records (cast to AIUsageRecord since table is new in Phase 8)
+      // Fetch usage records
       const response = await supabase
         .from('ai_usage_metrics')
         .select('*')
@@ -121,7 +127,7 @@ export function useAIUsage(
         .gte('created_at', start.toISOString())
         .lte('created_at', end.toISOString())
         .order('created_at', { ascending: false })
-        .limit(100)
+        .limit(1000)
 
       if (response.error) {
         throw new Error(response.error.message)
@@ -132,7 +138,7 @@ export function useAIUsage(
 
       // Calculate summary
       if (records && records.length > 0) {
-        const byAction: Record<string, { count: number; tokens: number }> = {}
+        const byAction: Record<string, { count: number; tokens: number; costCents: number }> = {}
 
         const summaryData = records.reduce(
           (acc, record) => {
@@ -142,10 +148,11 @@ export function useAIUsage(
             acc.totalCostCents += record.estimated_cost_cents
 
             if (!byAction[record.action]) {
-              byAction[record.action] = { count: 0, tokens: 0 }
+              byAction[record.action] = { count: 0, tokens: 0, costCents: 0 }
             }
             byAction[record.action].count += 1
             byAction[record.action].tokens += record.input_tokens + record.output_tokens
+            byAction[record.action].costCents += record.estimated_cost_cents
 
             return acc
           },
@@ -160,6 +167,7 @@ export function useAIUsage(
 
       // Also refresh quota status
       await checkQuota()
+      setLastUpdatedAt(new Date())
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch AI usage'
       setError(message)
@@ -173,12 +181,24 @@ export function useAIUsage(
     fetchUsage()
   }, [fetchUsage])
 
+  // Auto-refresh interval
+  useEffect(() => {
+    if (!refreshIntervalMs || refreshIntervalMs <= 0) return
+
+    const interval = setInterval(() => {
+      fetchUsage()
+    }, refreshIntervalMs)
+
+    return () => clearInterval(interval)
+  }, [refreshIntervalMs, fetchUsage])
+
   return {
     usage,
     summary,
     quota,
     loading,
     error,
+    lastUpdatedAt,
     refetch: fetchUsage,
     checkQuota,
   }

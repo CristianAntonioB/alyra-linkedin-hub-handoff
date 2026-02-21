@@ -75,6 +75,7 @@ export async function saveAIConfig(
     model_preference: string
     is_enabled: boolean
     web_research_enabled?: boolean
+    monthly_cost_budget_cents?: number | null
   }
 ): Promise<boolean> {
   // Use check-then-update/insert instead of upsert+select to avoid
@@ -95,6 +96,9 @@ export async function saveAIConfig(
     }
     if (config.web_research_enabled !== undefined) {
       updateData.web_research_enabled = config.web_research_enabled
+    }
+    if (config.monthly_cost_budget_cents !== undefined) {
+      updateData.monthly_cost_budget_cents = config.monthly_cost_budget_cents
     }
 
     const { error } = await supabase
