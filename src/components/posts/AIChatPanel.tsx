@@ -241,6 +241,7 @@ function ChatBubble({
   onInsertFullPost,
   onInsertHashtags,
   onDelete,
+  onExpand,
   isExpanded = false,
 }: {
   role: 'user' | 'assistant'
@@ -251,6 +252,7 @@ function ChatBubble({
   onInsertFullPost: (hook: string, body: string) => void
   onInsertHashtags?: (hashtags: string[]) => void
   onDelete?: () => void
+  onExpand?: () => void
   isExpanded?: boolean
 }) {
   const isAssistant = role === 'assistant'
@@ -273,20 +275,33 @@ function ChatBubble({
             : 'bg-amber-500 text-white'
         }`}
       >
-        {onDelete && (
-          <button
-            type="button"
-            onClick={onDelete}
-            className={`absolute -top-1.5 -right-1.5 p-0.5 rounded-full opacity-0 group-hover:opacity-100 transition-opacity ${
-              isAssistant
-                ? 'bg-gray-300 text-gray-600 hover:bg-gray-400 hover:text-gray-800'
-                : 'bg-amber-600 text-white/80 hover:bg-amber-700 hover:text-white'
-            }`}
-            title="Delete message"
-          >
-            <X className="h-3 w-3" />
-          </button>
-        )}
+        {/* Action buttons (top-right, appear on hover) */}
+        <div className="absolute -top-1.5 -right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+          {isAssistant && onExpand && (
+            <button
+              type="button"
+              onClick={onExpand}
+              className="p-0.5 rounded-full bg-gray-300 text-gray-600 hover:bg-gray-400 hover:text-gray-800"
+              title="Expand message"
+            >
+              <Maximize2 className="h-3 w-3" />
+            </button>
+          )}
+          {onDelete && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className={`p-0.5 rounded-full ${
+                isAssistant
+                  ? 'bg-gray-300 text-gray-600 hover:bg-gray-400 hover:text-gray-800'
+                  : 'bg-amber-600 text-white/80 hover:bg-amber-700 hover:text-white'
+              }`}
+              title="Delete message"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          )}
+        </div>
         {displayContent && <div>{displayContent}</div>}
 
         {/* Extracted drafts */}
@@ -425,6 +440,7 @@ export function AIChatPanel({
   const [showKBPicker, setShowKBPicker] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
+  const [expandedMessageId, setExpandedMessageId] = useState<string | null>(null)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -435,6 +451,16 @@ export function AIChatPanel({
       container.scrollTop = container.scrollHeight
     }
   }, [messages, isLoading])
+
+  // Close expanded message on Escape
+  useEffect(() => {
+    if (!expandedMessageId) return
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setExpandedMessageId(null)
+    }
+    document.addEventListener('keydown', handleEsc)
+    return () => document.removeEventListener('keydown', handleEsc)
+  }, [expandedMessageId])
 
   // Auto-resize textarea
   const handleTextareaInput = useCallback(() => {
@@ -603,7 +629,11 @@ export function AIChatPanel({
               onInsertContent={onInsertContent}
               onInsertFullPost={onInsertFullPost}
               onInsertHashtags={onInsertHashtags}
-              onDelete={() => deleteMessage(msg.id)}
+              onDelete={() => {
+                if (expandedMessageId === msg.id) setExpandedMessageId(null)
+                deleteMessage(msg.id)
+              }}
+              onExpand={msg.role === 'assistant' ? () => setExpandedMessageId(msg.id) : undefined}
               isExpanded={isExpanded}
             />
           ))}
@@ -710,6 +740,159 @@ export function AIChatPanel({
           </div>
         </div>
       )}
+
+      {/* Expanded Single Message Modal */}
+      {expandedMessageId && (() => {
+        const msg = messages.find(m => m.id === expandedMessageId)
+        if (!msg || msg.role !== 'assistant') return null
+
+        const expectedFmt = actionIdToExpectedFormat(
+          msg.metadata?.quickActionId as string | undefined
+        )
+        const ext = extractApplicableContent(msg.content, expectedFmt)
+
+        return (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+              onClick={() => setExpandedMessageId(null)}
+            />
+            <div
+              className="relative bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-amber-500" />
+                  <h4 className="text-sm font-medium text-gray-900">AI Response</h4>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedMessageId(null)}
+                  className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                  title="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* Scrollable content */}
+              <div className="flex-1 overflow-y-auto px-5 py-4">
+                {ext.displayText && (
+                  <div className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">
+                    {ext.displayText}
+                  </div>
+                )}
+
+                {/* Drafts */}
+                {ext.drafts.length > 0 && (
+                  <div className="mt-4 space-y-3">
+                    {ext.drafts.map((draft, i) => {
+                      const draftLines = draft.split('\n')
+                      const firstNonEmptyIdx = draftLines.findIndex(l => l.trim())
+                      const hook = firstNonEmptyIdx >= 0 ? draftLines[firstNonEmptyIdx].trim() : ''
+                      const body = firstNonEmptyIdx >= 0
+                        ? draftLines.slice(firstNonEmptyIdx + 1).join('\n').trim()
+                        : ''
+                      return (
+                        <div key={i} className="bg-gray-50 rounded-lg p-4 border border-amber-200">
+                          <p className="text-xs text-amber-700 font-medium mb-2">
+                            Draft {ext.drafts.length > 1 ? i + 1 : ''}
+                          </p>
+                          <p className="text-sm text-gray-800 whitespace-pre-wrap leading-relaxed">
+                            {draft}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onInsertFullPost(hook, body)
+                              setExpandedMessageId(null)
+                            }}
+                            className="mt-3 text-sm font-medium text-amber-600 hover:text-amber-800"
+                          >
+                            Apply to editor
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Hooks */}
+                {ext.hooks.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs text-blue-700 font-medium">Hooks</p>
+                    {ext.hooks.map((hook, i) => (
+                      <div key={i} className="flex items-start gap-3 bg-gray-50 rounded-lg px-4 py-2.5 border border-blue-200">
+                        <span className="text-sm text-gray-800 flex-1">{hook}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onInsertHook(hook)
+                            setExpandedMessageId(null)
+                          }}
+                          className="text-sm font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                        >
+                          Use
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* CTAs */}
+                {ext.ctas.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    <p className="text-xs text-green-700 font-medium">CTAs</p>
+                    {ext.ctas.map((cta, i) => (
+                      <div key={i} className="flex items-start gap-3 bg-gray-50 rounded-lg px-4 py-2.5 border border-green-200">
+                        <span className="text-sm text-gray-800 flex-1">{cta}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onInsertContent(cta)
+                            setExpandedMessageId(null)
+                          }}
+                          className="text-sm font-medium text-green-600 hover:text-green-800 whitespace-nowrap"
+                        >
+                          Use
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Hashtags */}
+                {ext.hashtags.length > 0 && onInsertHashtags && (
+                  <div className="mt-4">
+                    <p className="text-xs text-purple-700 font-medium mb-2">Hashtags</p>
+                    <div className="bg-gray-50 rounded-lg px-4 py-3 border border-purple-200">
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {ext.hashtags.map((tag, i) => (
+                          <span key={i} className="text-sm text-purple-700 bg-purple-50 px-2 py-0.5 rounded">
+                            {tag.startsWith('#') ? tag : `#${tag}`}
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onInsertHashtags(ext.hashtags)
+                          setExpandedMessageId(null)
+                        }}
+                        className="text-sm font-medium text-purple-600 hover:text-purple-800"
+                      >
+                        Add all to post
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </>
   )
 
