@@ -365,8 +365,8 @@ function estimateCostCents(provider: AIProvider, model: string, inputTokens: num
   }
 
   const modelPricing = pricing[model] || (provider === 'openai' ? pricing['gpt-4.1-mini'] : pricing['claude-haiku-4-5-20251001'])
-  const inputCost = (inputTokens / 1_000_000) * modelPricing.input * 100
-  const outputCost = (outputTokens / 1_000_000) * modelPricing.output * 100
+  const inputCost = (inputTokens / 1_000_000) * modelPricing.input
+  const outputCost = (outputTokens / 1_000_000) * modelPricing.output
   return Math.ceil(inputCost + outputCost)
 }
 
