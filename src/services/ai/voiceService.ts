@@ -8,6 +8,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
+import { invokeEdgeFunctionWithAuth } from '@/lib/freshToken'
 import type { VoiceProfile, VoiceProfileData } from '@/lib/types'
 
 export const MIN_POSTS_FOR_ANALYSIS = 5
@@ -77,7 +78,7 @@ export async function analyzeVoice(profileId: string): Promise<VoiceProfileData>
 
   // Call the edge function to analyze voice
   const result = await withRetry(async () => {
-    const { data, error: fnError } = await supabase.functions.invoke('ai-generate', {
+    const { data, error: fnError } = await invokeEdgeFunctionWithAuth('ai-generate', {
       body: {
         action: 'analyze_voice',
         posts: postsWithContent.map((p: { hook: string | null; content_body: string | null }) => ({

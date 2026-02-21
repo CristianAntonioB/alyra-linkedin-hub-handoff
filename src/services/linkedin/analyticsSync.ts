@@ -8,35 +8,9 @@
 
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
+import { isJwtError, getFreshAccessToken } from '@/lib/freshToken'
 
 const EDGE_INVOKE_TIMEOUT_MS = 20000
-
-function isJwtError(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
-  const msg = String((error as { message?: string }).message || '')
-  if (/Invalid JWT|JWT expired/i.test(msg)) return true
-  const ctx = (error as { context?: unknown }).context
-  if (ctx && typeof (ctx as Response).status === 'number') {
-    return (ctx as Response).status === 401
-  }
-  return false
-}
-
-async function getFreshAccessToken(): Promise<{ accessToken?: string; error?: string }> {
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) {
-    const { data, error } = await supabase.auth.refreshSession()
-    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
-    return { accessToken: data.session.access_token }
-  }
-  const expiresAt = (session.expires_at ?? 0) * 1000
-  if (expiresAt > 0 && expiresAt - 30_000 < Date.now()) {
-    const { data, error } = await supabase.auth.refreshSession()
-    if (error || !data.session) return { error: 'Session expired. Please sign in again.' }
-    return { accessToken: data.session.access_token }
-  }
-  return { accessToken: session.access_token }
-}
 
 export interface SyncResult {
   success: boolean

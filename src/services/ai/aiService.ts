@@ -8,6 +8,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
+import { invokeEdgeFunctionWithAuth } from '@/lib/freshToken'
 import type { AIGenerationConfigPublic, AIProvider } from '@/lib/types'
 
 export interface AIConfigStatus {
@@ -181,7 +182,7 @@ export async function callAIEdgeFunction<T>(body: Record<string, unknown>): Prom
 
   // Phase 22: wrap the call with retry logic
   return withRetry(async () => {
-    const { data, error } = await supabase.functions.invoke('ai-generate', {
+    const { data, error } = await invokeEdgeFunctionWithAuth('ai-generate', {
       body,
     })
 

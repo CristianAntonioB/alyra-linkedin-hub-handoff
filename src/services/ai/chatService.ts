@@ -8,6 +8,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
+import { invokeEdgeFunctionWithAuth } from '@/lib/freshToken'
 import { checkAIQuota } from './aiService'
 import type { AIChatMessage, AIChatRole, KnowledgeBaseItem, VoiceProfileData, PostFrameworkSection } from '@/lib/types'
 
@@ -195,7 +196,7 @@ export async function sendChatMessage(
     .map(m => ({ role: m.role, content: m.content }))
 
   return withRetry(async () => {
-    const { data, error } = await supabase.functions.invoke('ai-generate', {
+    const { data, error } = await invokeEdgeFunctionWithAuth('ai-generate', {
       body: {
         action: 'chat',
         messages: chatMessages,
