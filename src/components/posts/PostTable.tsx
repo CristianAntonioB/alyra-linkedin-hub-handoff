@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
-import { ExternalLink, Calendar, ChevronUp, ChevronDown } from 'lucide-react'
+import { ExternalLink, Calendar, ChevronUp, ChevronDown, Image } from 'lucide-react'
 import { PillarBadge } from './PillarBadge'
 import { InlineStatusEditor } from './InlineStatusEditor'
 import { PostActionMenu } from './PostActionMenu'
@@ -194,6 +194,11 @@ export function PostTable({
                     <div className="flex items-center gap-2">
                       {atRisk && (
                         <span className="inline-block w-2 h-2 bg-amber-500 rounded-full flex-shrink-0" title="At Risk" />
+                      )}
+                      {post.image_path && (
+                        <span title="Image attached" className="flex-shrink-0">
+                          <Image className="h-3.5 w-3.5 text-sky-500" />
+                        </span>
                       )}
                       <PostPreviewPopover post={post}>
                         <HoverTooltip text={post.topic} maxLength={40}>

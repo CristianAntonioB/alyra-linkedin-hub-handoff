@@ -74,6 +74,7 @@ export async function saveAIConfig(
     api_key_encrypted: string | null | undefined
     model_preference: string
     is_enabled: boolean
+    web_research_enabled?: boolean
   }
 ): Promise<boolean> {
   // Use check-then-update/insert instead of upsert+select to avoid
@@ -91,6 +92,9 @@ export async function saveAIConfig(
     // Only update key if explicitly provided (preserve existing when undefined)
     if (config.api_key_encrypted !== undefined) {
       updateData.api_key_encrypted = config.api_key_encrypted
+    }
+    if (config.web_research_enabled !== undefined) {
+      updateData.web_research_enabled = config.web_research_enabled
     }
 
     const { error } = await supabase
@@ -111,6 +115,7 @@ export async function saveAIConfig(
         api_key_encrypted: config.api_key_encrypted ?? null,
         model_preference: config.model_preference,
         is_enabled: config.is_enabled,
+        web_research_enabled: config.web_research_enabled ?? true,
       })
 
     if (error) {

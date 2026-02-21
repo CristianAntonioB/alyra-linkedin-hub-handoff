@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { Image } from 'lucide-react'
 import { statusAccentColors, formatTime, truncate } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
@@ -19,9 +20,16 @@ export function MiniPostCard({ post, showTime = false }: MiniPostCardProps) {
         style={{ backgroundColor: statusAccentColors[post.status] }}
       />
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-medium text-gray-700 truncate group-hover:text-primary-600 transition-colors">
-          {truncate(post.topic, 30)}
-        </p>
+        <div className="flex items-center gap-1">
+          <p className="text-xs font-medium text-gray-700 truncate group-hover:text-primary-600 transition-colors">
+            {truncate(post.topic, 30)}
+          </p>
+          {post.image_path && (
+            <span title="Image attached" className="flex-shrink-0">
+              <Image className="h-3 w-3 text-sky-500" />
+            </span>
+          )}
+        </div>
         {showTime && post.scheduled_time && (
           <p className="text-[10px] text-gray-400">
             {formatTime(post.scheduled_time)}

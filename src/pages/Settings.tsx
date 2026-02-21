@@ -82,6 +82,7 @@ export function Settings() {
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('gpt-4.1-mini')
   const [isEnabled, setIsEnabled] = useState(false)
+  const [webResearchEnabled, setWebResearchEnabled] = useState(true)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -145,6 +146,7 @@ export function Settings() {
           setModel(config.model_preference)
           setIsEnabled(config.is_enabled)
           setHasExistingKey(!!config.api_key_configured)
+          setWebResearchEnabled(config.web_research_enabled ?? true)
         }
       } catch (error) {
         console.error('Failed to load AI config:', error)
@@ -212,6 +214,7 @@ export function Settings() {
         api_key_encrypted: keyToSave,
         model_preference: model,
         is_enabled: willBeEnabled,
+        web_research_enabled: webResearchEnabled,
       })
       if (success) {
         setMessage({ type: 'success', text: 'AI configuration saved!' })
@@ -347,6 +350,8 @@ export function Settings() {
                 onApiKeyChange={setApiKey}
                 onModelChange={setModel}
                 onSave={handleSave}
+                webResearchEnabled={webResearchEnabled}
+                onWebResearchToggle={setWebResearchEnabled}
                 voiceData={voiceData}
                 postsAnalyzed={postsAnalyzed}
                 lastTrainedAt={lastTrainedAt}

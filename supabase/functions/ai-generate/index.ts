@@ -12,6 +12,7 @@ interface AIConfig {
   api_key_encrypted: string
   model_preference: string
   is_enabled: boolean
+  web_research_enabled: boolean
 }
 
 interface ChatMessage {
@@ -420,6 +421,156 @@ async function insertUsageMetric(supabaseAdmin: any, payload: UsageMetricPayload
   throw new Error(`Failed to persist AI usage metrics: ${lastError || 'unknown error'}`)
 }
 
+// ============================================
+// LinkedIn Research via Tavily Search API
+// ============================================
+
+const TAVILY_API_URL = 'https://api.tavily.com/search'
+const TAVILY_TIMEOUT_MS = 5000
+const RESEARCH_MAX_RESULTS = 5
+const RESEARCH_SNIPPET_MAX_CHARS = 400
+const RESEARCH_MAX_SNIPPETS = 4
+
+interface TavilySearchResult {
+  title: string
+  url: string
+  content: string
+  score: number
+}
+
+interface TavilyResponse {
+  query: string
+  results: TavilySearchResult[]
+  response_time: number
+}
+
+interface CachedResearch {
+  results: TavilySearchResult[]
+  timestamp: number
+}
+
+const researchCache = new Map<string, CachedResearch>()
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000
+const MAX_CACHE_ENTRIES = 200
+
+const NON_RESEARCH_ACTIONS: AIAction[] = ['extract_url', 'analyze_voice']
+
+function getCacheKey(action: string, topic: string): string {
+  return `${action}:${topic.toLowerCase().trim().replace(/\s+/g, ' ')}`
+}
+
+function getCachedResearch(action: string, topic: string): TavilySearchResult[] | null {
+  const key = getCacheKey(action, topic)
+  const cached = researchCache.get(key)
+  if (!cached) return null
+  if (Date.now() - cached.timestamp > CACHE_TTL_MS) {
+    researchCache.delete(key)
+    return null
+  }
+  return cached.results
+}
+
+function setCachedResearch(action: string, topic: string, results: TavilySearchResult[]): void {
+  if (researchCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = researchCache.keys().next().value
+    if (oldestKey) researchCache.delete(oldestKey)
+  }
+  researchCache.set(getCacheKey(action, topic), { results, timestamp: Date.now() })
+}
+
+async function searchTavily(apiKey: string, query: string): Promise<TavilySearchResult[]> {
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), TAVILY_TIMEOUT_MS)
+
+  try {
+    const response = await fetch(TAVILY_API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        api_key: apiKey,
+        query,
+        search_depth: 'basic',
+        max_results: RESEARCH_MAX_RESULTS,
+        include_answer: false,
+        include_raw_content: false,
+        include_images: false,
+      }),
+      signal: controller.signal,
+    })
+
+    if (!response.ok) {
+      console.warn(`[ai-generate] Tavily search failed: ${response.status}`)
+      return []
+    }
+
+    const data = await response.json() as TavilyResponse
+    return data.results || []
+  } catch (err) {
+    console.warn(`[ai-generate] Tavily search error: ${err instanceof Error ? err.message : 'unknown'}`)
+    return []
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
+function buildResearchQuery(action: string, topic: string, pillar?: string, ctaType?: string): string {
+  const t = topic.substring(0, 100)
+
+  switch (action) {
+    case 'hooks':
+      return `LinkedIn post hooks high engagement "${t}" opening lines best performing`
+    case 'ctas':
+      return `LinkedIn call to action ${ctaType || 'engagement'} "${t}" best practices high engagement`
+    case 'repurpose':
+      return `LinkedIn content repurposing best practices multi-format "${t}"`
+    default:
+      return `LinkedIn post "${t}" ${pillar || ''} high engagement proven patterns structure`.trim()
+  }
+}
+
+function formatResearchContext(results: TavilySearchResult[]): string {
+  if (results.length === 0) return ''
+
+  const snippets = results
+    .filter(r => r.content && r.score > 0.3)
+    .slice(0, RESEARCH_MAX_SNIPPETS)
+    .map((r, i) => `${i + 1}. ${r.title}\n${r.content.substring(0, RESEARCH_SNIPPET_MAX_CHARS).trim()}`)
+    .join('\n\n')
+
+  if (!snippets) return ''
+
+  return `LINKEDIN CONTENT RESEARCH (live web search results; use as pattern inspiration, NEVER copy verbatim):
+The following are recent findings about high-performing LinkedIn content patterns relevant to this request. Extract structural patterns, engagement strategies, and proven approaches. Do NOT plagiarize or reproduce any text directly.
+
+${snippets}
+
+END RESEARCH CONTEXT`
+}
+
+async function performResearch(
+  action: AIAction,
+  topic: string,
+  tavilyApiKey: string,
+  pillar?: string,
+  ctaType?: string,
+): Promise<string> {
+  if (NON_RESEARCH_ACTIONS.includes(action)) return ''
+  if (!topic.trim()) return ''
+
+  const cached = getCachedResearch(action, topic)
+  if (cached) return formatResearchContext(cached)
+
+  const query = buildResearchQuery(action, topic, pillar, ctaType)
+  const results = await searchTavily(tavilyApiKey, query)
+
+  setCachedResearch(action, topic, results)
+  return formatResearchContext(results)
+}
+
+// ============================================
+// SSRF Protection Utilities
+// ============================================
+
 function parseIPv4(hostname: string): number[] | null {
   const parts = hostname.split('.')
   if (parts.length !== 4) return null
@@ -686,7 +837,7 @@ serve(async (req) => {
     // Fetch AI configuration
     const { data: config, error: configError } = await supabaseAdmin
       .from('ai_generation_config')
-      .select('provider, api_key_encrypted, model_preference, is_enabled')
+      .select('provider, api_key_encrypted, model_preference, is_enabled, web_research_enabled')
       .limit(1)
       .single()
 
@@ -702,6 +853,10 @@ serve(async (req) => {
     if (aiConfig.provider !== 'openai' && aiConfig.provider !== 'anthropic') {
       return jsonResponse(400, { success: false, error: 'Invalid AI provider. Must be openai or anthropic.' }, corsHeaders)
     }
+
+    // LinkedIn research via Tavily (transparent to client)
+    const tavilyApiKey = Deno.env.get('TAVILY_API_KEY') || ''
+    const researchEnabled = aiConfig.web_research_enabled !== false && !!tavilyApiKey
 
     // Handle extract_url action separately
     if (action === 'extract_url') {
@@ -756,9 +911,18 @@ serve(async (req) => {
     // Handle chat action — multi-turn conversation
     if (action === 'chat') {
       const chatMessages = body.messages as ChatMessage[]
-      const systemPrompt = body.systemContext
-        ? `${CHAT_SYSTEM_PROMPT}\n\n${body.systemContext}`
-        : CHAT_SYSTEM_PROMPT
+
+      // Perform LinkedIn research for chat (extract topic from systemContext)
+      let chatResearch = ''
+      if (researchEnabled) {
+        const chatTopic = body.systemContext?.match(/TOPIC:\s*(.+)/)?.[1]?.trim() || body.topic || ''
+        chatResearch = await performResearch('chat', chatTopic, tavilyApiKey, body.pillar, body.ctaType)
+      }
+
+      const systemPromptParts = [CHAT_SYSTEM_PROMPT]
+      if (body.systemContext) systemPromptParts.push(body.systemContext)
+      if (chatResearch) systemPromptParts.push(chatResearch)
+      const systemPrompt = systemPromptParts.join('\n\n')
 
       const quota = await consumeAIQuota(supabaseAdmin, profileId)
       if (!quota.within_quota) {
@@ -790,7 +954,7 @@ serve(async (req) => {
         input_tokens: chatResult.inputTokens,
         output_tokens: chatResult.outputTokens,
         estimated_cost_cents: chatCost,
-        metadata: { messageCount: chatMessages.length },
+        metadata: { messageCount: chatMessages.length, researchUsed: !!chatResearch },
       })
 
       return jsonResponse(200, {
@@ -873,10 +1037,17 @@ Return ONLY the JSON object, no additional text.`
     // Build the prompt
     const prompt = getDefaultPromptForAction(action, body)
 
-    // Build system prompt with optional voice context (used by remix feature)
-    const systemPrompt = body.voiceContext
-      ? `${DEFAULT_SYSTEM_PROMPT}\n\n${body.voiceContext}`
-      : DEFAULT_SYSTEM_PROMPT
+    // Perform LinkedIn research for direct actions
+    let directResearch = ''
+    if (researchEnabled && body.topic) {
+      directResearch = await performResearch(action, body.topic, tavilyApiKey, body.pillar, body.ctaType)
+    }
+
+    // Build system prompt with optional voice context and research
+    const directPromptParts = [DEFAULT_SYSTEM_PROMPT]
+    if (body.voiceContext) directPromptParts.push(body.voiceContext)
+    if (directResearch) directPromptParts.push(directResearch)
+    const systemPrompt = directPromptParts.join('\n\n')
 
     const quota = await consumeAIQuota(supabaseAdmin, profileId)
     if (!quota.within_quota) {
@@ -915,6 +1086,7 @@ Return ONLY the JSON object, no additional text.`
         topic: body.topic,
         pillar: body.pillar,
         targetFormat: body.targetFormat,
+        researchUsed: !!directResearch,
         ...(body.remixMode ? { remixMode: body.remixMode } : {}),
       },
     })

@@ -24,6 +24,14 @@ import type { AIChatMessage, KnowledgeBaseItem, PostFrameworkSection, VoiceProfi
 // Types
 // ============================================
 
+export interface RecentlyDeleted {
+  messages: AIChatMessage[]
+  /** Present only for "clear all" — lets us restore the old session */
+  sessionId?: string
+  /** Indexes where individual messages were spliced from (for positional restore) */
+  indexes?: number[]
+}
+
 export interface UseAIChatReturn {
   messages: AIChatMessage[]
   isLoading: boolean
@@ -44,6 +52,9 @@ export interface UseAIChatReturn {
   deleteMessage: (messageId: string) => void
   clearChat: () => void
   clearError: () => void
+  recentlyDeleted: RecentlyDeleted | null
+  undoDelete: () => void
+  dismissUndo: () => void
 }
 
 // ============================================
@@ -61,6 +72,8 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
   const [error, setError] = useState<string | null>(null)
   const [selectedKBItems, setSelectedKBItems] = useState<KnowledgeBaseItem[]>([])
   const [voiceProfile, setVoiceProfile] = useState<VoiceProfileData | null>(null)
+  const [recentlyDeleted, setRecentlyDeleted] = useState<RecentlyDeleted | null>(null)
+  const undoTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Generate a stable session ID — either from existing post or new
   const sessionIdRef = useRef<string>(
@@ -191,35 +204,120 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
   )
 
   // ------------------------------------------
+  // Undo helpers
+  // ------------------------------------------
+
+  /** Commit any pending undo (fire DB deletes for individual message delete) */
+  const commitPendingUndo = useCallback(() => {
+    if (undoTimeoutRef.current) {
+      clearTimeout(undoTimeoutRef.current)
+      undoTimeoutRef.current = null
+    }
+    setRecentlyDeleted(prev => {
+      if (prev && !prev.sessionId) {
+        // Individual delete — now actually remove from DB
+        prev.messages.forEach(m => deleteChatMessage(m.id))
+      }
+      return null
+    })
+  }, [])
+
+  const dismissUndo = useCallback(() => {
+    commitPendingUndo()
+  }, [commitPendingUndo])
+
+  const undoDelete = useCallback(() => {
+    if (undoTimeoutRef.current) {
+      clearTimeout(undoTimeoutRef.current)
+      undoTimeoutRef.current = null
+    }
+    setRecentlyDeleted(prev => {
+      if (!prev) return null
+
+      if (prev.sessionId) {
+        // "Clear all" undo — restore messages + old session ID
+        setMessages(prev.messages)
+        sessionIdRef.current = prev.sessionId
+      } else if (prev.indexes) {
+        // Individual delete undo — splice back at original positions
+        setMessages(current => {
+          const restored = [...current]
+          prev.indexes!.forEach((idx, i) => {
+            restored.splice(idx + i, 0, prev.messages[i])
+          })
+          return restored
+        })
+      }
+      return null
+    })
+  }, [])
+
+  // Clean up timeout on unmount
+  useEffect(() => {
+    return () => {
+      if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current)
+    }
+  }, [])
+
+  // ------------------------------------------
   // Delete individual message(s)
   // ------------------------------------------
   const deleteMessage = useCallback((messageId: string) => {
+    // Commit any previous pending undo first
+    commitPendingUndo()
+
     setMessages(prev => {
       const idx = prev.findIndex(m => m.id === messageId)
       if (idx === -1) return prev
 
       const msg = prev[idx]
-      const idsToRemove = [msg.id]
+      const removedMessages: AIChatMessage[] = [msg]
+      const removedIndexes: number[] = [idx]
 
       // If deleting a user message, also remove the next assistant response
       if (msg.role === 'user' && idx + 1 < prev.length && prev[idx + 1].role === 'assistant') {
-        idsToRemove.push(prev[idx + 1].id)
+        removedMessages.push(prev[idx + 1])
+        removedIndexes.push(idx + 1)
       }
 
-      // Fire-and-forget DB deletes
-      idsToRemove.forEach(id => deleteChatMessage(id))
+      // Store for undo — defer DB delete until timeout expires
+      const timeoutId = setTimeout(() => {
+        removedMessages.forEach(m => deleteChatMessage(m.id))
+        setRecentlyDeleted(null)
+        undoTimeoutRef.current = null
+      }, 10_000)
+      undoTimeoutRef.current = timeoutId
 
-      return prev.filter(m => !idsToRemove.includes(m.id))
+      setRecentlyDeleted({ messages: removedMessages, indexes: removedIndexes })
+
+      return prev.filter(m => !removedMessages.some(rm => rm.id === m.id))
     })
-  }, [])
+  }, [commitPendingUndo])
 
   // ------------------------------------------
   // Clear / Reset
   // ------------------------------------------
   const clearChat = useCallback(() => {
+    // Commit any previous pending undo first
+    commitPendingUndo()
+
+    const currentMessages = messagesRef.current
+    if (currentMessages.length === 0) return
+
+    const oldSessionId = sessionIdRef.current
+
     setMessages([])
     sessionIdRef.current = crypto.randomUUID()
-  }, [])
+
+    // Store for undo (no DB delete needed — records stay but session ID changed)
+    const timeoutId = setTimeout(() => {
+      setRecentlyDeleted(null)
+      undoTimeoutRef.current = null
+    }, 10_000)
+    undoTimeoutRef.current = timeoutId
+
+    setRecentlyDeleted({ messages: currentMessages, sessionId: oldSessionId })
+  }, [commitPendingUndo])
 
   const clearError = useCallback(() => {
     setError(null)
@@ -236,6 +334,9 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
     deleteMessage,
     clearChat,
     clearError,
+    recentlyDeleted,
+    undoDelete,
+    dismissUndo,
   }
 }
 

@@ -635,6 +635,7 @@ export type Database = {
           api_key_encrypted?: string | null
           model_preference?: string
           is_enabled?: boolean
+          web_research_enabled?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -645,6 +646,7 @@ export type Database = {
           api_key_encrypted?: string | null
           model_preference?: string
           is_enabled?: boolean
+          web_research_enabled?: boolean
           created_at?: string
           updated_at?: string
         }
@@ -951,6 +953,7 @@ export type Database = {
           model_preference: string
           is_enabled: boolean
           monthly_ai_quota: number
+          web_research_enabled: boolean
           api_key_configured: boolean
           created_at: string
           updated_at: string
@@ -1404,6 +1407,7 @@ export type AIGenerationConfig = {
   model_preference: string
   is_enabled: boolean
   monthly_ai_quota: number
+  web_research_enabled: boolean
   created_at: string
   updated_at: string
 }
@@ -1414,6 +1418,7 @@ export type AIGenerationConfigPublic = {
   model_preference: string
   is_enabled: boolean
   monthly_ai_quota: number
+  web_research_enabled: boolean
   api_key_configured: boolean
   created_at: string
   updated_at: string

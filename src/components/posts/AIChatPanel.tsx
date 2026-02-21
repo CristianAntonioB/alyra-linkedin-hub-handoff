@@ -22,12 +22,14 @@ import {
   ChevronUp,
   BookOpen,
   AlertCircle,
+  AlertTriangle,
   X,
   Loader2,
   Hash,
   PenLine,
   Maximize2,
   Minimize2,
+  Undo2,
 } from 'lucide-react'
 import { extractApplicableContent, type ExpectedContentFormat } from '@/services/ai/chatService'
 import { useAIConfig } from '@/hooks/useAI'
@@ -414,11 +416,15 @@ export function AIChatPanel({
     deleteMessage,
     clearChat,
     clearError,
+    recentlyDeleted,
+    undoDelete,
+    dismissUndo,
   } = chatState
 
   const [inputValue, setInputValue] = useState('')
   const [showKBPicker, setShowKBPicker] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
+  const [showClearConfirm, setShowClearConfirm] = useState(false)
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -555,6 +561,26 @@ export function AIChatPanel({
         </div>
       )}
 
+      {/* Undo Banner */}
+      {recentlyDeleted && (
+        <div className="mx-3 mt-2 flex items-center gap-2 bg-amber-50 text-amber-800 text-xs rounded-lg px-3 py-2 border border-amber-200">
+          <Undo2 className="h-3.5 w-3.5 flex-shrink-0" />
+          <span className="flex-1">
+            {recentlyDeleted.messages.length} message{recentlyDeleted.messages.length !== 1 ? 's' : ''} deleted
+          </span>
+          <button
+            type="button"
+            onClick={undoDelete}
+            className="font-semibold text-amber-700 hover:text-amber-900 underline underline-offset-2"
+          >
+            Undo
+          </button>
+          <button type="button" onClick={dismissUndo} className="text-amber-500 hover:text-amber-700">
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Messages */}
       <div ref={messagesContainerRef} className="flex-1 overflow-y-auto px-3 py-3">
         {messages.length === 0 && !isLoading && (
@@ -642,6 +668,48 @@ export function AIChatPanel({
           </button>
         </div>
       </div>
+
+      {/* Clear Chat Confirmation Dialog */}
+      {showClearConfirm && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center">
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            onClick={() => setShowClearConfirm(false)}
+          />
+          <div className="relative bg-white rounded-lg shadow-xl max-w-sm w-full mx-4 p-5">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0">
+                <AlertTriangle className="h-5 w-5 text-amber-500" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-semibold text-gray-900 mb-1">Clear conversation?</h3>
+                <p className="text-xs text-gray-600">
+                  This will remove all {messages.length} message{messages.length !== 1 ? 's' : ''} from this chat.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                type="button"
+                onClick={() => setShowClearConfirm(false)}
+                className="px-3 py-1.5 border border-gray-300 rounded-md text-xs font-medium text-gray-700 bg-white hover:bg-gray-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  clearChat()
+                  setShowClearConfirm(false)
+                }}
+                className="px-3 py-1.5 rounded-md text-xs font-medium text-white bg-amber-500 hover:bg-amber-600"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 
@@ -678,9 +746,14 @@ export function AIChatPanel({
         </button>
         <button
           type="button"
-          onClick={clearChat}
-          className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-200 rounded-lg transition-colors"
+          onClick={() => messages.length > 0 && setShowClearConfirm(true)}
+          className={`p-1.5 rounded-lg transition-colors ${
+            messages.length > 0
+              ? 'text-gray-400 hover:text-gray-600 hover:bg-gray-200'
+              : 'text-gray-300 cursor-not-allowed'
+          }`}
           title="Clear chat"
+          disabled={messages.length === 0}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>

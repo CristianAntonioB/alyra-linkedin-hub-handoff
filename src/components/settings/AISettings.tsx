@@ -1,4 +1,4 @@
-import { Bot, Cpu, Key, CheckCircle2, AlertCircle, Loader2, Mic, RefreshCw, Settings as SettingsIcon } from 'lucide-react'
+import { Bot, Cpu, Key, CheckCircle2, AlertCircle, Loader2, Mic, RefreshCw, Settings as SettingsIcon, Search } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import { PROVIDERS, MODELS } from './settingsConstants'
 import type { AIProvider, VoiceProfileData } from '@/lib/types'
@@ -17,6 +17,9 @@ interface AISettingsProps {
   onApiKeyChange: (key: string) => void
   onModelChange: (model: string) => void
   onSave: () => void
+  // Web Research
+  webResearchEnabled: boolean
+  onWebResearchToggle: (enabled: boolean) => void
   // Voice Profile
   voiceData: VoiceProfileData | null
   postsAnalyzed: number
@@ -33,6 +36,7 @@ interface AISettingsProps {
 export function AISettings({
   provider, apiKey, model, isEnabled, hasExistingKey, canConfigureAI, saving, message,
   onProviderChange, onApiKeyChange, onModelChange, onSave,
+  webResearchEnabled, onWebResearchToggle,
   voiceData, postsAnalyzed, lastTrainedAt, voiceLoading, voiceError, isTraining, canTrain,
   eligiblePostCount, minPostsForAnalysis, onRetrain,
 }: AISettingsProps) {
@@ -191,6 +195,46 @@ export function AISettings({
           )}
         </button>
       </div>
+
+      {/* ─── Web Research Sub-section ─── */}
+      {provider !== 'none' && isEnabled && (
+        <div className="mt-6 pt-6 border-t border-gray-100">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 bg-blue-50 rounded-lg">
+                <Search className="h-5 w-5 text-blue-600" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900">LinkedIn Content Research</h3>
+                <p className="text-xs text-gray-500">
+                  Search the web for proven LinkedIn content patterns before each AI generation
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={webResearchEnabled}
+              onClick={() => onWebResearchToggle(!webResearchEnabled)}
+              disabled={!canConfigureAI}
+              className={cn(
+                'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors',
+                webResearchEnabled ? 'bg-blue-500' : 'bg-gray-300',
+                !canConfigureAI && 'opacity-50 cursor-not-allowed'
+              )}
+            >
+              <span className={cn(
+                'inline-block h-4 w-4 rounded-full bg-white transition-transform',
+                webResearchEnabled ? 'translate-x-6' : 'translate-x-1'
+              )} />
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-gray-400 ml-[52px]">
+            Adds ~2-4s per unique topic but significantly improves engagement optimization.
+            Requires a Tavily API key configured in the server environment. Free tier includes 1,000 searches/month.
+          </p>
+        </div>
+      )}
 
       {/* ─── Voice Profile Sub-section ─── */}
       <div id="settings-voice" className="mt-8 pt-8 border-t border-gray-100 scroll-mt-4">

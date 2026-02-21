@@ -16,16 +16,19 @@ CREATE INDEX IF NOT EXISTS idx_kb_favorites_user ON kb_favorites(user_id);
 ALTER TABLE kb_favorites ENABLE ROW LEVEL SECURITY;
 
 -- Users can only view their own favorites
+DROP POLICY IF EXISTS "Users can view own favorites" ON kb_favorites;
 CREATE POLICY "Users can view own favorites"
   ON kb_favorites FOR SELECT
   USING (auth.uid() = user_id);
 
 -- Users can only insert their own favorites
+DROP POLICY IF EXISTS "Users can insert own favorites" ON kb_favorites;
 CREATE POLICY "Users can insert own favorites"
   ON kb_favorites FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
 -- Users can only delete their own favorites
+DROP POLICY IF EXISTS "Users can delete own favorites" ON kb_favorites;
 CREATE POLICY "Users can delete own favorites"
   ON kb_favorites FOR DELETE
   USING (auth.uid() = user_id);

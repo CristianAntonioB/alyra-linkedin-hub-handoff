@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Clock } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Image } from 'lucide-react'
 import { isToday, addDays, subDays, format } from 'date-fns'
 import { StatusBadge } from '@/components/posts/StatusBadge'
 import { PillarBadge } from '@/components/posts/PillarBadge'
@@ -168,6 +168,11 @@ function DayPostCard({ post }: { post: PostWithRelations }) {
           <StatusBadge status={post.status} size="sm" />
           {post.content_pillar && (
             <PillarBadge name={post.content_pillar.name} />
+          )}
+          {post.image_path && (
+            <span title="Image attached" className="flex-shrink-0">
+              <Image className="h-3.5 w-3.5 text-sky-500" />
+            </span>
           )}
           {post.scheduled_time && (
             <span className="text-xs text-gray-400">

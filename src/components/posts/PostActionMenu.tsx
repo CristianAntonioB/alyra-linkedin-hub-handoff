@@ -6,6 +6,7 @@ import { useClickOutside } from '@/hooks/useClickOutside'
 import { statusTransitions } from '@/lib/utils'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { createPost, deletePost } from '@/hooks/usePosts'
+import { copyPostImage } from '@/services/postImages'
 import type { PostWithRelations, PostStatus } from '@/lib/types'
 
 interface PostActionMenuProps {
@@ -52,6 +53,11 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
   const handleDuplicate = async () => {
     setLoading(true)
     try {
+      let copiedImagePath: string | null = null
+      if (post.image_path && post.owner_id) {
+        copiedImagePath = await copyPostImage(post.image_path, post.owner_id)
+      }
+
       const today = new Date().toISOString().split('T')[0]
       const newPost = await createPost({
         topic: post.topic,
@@ -72,7 +78,7 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
         linkedin_post_urn: null,
         linkedin_post_content: null,
         post_failure_reason: null,
-        image_path: null,
+        image_path: copiedImagePath,
       })
       navigate(`/posts/${newPost.id}/edit`)
     } catch (err) {

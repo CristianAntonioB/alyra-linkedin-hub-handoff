@@ -1,4 +1,4 @@
-import { Calendar, AlertTriangle, CheckCircle } from 'lucide-react'
+import { Calendar, AlertTriangle, CheckCircle, Image } from 'lucide-react'
 import { PillarBadge } from '@/components/posts/PillarBadge'
 import { UserAvatar } from '@/components/common/UserAvatar'
 import { RoleBadge } from '@/components/common/RoleBadge'
@@ -43,9 +43,16 @@ export function KanbanCard({ post, onClick }: KanbanCardProps) {
           </div>
 
           {/* Topic */}
-          <h4 className="text-sm font-medium text-gray-900 group-hover:text-primary-600 transition-colors mb-2">
-            {truncate(post.topic, 60)}
-          </h4>
+          <div className="flex items-center gap-1.5 mb-2">
+            <h4 className="text-sm font-medium text-gray-900 group-hover:text-primary-600 transition-colors">
+              {truncate(post.topic, 60)}
+            </h4>
+            {post.image_path && (
+              <span title="Image attached" className="flex-shrink-0">
+                <Image className="h-3.5 w-3.5 text-sky-500" />
+              </span>
+            )}
+          </div>
 
           {/* Hook preview */}
           {post.hook && (

@@ -14,12 +14,14 @@ DROP POLICY IF EXISTS "Users can update own ai_config" ON ai_generation_config;
 DROP POLICY IF EXISTS "Users can delete own ai_config" ON ai_generation_config;
 
 -- 2. New SELECT: all authenticated users can read
+DROP POLICY IF EXISTS "Authenticated users can view ai_config" ON ai_generation_config;
 CREATE POLICY "Authenticated users can view ai_config"
   ON ai_generation_config
   FOR SELECT
   USING (auth.uid() IS NOT NULL);
 
 -- 3. New INSERT: admin/founder only
+DROP POLICY IF EXISTS "Admin/founder can insert ai_config" ON ai_generation_config;
 CREATE POLICY "Admin/founder can insert ai_config"
   ON ai_generation_config
   FOR INSERT
@@ -32,6 +34,7 @@ CREATE POLICY "Admin/founder can insert ai_config"
   );
 
 -- 4. New UPDATE: admin/founder only
+DROP POLICY IF EXISTS "Admin/founder can update ai_config" ON ai_generation_config;
 CREATE POLICY "Admin/founder can update ai_config"
   ON ai_generation_config
   FOR UPDATE
@@ -44,6 +47,7 @@ CREATE POLICY "Admin/founder can update ai_config"
   );
 
 -- 5. New DELETE: admin/founder only
+DROP POLICY IF EXISTS "Admin/founder can delete ai_config" ON ai_generation_config;
 CREATE POLICY "Admin/founder can delete ai_config"
   ON ai_generation_config
   FOR DELETE

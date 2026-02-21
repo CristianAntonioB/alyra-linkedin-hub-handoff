@@ -13,7 +13,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
-import { getPostImageUrl } from '@/services/postImages'
+import { getPostImageUrl, copyPostImage } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
@@ -407,6 +407,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     if (!profile) return
     setDuplicating(true)
     try {
+      let copiedImagePath: string | null = null
+      if (post.image_path) {
+        copiedImagePath = await copyPostImage(post.image_path, profile.id)
+      }
+
       const today = new Date().toISOString().split('T')[0]
       const newPost = await createPost({
         topic: post.topic,
@@ -433,6 +438,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         auto_schedule_enabled: false,
         linkedin_post_content: null,
         post_failure_reason: null,
+        image_path: copiedImagePath,
       })
       navigate(`/posts/${newPost.id}/edit`)
     } catch (err) {
