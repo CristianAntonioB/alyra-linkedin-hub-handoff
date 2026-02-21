@@ -1125,6 +1125,9 @@ Return ONLY the JSON object, no additional text.`
     }, corsHeaders)
 
   } catch (error) {
-    return createErrorResponse(500, error, corsHeaders)
+    // TEMPORARY: expose raw error for debugging 500s (revert after diagnosis)
+    const debugMsg = error instanceof Error ? error.message : String(error)
+    console.error('[ai-generate] Unhandled error:', debugMsg)
+    return jsonResponse(500, { success: false, error: debugMsg }, corsHeaders)
   }
 })
