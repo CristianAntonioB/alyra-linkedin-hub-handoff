@@ -1,7 +1,6 @@
 import { useAuth } from '@/hooks/useAuth'
 import { usePerformanceAlerts } from '@/hooks/usePerformanceAlerts'
 import { NotificationPanel } from './NotificationPanel'
-import { ThemeSwitcher } from './ThemeSwitcher'
 import { SearchBar } from './SearchBar'
 
 interface HeaderProps {
@@ -37,7 +36,6 @@ export function Header({ title, subtitle, actions }: HeaderProps) {
           <div className="h-4 w-px bg-gray-200/60" />
 
           <div className="flex items-center gap-1.5">
-            <ThemeSwitcher />
             <NotificationPanel />
 
             {profile?.avatar_url ? (
