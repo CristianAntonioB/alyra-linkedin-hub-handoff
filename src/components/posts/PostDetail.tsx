@@ -137,7 +137,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
   }
 
-  const handlePostToLinkedIn = async () => {
+  const handlePostToLinkedIn = async (forcePublishNow = false) => {
     if (!profile) return
     if (!canTransitionTo(post.status, 'Scheduled')) {
       setStatusError(`Cannot schedule a post in "${post.status}" status.`)
@@ -169,7 +169,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       // Update status to Scheduled (with history logging)
       await updatePostStatus({ postId: post.id, currentStatus: post.status, newStatus: 'Scheduled', userId: profile.id, ...optimisticCallbacks })
 
-      if (isImmediatePost) {
+      if (isImmediatePost || forcePublishNow) {
         // Publish immediately
         const result = await publishPostNow(post.id)
         if (!result.success) {
@@ -734,22 +734,43 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           {/* Schedule/Post Actions */}
           {displayStatus === 'Approved' && (
             <div className="space-y-3">
-              {/* Primary: Post to LinkedIn Button */}
-              {canPublishToLinkedIn && (isImmediatePost ? canPublishLinkedIn : canScheduleLinkedIn) && (
+              {/* Schedule LinkedIn Post — for future-dated posts */}
+              {canPublishToLinkedIn && canScheduleLinkedIn && !isImmediatePost && (
                 <button
-                  onClick={handlePostToLinkedIn}
+                  onClick={() => handlePostToLinkedIn()}
+                  disabled={loading || isPublishing}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-50 transition-colors"
+                >
+                  {isPublishing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Scheduling LinkedIn post...
+                    </>
+                  ) : (
+                    <>
+                      <Linkedin className="h-4 w-4" />
+                      Schedule LinkedIn Post
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Publish Now — always publishes immediately */}
+              {canPublishToLinkedIn && canPublishLinkedIn && (
+                <button
+                  onClick={() => handlePostToLinkedIn(true)}
                   disabled={loading || isPublishing}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] disabled:opacity-50 transition-colors"
                 >
                   {isPublishing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      {isImmediatePost ? 'Publishing to LinkedIn...' : 'Scheduling LinkedIn post...'}
+                      Publishing to LinkedIn...
                     </>
                   ) : (
                     <>
                       <Linkedin className="h-4 w-4" />
-                      {isImmediatePost ? 'Post to LinkedIn Now' : 'Schedule LinkedIn Post'}
+                      Post to LinkedIn Now
                     </>
                   )}
                 </button>
