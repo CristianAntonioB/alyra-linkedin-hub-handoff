@@ -150,6 +150,14 @@ export async function createLinkedInPost(
   // text on LinkedIn (same approach used by Typegrow, AuthoredUp, etc.).
   const commentary = escapeLittleText(text)
 
+  // Validate post-escape length against LinkedIn's 3000 char limit
+  const LINKEDIN_MAX_COMMENTARY = 3000
+  if (commentary.length > LINKEDIN_MAX_COMMENTARY) {
+    throw new Error(
+      `Post content is ${commentary.length} characters after formatting, which exceeds LinkedIn's ${LINKEDIN_MAX_COMMENTARY} character limit. Please shorten your post by at least ${commentary.length - LINKEDIN_MAX_COMMENTARY} characters.`
+    )
+  }
+
   // Diagnostic logging — content pipeline verification
   const textBytes = new TextEncoder().encode(commentary).length
   console.log(`[LinkedIn Publish] commentary: ${commentary.length} chars, ${textBytes} bytes`)

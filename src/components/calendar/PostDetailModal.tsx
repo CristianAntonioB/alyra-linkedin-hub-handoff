@@ -13,6 +13,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { deletePost, updatePost } from '@/hooks/usePosts'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule } from '@/services/linkedin'
+import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { formatDate, formatTime, canTransitionTo } from '@/lib/utils'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations } from '@/lib/types'
@@ -139,7 +140,18 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
 
     try {
       // Compose and save linkedin_post_content
-      const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+      const linkedInContent = composeLinkedInContent(post.hook, post.content_body)
+
+      // Validate character count before any status transitions
+      const charCount = calculateLinkedInCharCount(linkedInContent)
+      if (charCount > LINKEDIN_MAX_CHARS) {
+        setPublishError(
+          `Post is ${charCount.toLocaleString()} characters (limit: ${LINKEDIN_MAX_CHARS.toLocaleString()}). Please shorten it by ${(charCount - LINKEDIN_MAX_CHARS).toLocaleString()} characters.`
+        )
+        setIsPublishing(false)
+        return
+      }
+
       await updatePost(post.id, { linkedin_post_content: linkedInContent } as Parameters<typeof updatePost>[1])
 
       // Update status to Scheduled (with history logging)

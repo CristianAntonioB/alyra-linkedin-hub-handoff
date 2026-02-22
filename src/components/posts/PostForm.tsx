@@ -13,6 +13,7 @@ import { ConfirmLinkedInDialog } from '@/components/common/ConfirmLinkedInDialog
 import { ScrollTimePicker } from '@/components/common/ScrollTimePicker'
 import { linkChatSessionToPost } from '@/hooks/useAIChat'
 import { publishPostNow, enableAutoSchedule } from '@/services/linkedin'
+import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin } from 'lucide-react'
 import { cn, cardBase, formatDate, formatTime } from '@/lib/utils'
@@ -364,7 +365,19 @@ export function PostForm({ post, mode }: PostFormProps) {
         }
 
         // Compose and save linkedin_post_content
-        const linkedInContent = [formData.hook, formData.content_body].filter(Boolean).join('\n\n')
+        const linkedInContent = composeLinkedInContent(formData.hook, formData.content_body)
+
+        // Validate character count before any status transitions
+        const charCount = calculateLinkedInCharCount(linkedInContent)
+        if (charCount > LINKEDIN_MAX_CHARS) {
+          setPublishError(
+            `Post is ${charCount.toLocaleString()} characters (limit: ${LINKEDIN_MAX_CHARS.toLocaleString()}). Please shorten it by ${(charCount - LINKEDIN_MAX_CHARS).toLocaleString()} characters before publishing.`
+          )
+          setIsPublishing(false)
+          setSaving(false)
+          return
+        }
+
         await updatePost(postId, { linkedin_post_content: linkedInContent } as Parameters<typeof updatePost>[1])
 
         if (linkedInMode === 'publish_now') {

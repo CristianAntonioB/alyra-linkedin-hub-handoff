@@ -38,24 +38,10 @@ interface RichTextEditorProps {
   expandable?: boolean
 }
 
-const LINKEDIN_MAX_CHARS = 3000
+import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
+
 const ORANGE_THRESHOLD = 2800
 const RED_THRESHOLD = 2950
-
-// Calculate LinkedIn-aware character count (emojis count as 2)
-function calculateLinkedInCharCount(text: string): number {
-  let count = 0
-  for (const char of text) {
-    // Check if character is an emoji (uses more than one code unit or is in emoji ranges)
-    const codePoint = char.codePointAt(0) || 0
-    const isEmoji =
-      codePoint > 0x1f000 || // Emoji ranges
-      (codePoint >= 0x2600 && codePoint <= 0x27bf) || // Misc symbols
-      (codePoint >= 0x1f300 && codePoint <= 0x1f9ff) // Extended emojis
-    count += isEmoji ? 2 : 1
-  }
-  return count
-}
 
 export function RichTextEditor({
   value,

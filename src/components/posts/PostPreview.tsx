@@ -11,6 +11,7 @@
 import { useState, useMemo } from 'react'
 import { Monitor, Smartphone, Hash, AlertTriangle, CheckCircle } from 'lucide-react'
 import { useHashtagAnalysis } from '@/hooks/useHashtags'
+import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
 
 interface PostPreviewProps {
   content: string
@@ -21,22 +22,6 @@ interface PostPreviewProps {
   authorAvatar?: string
   imageUrl?: string
   maxLength?: number
-}
-
-const LINKEDIN_MAX_CHARS = 3000
-
-// Calculate LinkedIn-aware character count (emojis count as 2)
-function calculateLinkedInCharCount(text: string): number {
-  let count = 0
-  for (const char of text) {
-    const codePoint = char.codePointAt(0) || 0
-    const isEmoji =
-      codePoint > 0x1f000 ||
-      (codePoint >= 0x2600 && codePoint <= 0x27bf) ||
-      (codePoint >= 0x1f300 && codePoint <= 0x1f9ff)
-    count += isEmoji ? 2 : 1
-  }
-  return count
 }
 
 // Convert markdown-like formatting to HTML for preview

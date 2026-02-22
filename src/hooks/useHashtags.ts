@@ -201,7 +201,7 @@ export function appendHashtagsToContent(
 ): string {
   const formatted = newHashtags
     .map(tag => tag.startsWith('#') ? tag : `#${tag}`)
-    .join(' ')
+    .join('\n')
 
   if (!formatted) return existingContent
 
@@ -213,7 +213,7 @@ export function appendHashtagsToContent(
   const endsWithHashtags = lastNonEmptyLine ? /^#\S/.test(lastNonEmptyLine.trim()) : false
 
   if (endsWithHashtags) {
-    return `${trimmed} ${formatted}`
+    return `${trimmed}\n${formatted}`
   }
   return `${trimmed}\n\n${formatted}`
 }

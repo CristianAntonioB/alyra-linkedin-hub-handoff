@@ -13,6 +13,7 @@ import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
+import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { getPostImageUrl, copyPostImage } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
@@ -150,7 +151,19 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
     try {
       // Compose LinkedIn content from hook + body and save before publishing
-      const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+      const linkedInContent = composeLinkedInContent(post.hook, post.content_body)
+
+      // Validate character count before any status transitions
+      const charCount = calculateLinkedInCharCount(linkedInContent)
+      if (charCount > LINKEDIN_MAX_CHARS) {
+        setPublishError(
+          `Post is ${charCount.toLocaleString()} characters (limit: ${LINKEDIN_MAX_CHARS.toLocaleString()}). Please shorten it by ${(charCount - LINKEDIN_MAX_CHARS).toLocaleString()} characters before publishing.`
+        )
+        setLoading(false)
+        setIsPublishing(false)
+        return
+      }
+
       await updatePost(post.id, { linkedin_post_content: linkedInContent })
 
       // Update status to Scheduled (with history logging)
@@ -260,7 +273,19 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     try {
       // Save linkedin_post_content before scheduling (same as handlePostToLinkedIn); clear stale failure reason
       if (canPublishToLinkedIn) {
-        const linkedInContent = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+        const linkedInContent = composeLinkedInContent(post.hook, post.content_body)
+
+        // Validate character count before any status transitions
+        const charCount = calculateLinkedInCharCount(linkedInContent)
+        if (charCount > LINKEDIN_MAX_CHARS) {
+          setPublishError(
+            `Post is ${charCount.toLocaleString()} characters (limit: ${LINKEDIN_MAX_CHARS.toLocaleString()}). Please shorten it by ${(charCount - LINKEDIN_MAX_CHARS).toLocaleString()} characters before publishing.`
+          )
+          setLoading(false)
+          setIsPublishing(false)
+          return
+        }
+
         await updatePost(post.id, { linkedin_post_content: linkedInContent, post_failure_reason: null })
       }
 
