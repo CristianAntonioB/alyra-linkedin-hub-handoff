@@ -29,6 +29,7 @@ import {
 } from '@/hooks/useHashtags'
 import { useContentQuality } from '@/hooks/useContentQuality'
 import { useAIChat } from '@/hooks/useAIChat'
+import { useAuth } from '@/hooks/useAuth'
 import type { CTAType, PostFramework, HookTemplate, KnowledgeBaseItem } from '@/lib/types'
 
 interface PostContentEditorProps {
@@ -82,6 +83,7 @@ export function PostContentEditor({
   uploadingImage,
   onKBItemsChange,
 }: PostContentEditorProps) {
+  const { canUseAIGeneration } = useAuth()
   const [mode, setMode] = useState<'edit' | 'preview'>('edit')
   const [showHashtagPanel, setShowHashtagPanel] = useState(false)
   const [showQualityPanel, setShowQualityPanel] = useState(false)
@@ -173,27 +175,29 @@ export function PostContentEditor({
 
         {/* Panel Toggles */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setShowAIPanel(!showAIPanel)
-              if (!showAIPanel) {
-                setShowQualityPanel(false)
-                setShowHashtagPanel(false)
-              }
-            }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
-              showAIPanel
-                ? 'bg-gray-900 text-white shadow-sm'
-                : 'bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
-            }`}
-          >
-            <Sparkles className="h-4 w-4" />
-            AI Chat
-            {!showAIPanel && aiChat.messages.length > 0 && (
-              <span className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-            )}
-          </button>
+          {canUseAIGeneration && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowAIPanel(!showAIPanel)
+                if (!showAIPanel) {
+                  setShowQualityPanel(false)
+                  setShowHashtagPanel(false)
+                }
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all duration-150 ${
+                showAIPanel
+                  ? 'bg-gray-900 text-white shadow-sm'
+                  : 'bg-transparent text-gray-500 hover:bg-gray-50 hover:text-gray-700'
+              }`}
+            >
+              <Sparkles className="h-4 w-4" />
+              AI Chat
+              {!showAIPanel && aiChat.messages.length > 0 && (
+                <span className="ml-1 w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -452,7 +456,7 @@ export function PostContentEditor({
               </div>
 
               {/* AI-Powered Suggestions */}
-              {isAIAvailable && (
+              {isAIAvailable && canUseAIGeneration && (
                 <div className="mt-4 pt-4 border-t border-gray-100">
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-xs text-gray-500 flex items-center gap-1">

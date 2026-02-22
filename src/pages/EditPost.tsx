@@ -1,12 +1,21 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostForm } from '@/components/posts/PostForm'
+import { PermissionGate } from '@/components/common/PermissionGate'
+import { useAuth } from '@/hooks/useAuth'
 import { usePost } from '@/hooks/usePosts'
 
 export function EditPost() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { canEditPost } = useAuth()
   const { post, loading, error } = usePost(id)
+
+  if (!canEditPost) {
+    return (
+      <PermissionGate allowed={false} fallbackMessage="You do not have permission to edit posts." />
+    )
+  }
 
   if (loading) {
     return (

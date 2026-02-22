@@ -33,6 +33,7 @@ import {
 } from 'lucide-react'
 import { extractApplicableContent, type ExpectedContentFormat } from '@/services/ai/chatService'
 import { useAIConfig } from '@/hooks/useAI'
+import { useAuth } from '@/hooks/useAuth'
 import { useKnowledgeBase } from '@/hooks/useKnowledgeBase'
 import { KBItemPicker } from './KBItemPicker'
 import type { UseAIChatReturn } from '@/hooks/useAIChat'
@@ -420,6 +421,7 @@ export function AIChatPanel({
   chatState,
 }: AIChatPanelProps) {
   const { isConfigured, loading: configLoading } = useAIConfig()
+  const { canUseAIGeneration } = useAuth()
   const { items: kbItems, loading: kbLoading } = useKnowledgeBase()
   const {
     messages,
@@ -537,6 +539,21 @@ export function AIChatPanel({
     qualityIssues,
     qualityOverall,
   }), [topic, pillarName, postTypeName, ctaType, existingHook, existingContent, frameworkName, frameworkStructure, qualityIssues, qualityOverall])
+
+  // Permission check — user lacks AI generation permission
+  if (!canUseAIGeneration) {
+    return (
+      <div className="bg-gray-50 rounded-xl p-4">
+        <div className="flex items-center gap-2 mb-2">
+          <Sparkles className="h-4 w-4 text-gray-400" />
+          <h4 className="text-sm font-medium text-gray-900">AI Chat</h4>
+        </div>
+        <p className="text-xs text-gray-500">
+          Your role does not include AI generation permissions. Contact an admin to enable this feature.
+        </p>
+      </div>
+    )
+  }
 
   // Not configured state
   if (!configLoading && !isConfigured) {

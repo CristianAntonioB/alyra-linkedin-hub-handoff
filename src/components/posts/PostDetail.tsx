@@ -27,7 +27,7 @@ interface PostDetailProps {
 
 export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const navigate = useNavigate()
-  const { profile, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn, canManagePublishingStatus } = useAuth()
+  const { profile, canCreatePost, canApprovePost, canEditPost, canMoveToReview, canDeletePost, canPublishLinkedIn, canScheduleLinkedIn, canManagePublishingStatus } = useAuth()
   const { isTeamConnected, isTeamExpired, isOAuthReady } = useLinkedInConnection()
   // Optimistic status overlay — shows the new status instantly before server confirms
   const [optimisticStatus, setOptimisticStatus] = useState<PostStatus | null>(null)
@@ -59,6 +59,13 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     ? toUTCDate(post.post_date, post.scheduled_time, post.timezone || 'America/New_York')
     : new Date()
   const isImmediatePost = scheduledDateTimeUTC <= new Date(Date.now() + 1 * 60 * 1000)
+
+  // 3-state schedule status for the banner: future → pending (grace period) → overdue
+  const OVERDUE_GRACE_MS = 5 * 60 * 1000 // 5 minutes
+  const scheduleStatus: 'future' | 'pending' | 'overdue' =
+    scheduledDateTimeUTC > new Date() ? 'future'
+    : (Date.now() - scheduledDateTimeUTC.getTime()) < OVERDUE_GRACE_MS ? 'pending'
+    : 'overdue'
 
   // Clear optimistic overlay when actual post data refreshes
   useEffect(() => {
@@ -605,7 +612,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       {/* Actions & History - Right Column */}
       <div className="space-y-6">
         {/* Publish Failure Reason (persisted) — hidden when the overdue indicator already shows it inline */}
-        {post.post_failure_reason && !(displayStatus === 'Scheduled' && post.auto_schedule_enabled && !post.linkedin_post_urn && isImmediatePost) && (
+        {post.post_failure_reason && !(displayStatus === 'Scheduled' && post.auto_schedule_enabled && !post.linkedin_post_urn && scheduleStatus === 'overdue') && (
           <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
             <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-red-700">
@@ -902,25 +909,35 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             <div className="space-y-3">
               {/* Auto-schedule indicator */}
               {post.auto_schedule_enabled && !post.linkedin_post_urn && (
-                <div className={`flex items-start gap-2 p-3 rounded-lg ${isImmediatePost ? 'bg-amber-50 border border-amber-200' : 'bg-blue-50 border border-blue-200'}`}>
-                  {isImmediatePost ? (
+                <div className={`flex items-start gap-2 p-3 rounded-lg ${
+                  scheduleStatus === 'overdue' ? 'bg-amber-50 border border-amber-200' : 'bg-blue-50 border border-blue-200'
+                }`}>
+                  {scheduleStatus === 'overdue' ? (
                     <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  ) : scheduleStatus === 'pending' ? (
+                    <Loader2 className="h-4 w-4 text-[#0a66c2] flex-shrink-0 mt-0.5 animate-spin" />
                   ) : (
                     <Linkedin className="h-4 w-4 text-[#0a66c2] flex-shrink-0 mt-0.5" />
                   )}
-                  <div className={`text-sm ${isImmediatePost ? 'text-amber-700' : 'text-blue-700'}`}>
+                  <div className={`text-sm ${scheduleStatus === 'overdue' ? 'text-amber-700' : 'text-blue-700'}`}>
                     <p className="font-medium">
-                      {isImmediatePost ? 'Overdue — not yet auto-published' : 'Scheduled for LinkedIn'}
+                      {scheduleStatus === 'overdue'
+                        ? 'Overdue — not yet auto-published'
+                        : scheduleStatus === 'pending'
+                        ? 'Publishing to LinkedIn...'
+                        : 'Scheduled for LinkedIn'}
                     </p>
                     <p className="mt-0.5">
-                      {isImmediatePost
+                      {scheduleStatus === 'overdue'
                         ? `Was scheduled for ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}. You can publish it manually below.`
+                        : scheduleStatus === 'pending'
+                        ? `Scheduled for ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}. This usually takes a moment.`
                         : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}`}
                     </p>
-                    {isImmediatePost && post.post_failure_reason && (
+                    {scheduleStatus === 'overdue' && post.post_failure_reason && (
                       <p className="mt-1 text-red-700 font-medium">Last error: {post.post_failure_reason}</p>
                     )}
-                    {isImmediatePost && !post.post_failure_reason && (
+                    {scheduleStatus === 'overdue' && !post.post_failure_reason && (
                       <p className="mt-1 text-amber-600 text-xs">No publish attempt was recorded — verify the scheduled-publisher cron job is active in your Supabase dashboard.</p>
                     )}
                   </div>
@@ -1049,14 +1066,16 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           )}
 
           {/* Duplicate Button */}
-          <button
-            onClick={handleDuplicate}
-            disabled={duplicating}
-            className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-          >
-            <Copy className="h-4 w-4" />
-            {duplicating ? 'Duplicating...' : 'Duplicate Post'}
-          </button>
+          {canCreatePost && (
+            <button
+              onClick={handleDuplicate}
+              disabled={duplicating}
+              className="mt-2 w-full inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+            >
+              <Copy className="h-4 w-4" />
+              {duplicating ? 'Duplicating...' : 'Duplicate Post'}
+            </button>
+          )}
 
           {/* Delete Button */}
           {canDeletePost && (
