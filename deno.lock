@@ -28,6 +28,8 @@
         "npm:eslint-plugin-react-refresh@~0.4.11",
         "npm:eslint@^8.57.0",
         "npm:lucide-react@0.441",
+        "npm:mammoth@^1.11.0",
+        "npm:pdfjs-dist@^5.4.624",
         "npm:postcss@^8.4.45",
         "npm:react-dom@^18.3.1",
         "npm:react-easy-crop@^5.5.6",

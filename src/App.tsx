@@ -17,7 +17,7 @@ const NextSevenDays = lazy(() =>
   import('@/pages/NextSevenDays').then((module) => ({ default: module.NextSevenDays }))
 )
 const PostDetailPage = lazy(() =>
-  import('@/pages/PostDetailPage').then((module) => ({ default: module.PostDetailPage }))
+  import('@/pages/PostDetail').then((module) => ({ default: module.PostDetailPage }))
 )
 const CreatePost = lazy(() =>
   import('@/pages/CreatePost').then((module) => ({ default: module.CreatePost }))
@@ -35,7 +35,6 @@ const LinkedInCallback = lazy(() =>
   import('@/pages/LinkedInCallback').then((module) => ({ default: module.LinkedInCallback }))
 )
 
-// Phase 5 pages
 const Leads = lazy(() =>
   import('@/pages/Leads').then((module) => ({ default: module.Leads }))
 )
@@ -52,22 +51,18 @@ const KnowledgeBase = lazy(() =>
   import('@/pages/KnowledgeBase').then((module) => ({ default: module.KnowledgeBase }))
 )
 
-// Phase 7 pages
 const AuditLog = lazy(() =>
   import('@/pages/AuditLog').then((module) => ({ default: module.AuditLog }))
 )
 
-// Phase 8 pages
 const Settings = lazy(() =>
   import('@/pages/Settings').then((module) => ({ default: module.Settings }))
 )
 
-// Phase 15 pages
 const NotFound = lazy(() =>
   import('@/pages/NotFound').then((module) => ({ default: module.NotFound }))
 )
 
-// Phase 37 pages
 const Onboarding = lazy(() =>
   import('@/pages/Onboarding').then((module) => ({ default: module.Onboarding }))
 )

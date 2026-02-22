@@ -8,7 +8,7 @@ import { PostPreviewPopover } from './PostPreviewPopover'
 import { HoverTooltip } from '@/components/common/HoverTooltip'
 import { formatDateSmart, truncate, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
-import type { ColumnVisibility } from '@/lib/columnVisibility'
+import type { ColumnVisibility } from '@/lib/tableColumnVisibility'
 
 type SortField = 'post_date' | 'topic' | 'status' | 'owner'
 type SortDirection = 'asc' | 'desc'

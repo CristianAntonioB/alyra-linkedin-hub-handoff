@@ -3,7 +3,7 @@ import { Camera, Loader2, X, ZoomIn, ZoomOut } from 'lucide-react'
 import Cropper, { type Point, type Area } from 'react-easy-crop'
 import { supabase } from '@/lib/supabase'
 import { cn } from '@/lib/utils'
-import { getCroppedImg } from './cropImage'
+import { getCroppedImg } from '@/lib/cropImage'
 
 interface AvatarUploadProps {
   userId: string

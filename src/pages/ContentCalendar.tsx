@@ -4,8 +4,8 @@ import { Plus, Filter, Search, X, SlidersHorizontal } from 'lucide-react'
 import { format, parseISO } from 'date-fns'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { PostTable } from '@/components/posts/PostTable'
-import { loadColumnVisibility, saveColumnVisibility } from '@/lib/columnVisibility'
-import type { ColumnKey, ColumnVisibility } from '@/lib/columnVisibility'
+import { loadColumnVisibility, saveColumnVisibility } from '@/lib/tableColumnVisibility'
+import type { ColumnKey, ColumnVisibility } from '@/lib/tableColumnVisibility'
 import {
   CalendarViewToggle,
   MonthCalendarView,
