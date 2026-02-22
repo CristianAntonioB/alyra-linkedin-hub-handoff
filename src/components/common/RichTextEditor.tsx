@@ -36,6 +36,8 @@ interface RichTextEditorProps {
   label?: string
   showLabel?: boolean
   expandable?: boolean
+  /** Chars consumed by other fields (for combined LinkedIn limit display) */
+  externalCharCount?: number
 }
 
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
@@ -55,6 +57,7 @@ export function RichTextEditor({
   label,
   showLabel = true,
   expandable = false,
+  externalCharCount = 0,
 }: RichTextEditorProps) {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false)
   const [isExpanded, setIsExpanded] = useState(false)
@@ -83,12 +86,15 @@ export function RichTextEditor({
 
   // Calculate character count with LinkedIn emoji rules
   const charCount = calculateLinkedInCharCount(value)
-  const isOverLimit = charCount > maxLength
+  // Combined total includes other fields + 2 for "\n\n" separator when both have content
+  const separatorChars = (externalCharCount > 0 && charCount > 0) ? 2 : 0
+  const combinedCount = charCount + externalCharCount + separatorChars
+  const isOverLimit = combinedCount > maxLength
 
   // Get character count color based on thresholds
   const getCharCountColor = () => {
-    if (charCount > RED_THRESHOLD || isOverLimit) return 'text-red-600'
-    if (charCount > ORANGE_THRESHOLD) return 'text-orange-500'
+    if (combinedCount > RED_THRESHOLD || isOverLimit) return 'text-red-600'
+    if (combinedCount > ORANGE_THRESHOLD) return 'text-orange-500'
     return 'text-gray-400'
   }
 
@@ -349,7 +355,7 @@ export function RichTextEditor({
 
         {/* Character count */}
         <div className={`text-[11px] px-2 font-medium tabular-nums ${getCharCountColor()}`}>
-          {charCount.toLocaleString()} / {maxLength.toLocaleString()}
+          {combinedCount.toLocaleString()} / {maxLength.toLocaleString()}
         </div>
       </div>
 
@@ -379,7 +385,7 @@ export function RichTextEditor({
       )}
 
       {/* Emoji note */}
-      {charCount > 0 && (
+      {combinedCount > 0 && (
         <p className="text-xs text-gray-400">
           Note: Emojis count as 2 characters on LinkedIn
         </p>
@@ -459,7 +465,7 @@ export function RichTextEditor({
               </div>
               <div className="flex-1" />
               <div className={`text-[11px] px-2 font-medium tabular-nums ${getCharCountColor()}`}>
-                {charCount.toLocaleString()} / {maxLength.toLocaleString()}
+                {combinedCount.toLocaleString()} / {maxLength.toLocaleString()}
               </div>
             </div>
 

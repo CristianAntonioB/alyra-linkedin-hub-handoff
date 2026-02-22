@@ -231,6 +231,18 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     setPublishError(null)
     setPublishWarning(null)
     try {
+      // Re-compose and re-save linkedin_post_content from source of truth
+      const linkedInContent = composeLinkedInContent(post.hook, post.content_body)
+      const charCount = calculateLinkedInCharCount(linkedInContent)
+      if (charCount > LINKEDIN_MAX_CHARS) {
+        setPublishError(
+          `Post is ${charCount.toLocaleString()} characters (limit: ${LINKEDIN_MAX_CHARS.toLocaleString()}). Please shorten it by ${(charCount - LINKEDIN_MAX_CHARS).toLocaleString()} characters before publishing.`
+        )
+        setIsPublishing(false)
+        return
+      }
+      await updatePost(post.id, { linkedin_post_content: linkedInContent })
+
       const result = await publishPostNow(post.id)
       if (!result.success) {
         setPublishError(result.error || 'Failed to publish to LinkedIn')

@@ -14,6 +14,7 @@
 import { useState, useEffect } from 'react'
 import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type, ImageIcon, X, Loader2 } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
+import { calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
 import { PostPreview } from '@/components/posts/PostPreview'
 import { ContentQualityPanel } from '@/components/posts/ContentQualityPanel'
 import { AIChatPanel } from '@/components/posts/AIChatPanel'
@@ -286,6 +287,7 @@ export function PostContentEditor({
                   disabled={disabled}
                   rows={2}
                   placeholder="The attention-grabbing first line of your post..."
+                  externalCharCount={calculateLinkedInCharCount(content)}
                 />
               </div>
 
@@ -298,6 +300,7 @@ export function PostContentEditor({
                 rows={10}
                 placeholder="Write the full content of your LinkedIn post here..."
                 expandable
+                externalCharCount={calculateLinkedInCharCount(hook)}
               />
 
               {/* Image Upload */}

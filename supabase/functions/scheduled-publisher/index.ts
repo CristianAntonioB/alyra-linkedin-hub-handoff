@@ -32,6 +32,8 @@ interface ScheduledPost {
   owner_id: string
   status: string
   linkedin_post_content: string | null
+  hook: string | null
+  content_body: string | null
   post_date: string
   scheduled_time: string | null
   timezone: string | null
@@ -237,7 +239,22 @@ async function publishPost(
   connection: LinkedInConnectionRow,
   supabaseAdmin: SupabaseEdgeClient
 ): Promise<PublishResult> {
-  if (!post.linkedin_post_content) {
+  // Defensive re-composition: if hook/content_body are available, re-compose
+  // to ensure linkedin_post_content matches the current source of truth
+  let contentToPublish = post.linkedin_post_content
+  if (post.hook || post.content_body) {
+    const recomposed = [post.hook, post.content_body].filter(Boolean).join('\n\n')
+    if (recomposed && recomposed !== contentToPublish) {
+      console.warn(`[publishPost] linkedin_post_content mismatch for post ${post.id}. Stored: ${contentToPublish?.length ?? 0} chars, Recomposed: ${recomposed.length} chars. Using recomposed.`)
+      contentToPublish = recomposed
+      await supabaseAdmin
+        .from('posts')
+        .update({ linkedin_post_content: recomposed })
+        .eq('id', post.id)
+    }
+  }
+
+  if (!contentToPublish) {
     return {
       postId: post.id,
       success: false,
@@ -256,7 +273,7 @@ async function publishPost(
     const linkedInUrn = await createLinkedInPost(
       connection.access_token,
       connection.linkedin_member_id,
-      post.linkedin_post_content,
+      contentToPublish,
       imageResult.imageUrn
     )
 
@@ -374,7 +391,7 @@ serve(async (req) => {
     // Find all posts ready to publish
     const { data: scheduledPosts, error: postsError } = await supabaseAdmin
       .from('posts')
-      .select('id, owner_id, status, linkedin_post_content, post_date, scheduled_time, timezone, image_path')
+      .select('id, owner_id, status, linkedin_post_content, hook, content_body, post_date, scheduled_time, timezone, image_path')
       .eq('status', 'Scheduled')
       .eq('auto_schedule_enabled', true)
       .not('linkedin_post_content', 'is', null)

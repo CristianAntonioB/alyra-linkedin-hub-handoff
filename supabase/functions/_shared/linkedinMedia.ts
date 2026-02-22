@@ -159,11 +159,15 @@ export async function createLinkedInPost(
   }
 
   // Diagnostic logging — content pipeline verification
-  const textBytes = new TextEncoder().encode(commentary).length
-  console.log(`[LinkedIn Publish] commentary: ${commentary.length} chars, ${textBytes} bytes`)
-  console.log(`[LinkedIn Publish] first 200 chars: ${commentary.slice(0, 200)}`)
-  if (commentary.length > 200) {
-    console.log(`[LinkedIn Publish] last 200 chars: ${commentary.slice(-200)}`)
+  const preEscapeLen = text.length
+  const preEscapeBytes = new TextEncoder().encode(text).length
+  const postEscapeLen = commentary.length
+  const postEscapeBytes = new TextEncoder().encode(commentary).length
+  console.log(`[LinkedIn Publish] pre-escape: ${preEscapeLen} chars / ${preEscapeBytes} bytes`)
+  console.log(`[LinkedIn Publish] post-escape: ${postEscapeLen} chars / ${postEscapeBytes} bytes`)
+  console.log(`[LinkedIn Publish] first 500 chars: ${commentary.slice(0, 500)}`)
+  if (commentary.length > 500) {
+    console.log(`[LinkedIn Publish] last 500 chars: ${commentary.slice(-500)}`)
   }
   console.log(`[LinkedIn Publish] imageUrn: ${imageUrn ?? 'none'}`)
 
