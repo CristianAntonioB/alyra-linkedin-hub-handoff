@@ -27,18 +27,18 @@ interface NavItem {
 }
 
 const planAndCreate: NavItem[] = [
-  { name: 'Dashboard',        href: '/',               icon: Home,     color: 'from-primary-500 to-primary-700' },
-  { name: 'Content Calendar', href: '/calendar',       icon: Calendar, color: 'from-violet-500 to-purple-700' },
-  { name: 'Next 7 Days',      href: '/next-7-days',    icon: Clock,    color: 'from-amber-400 to-orange-600' },
-  { name: 'Content Tools',    href: '/content-tools',  icon: Puzzle,   color: 'from-fuchsia-400 to-purple-600' },
-  { name: 'Knowledge Base',   href: '/knowledge-base', icon: BookOpen, color: 'from-teal-400 to-teal-700' },
+  { name: 'Dashboard', href: '/', icon: Home, color: 'from-primary-500 to-primary-700' },
+  { name: 'Content Calendar', href: '/calendar', icon: Calendar, color: 'from-violet-500 to-purple-700' },
+  { name: 'Next 7 Days', href: '/next-7-days', icon: Clock, color: 'from-amber-400 to-orange-600' },
+  { name: 'Content Tools', href: '/content-tools', icon: Puzzle, color: 'from-fuchsia-400 to-purple-600' },
+  { name: 'Knowledge Base', href: '/knowledge-base', icon: BookOpen, color: 'from-teal-400 to-teal-700' },
 ]
 
 const growAndMeasure: NavItem[] = [
   { name: 'Growth Loop', href: '/growth-loop', icon: RefreshCw, color: 'from-emerald-400 to-green-600' },
-  { name: 'Analytics',   href: '/analytics',   icon: BarChart3,  color: 'from-cyan-400 to-blue-600' },
-  { name: 'Leads',       href: '/leads',       icon: Users,      color: 'from-rose-400 to-pink-600' },
-  { name: 'Repurpose',   href: '/repurpose',   icon: Archive,    color: 'from-indigo-400 to-indigo-700' },
+  { name: 'Analytics', href: '/analytics', icon: BarChart3, color: 'from-cyan-400 to-blue-600' },
+  { name: 'Leads', href: '/leads', icon: Users, color: 'from-rose-400 to-pink-600' },
+  { name: 'Repurpose', href: '/repurpose', icon: Archive, color: 'from-indigo-400 to-indigo-700' },
 ]
 
 function NavItemLink({ item }: { item: NavItem }) {
@@ -48,7 +48,7 @@ function NavItemLink({ item }: { item: NavItem }) {
       end={item.href === '/'}
       className={({ isActive }) =>
         cn(
-          'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+          'relative group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
           isActive
             ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
             : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
@@ -57,6 +57,9 @@ function NavItemLink({ item }: { item: NavItem }) {
     >
       {({ isActive }) => (
         <>
+          {isActive && (
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-brand rounded-r-sm" />
+          )}
           <div
             className={cn(
               'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br shadow-sm transition-all duration-200',
@@ -123,7 +126,7 @@ export function Sidebar() {
                   to="/audit"
                   className={({ isActive }) =>
                     cn(
-                      'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+                      'relative group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
                       isActive
                         ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
                         : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
@@ -132,6 +135,9 @@ export function Sidebar() {
                 >
                   {({ isActive }) => (
                     <>
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-brand rounded-r-sm" />
+                      )}
                       <div
                         className={cn(
                           'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-gray-500 to-gray-700 shadow-sm transition-all duration-200',
@@ -153,7 +159,7 @@ export function Sidebar() {
                   to="/settings"
                   className={({ isActive }) =>
                     cn(
-                      'group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+                      'relative group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
                       isActive
                         ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
                         : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
@@ -162,6 +168,9 @@ export function Sidebar() {
                 >
                   {({ isActive }) => (
                     <>
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-brand rounded-r-sm" />
+                      )}
                       <div
                         className={cn(
                           'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-slate-400 to-slate-600 shadow-sm transition-all duration-200',

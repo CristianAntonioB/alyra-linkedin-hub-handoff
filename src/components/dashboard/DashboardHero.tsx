@@ -209,11 +209,11 @@ export function DashboardHero({
             <span>{format(new Date(), 'EEEE')}</span>
             <span className="text-white/70">·</span>
             {todaysPosts.length === 0 ? (
-              <span className="text-white/70">No posts</span>
+              <span className="text-white/70 font-serif">No posts</span>
             ) : (
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-1.5 font-serif">
                 {todaysPosts.length} post{todaysPosts.length > 1 ? 's' : ''}
-                <span className="flex gap-0.5">
+                <span className="flex gap-0.5 font-sans">
                   {todaysPosts.slice(0, 3).map((p) => (
                     <StatusBadge key={p.id} status={p.status} size="sm" variant="dark" />
                   ))}
@@ -238,7 +238,7 @@ export function DashboardHero({
             <div className="h-2 w-2 rounded-full bg-amber-300" />
             <span>Review</span>
             <span className={cn(
-              'inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold',
+              'inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold font-serif',
               stats.awaitingApprovalCount > 0
                 ? 'bg-amber-400/40 text-white'
                 : 'bg-white/15 text-white/70'
@@ -260,7 +260,7 @@ export function DashboardHero({
             >
               <Flame className="h-3.5 w-3.5 text-red-300" />
               <span>At Risk</span>
-              <span className="inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold bg-red-400/40 text-white">
+              <span className="inline-flex items-center justify-center h-5 min-w-[1.25rem] px-1 rounded-full text-xs font-bold font-serif bg-red-400/40 text-white">
                 {stats.atRiskCount}
               </span>
             </Link>

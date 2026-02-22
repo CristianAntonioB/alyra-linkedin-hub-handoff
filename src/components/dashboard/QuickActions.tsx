@@ -42,14 +42,14 @@ export function QuickActions() {
           className={cn(
             cardBase,
             'p-4 cursor-pointer group hover:scale-[1.03] transition-all duration-300',
-            'animate-fade-in'
+            'animate-stagger-fade-in'
           )}
-          style={{ animationDelay: `${index * 75}ms` }}
+          style={{ animationDelay: `${index * 100}ms` }}
         >
           <div className={cn(
             'inline-flex items-center justify-center w-11 h-11 rounded-xl transition-all duration-300 shadow-sm',
             action.iconBg,
-            'group-hover:scale-110 group-hover:shadow-lg'
+            'group-hover:scale-110 group-hover:shadow-lg group-hover:rotate-6'
           )}>
             <action.icon className={cn('h-5 w-5', action.iconColor)} />
           </div>

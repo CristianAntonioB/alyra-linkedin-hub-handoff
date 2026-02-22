@@ -114,10 +114,12 @@ export function PostTable({
 
   if (posts.length === 0) {
     return (
-      <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden bg-white p-8 text-center">
-        <Calendar className="h-12 w-12 text-gray-200 mx-auto mb-3" />
-        <p className="text-gray-500 mb-2">No posts found</p>
-        <Link to="/posts/new" className="text-sm text-primary-600 font-medium hover:text-primary-700">
+      <div className="rounded-xl border border-gray-100 shadow-card overflow-hidden bg-white p-12 text-center animate-fade-in flex flex-col items-center justify-center">
+        <div className="w-20 h-20 rounded-2xl bg-gradient-brand-subtle flex items-center justify-center mb-4">
+          <Calendar className="h-10 w-10 text-primary-300" />
+        </div>
+        <p className="text-base font-medium text-gray-500 mb-3">No posts found</p>
+        <Link to="/posts/new" className="text-primary-600 font-medium hover:text-primary-700">
           Create your first post
         </Link>
       </div>
@@ -128,7 +130,7 @@ export function PostTable({
     <div className="rounded-xl border border-gray-100 shadow-card">
       <div className="overflow-auto max-h-[calc(100vh-240px)] rounded-xl">
         <table className="min-w-full divide-y divide-gray-100">
-          <thead className="bg-gray-50 sticky top-0 z-10 shadow-[0_1px_3px_-1px_rgba(0,0,0,0.1)]">
+          <thead className="bg-gray-50 sticky top-0 z-10 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
             <tr className="border-b-2 border-gray-200">
               {hasBulk && (
                 <th className="px-3 py-3 w-10">
@@ -167,13 +169,12 @@ export function PostTable({
                 <tr
                   key={post.id}
                   onClick={() => navigate(`/posts/${post.id}`)}
-                  className={`cursor-pointer transition-colors duration-200 ${
-                    hasBulk && selectedIds!.has(post.id)
-                      ? 'bg-primary-50/50 hover:bg-primary-50'
-                      : atRisk
-                      ? 'bg-amber-50/50 hover:bg-amber-50'
-                      : 'hover:bg-gray-50'
-                  }`}
+                  className={`cursor-pointer transition-colors duration-150 ${hasBulk && selectedIds!.has(post.id)
+                    ? 'bg-primary-50/50 hover:bg-primary-50/70'
+                    : atRisk
+                      ? 'bg-amber-50/50 hover:bg-primary-50/70'
+                      : 'hover:bg-primary-50/70'
+                    }`}
                 >
                   {hasBulk && (
                     <td className="px-3 py-3 w-10" onClick={(e) => e.stopPropagation()}>
@@ -211,10 +212,10 @@ export function PostTable({
                   {cols.hook && (
                     <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
                       {post.hook ? (
-                      <HoverTooltip text={post.hook} maxLength={50}>
-                        <span>{truncate(post.hook, 50)}</span>
-                      </HoverTooltip>
-                    ) : '-'}
+                        <HoverTooltip text={post.hook} maxLength={50}>
+                          <span>{truncate(post.hook, 50)}</span>
+                        </HoverTooltip>
+                      ) : '-'}
                     </td>
                   )}
                   {/* Pillar */}

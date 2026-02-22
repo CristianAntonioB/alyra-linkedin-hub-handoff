@@ -25,23 +25,27 @@ export function Dashboard() {
     <PageContainer title="Dashboard" subtitle="">
       <div className="space-y-6">
         {/* Command Center Hero */}
-        <DashboardHero
-          firstName={profile?.name?.split(' ')[0] || 'User'}
-          stats={stats}
-          loading={loading}
-          todaysPosts={todaysPosts}
-          canCreatePost={canCreatePost}
-          canApprovePost={canApprovePost}
-        />
+        <div className="animate-fade-in" style={{ animationDelay: '0ms' }}>
+          <DashboardHero
+            firstName={profile?.name?.split(' ')[0] || 'User'}
+            stats={stats}
+            loading={loading}
+            todaysPosts={todaysPosts}
+            canCreatePost={canCreatePost}
+            canApprovePost={canApprovePost}
+          />
+        </div>
 
         {/* At Risk Alert */}
         {!loading && stats.atRiskCount > 0 && (
-          <AtRiskAlert count={stats.atRiskCount} />
+          <div className="animate-fade-in" style={{ animationDelay: '80ms' }}>
+            <AtRiskAlert count={stats.atRiskCount} />
+          </div>
         )}
 
         {/* Stats Cards with Trends */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="animate-fade-in" style={{ animationDelay: '150ms' }}>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 animate-fade-in" style={{ animationDelay: '160ms' }}>
+          <div className="animate-stagger-fade-in" style={{ animationDelay: '0ms' }}>
             <StatsCard
               title="Next 7 Days"
               value={loading ? 0 : stats.next7DaysCount}
@@ -50,7 +54,7 @@ export function Dashboard() {
               trend={trends.next7Days}
             />
           </div>
-          <div className="animate-fade-in" style={{ animationDelay: '225ms' }}>
+          <div className="animate-stagger-fade-in" style={{ animationDelay: '80ms' }}>
             <StatsCard
               title="Awaiting Approval"
               value={loading ? 0 : stats.awaitingApprovalCount}
@@ -60,7 +64,7 @@ export function Dashboard() {
               trend={trends.awaitingApproval}
             />
           </div>
-          <div className="animate-fade-in" style={{ animationDelay: '300ms' }}>
+          <div className="animate-stagger-fade-in" style={{ animationDelay: '160ms' }}>
             <StatsCard
               title="At Risk"
               value={loading ? 0 : stats.atRiskCount}
@@ -73,22 +77,22 @@ export function Dashboard() {
         </div>
 
         {/* Week Preview + Performance Snapshot */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="animate-fade-in" style={{ animationDelay: '350ms' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in" style={{ animationDelay: '240ms' }}>
+          <div>
             <WeekPreview />
           </div>
-          <div className="animate-fade-in" style={{ animationDelay: '400ms' }}>
+          <div>
             <PerformanceSnapshot />
           </div>
         </div>
 
         {/* Quick Actions + Recent Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className={cn(cardBase, 'p-6 animate-fade-in')} style={{ animationDelay: '450ms' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 animate-fade-in" style={{ animationDelay: '320ms' }}>
+          <div className={cn(cardBase, 'p-6')}>
             <h3 className="text-lg font-semibold tracking-tight text-gray-900 mb-4">Quick Actions</h3>
             <QuickActions />
           </div>
-          <div className="animate-fade-in" style={{ animationDelay: '500ms' }}>
+          <div>
             <RecentActivity />
           </div>
         </div>

@@ -80,7 +80,7 @@ export function StatsCard({ title, value, icon: Icon, href, variant = 'default',
         <div>
           <p className="text-sm font-medium text-gray-500">{title}</p>
           <div className="flex items-center gap-2">
-            <p className={cn('text-3xl font-bold tabular-nums', styles.valueColor)}>{animatedValue}</p>
+            <p className={cn('text-3xl font-bold font-serif tabular-nums', styles.valueColor)}>{animatedValue}</p>
             {trend && trend.value !== 0 && (
               <span
                 className={cn(

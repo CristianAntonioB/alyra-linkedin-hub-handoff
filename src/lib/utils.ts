@@ -12,8 +12,8 @@ export function cn(...inputs: ClassValue[]) {
 export const statusColors: Record<PostStatus, string> = {
   Planned: 'bg-gray-100 text-gray-700 border-gray-300',
   Drafting: 'bg-blue-100 text-blue-700 border-blue-300',
-  Review: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-  Approved: 'bg-green-100 text-green-700 border-green-300',
+  Review: 'bg-yellow-100 text-yellow-800 border-yellow-300 shadow-glow-warning',
+  Approved: 'bg-green-100 text-green-700 border-green-300 shadow-glow-success',
   Scheduled: 'bg-purple-100 text-purple-700 border-purple-300',
   Posted: 'bg-indigo-100 text-indigo-700 border-indigo-300',
 }
@@ -156,11 +156,11 @@ export function truncate(text: string, maxLength: number): string {
 }
 
 // Reusable card base classes
-export const cardBase = 'bg-white/95 backdrop-blur-sm rounded-xl border border-gray-100 shadow-card transition-all duration-200 hover:shadow-card-hover hover:border-gray-200'
+export const cardBase = 'bg-white/95 backdrop-blur-sm rounded-xl border border-gray-100 shadow-card transition-all duration-200 hover:shadow-card-hover hover:border-gray-200 hover:-translate-y-0.5'
 
 // Button utility classes
-export const btnPrimary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white bg-gradient-brand hover:opacity-90 shadow-sm hover:shadow-glow-brand transition-all duration-200'
-export const btnSecondary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-gray-700 bg-white/80 border border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm transition-all duration-200'
+export const btnPrimary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-white bg-gradient-brand hover:scale-[1.03] active:scale-[0.98] shadow-sm hover:shadow-glow-brand transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]'
+export const btnSecondary = 'inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium text-gray-700 bg-white/80 border border-gray-200 hover:bg-gray-50 hover:border-gray-300 hover:scale-[1.02] active:scale-[0.98] shadow-sm transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]'
 
 // Status accent colors for left-border use
 export const statusAccentColors: Record<PostStatus, string> = {

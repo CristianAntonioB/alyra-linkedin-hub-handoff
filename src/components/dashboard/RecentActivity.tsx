@@ -65,7 +65,7 @@ export function RecentActivity() {
     <div className={cn(cardBase, 'p-6')}>
       <h3 className="text-lg font-semibold tracking-tight text-gray-900 mb-4">Recent Activity</h3>
       <div className="relative">
-        <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary-200 via-gray-200 to-transparent" />
+        <div className="absolute left-1.5 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary-300 via-primary-100 to-transparent" />
         <div className="space-y-4">
           {recentPosts.map((post, index) => (
             <Link
@@ -74,14 +74,14 @@ export function RecentActivity() {
               className={cn(
                 'relative flex items-start gap-3 hover:bg-primary-50/50 rounded-lg p-2 -mx-2',
                 'transition-all duration-200',
-                'animate-slide-up'
+                'animate-stagger-fade-in'
               )}
-              style={{ animationDelay: `${index * 75}ms` }}
+              style={{ animationDelay: `${index * 100}ms` }}
             >
               <div
                 className={cn(
-                  'relative z-10 mt-1.5 w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-white',
-                  index === 0 && 'ring-4 ring-primary-100'
+                  'relative z-10 mt-1.5 w-3 h-3 rounded-full flex-shrink-0 ring-4 ring-white',
+                  index === 0 && 'ring-primary-100'
                 )}
                 style={{ backgroundColor: statusAccentColors[post.status] }}
               />

@@ -99,12 +99,12 @@ export function WeekPreview() {
               onClick={() => handleDayClick(day.dateStr)}
               className={cn(
                 'flex flex-col items-center rounded-xl py-2.5 px-1.5 transition-all duration-200',
-                'hover:scale-105 cursor-pointer',
+                'cursor-pointer',
                 isToday
-                  ? 'bg-gradient-brand text-white shadow-glow-brand'
+                  ? 'bg-gradient-brand text-white shadow-glow-brand animate-scale-in'
                   : day.posts.length > 0
-                    ? 'bg-white/80 border border-primary-100/50 hover:border-primary-200'
-                    : 'bg-gray-50/80 hover:bg-white/60'
+                    ? 'bg-white/80 border border-primary-100/50 hover:border-primary-200 hover:scale-[1.05] active:scale-[0.97]'
+                    : 'bg-gray-50/80 hover:bg-white/60 hover:border-gray-300 border border-transparent'
               )}
             >
               <span className={cn(
