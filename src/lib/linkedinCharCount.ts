@@ -1,9 +1,10 @@
 /**
  * LinkedIn character counting with escape-inflation awareness.
  *
- * LinkedIn's commentary field uses "little text" format which treats certain
- * characters as reserved. When we publish, escapeLittleText() prepends a
- * backslash to each occurrence of: { } | \ * _ ~
+ * LinkedIn's commentary field uses "little text" format which reserves:
+ *   { } | \ * _ ~ @ [ ] ( ) < > #
+ * When we publish, escapeLittleText() prepends a backslash to each
+ * occurrence of every reserved character except # (kept for hashtags).
  * This inflates the character count. We must count the post-escape length
  * to accurately reflect what LinkedIn sees.
  */
@@ -11,7 +12,7 @@
 export const LINKEDIN_MAX_CHARS = 3000
 
 // Must match the regex in supabase/functions/_shared/linkedinMedia.ts
-const LITTLE_TEXT_RESERVED = /[{}|\\*_~]/g
+const LITTLE_TEXT_RESERVED = /[{}|\\*_~@[\]()<>]/g
 
 /**
  * Calculate the LinkedIn character count for a given text, accounting for:

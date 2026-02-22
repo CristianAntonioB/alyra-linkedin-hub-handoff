@@ -188,6 +188,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         }
         if (post.image_path && result.imageIncluded === false) {
           setPublishWarning(`Post published, but image could not be uploaded${result.imageError ? ': ' + result.imageError : ''}. Published as text-only.`)
+        } else if (result.verificationWarning) {
+          setPublishWarning(result.verificationWarning)
         }
       } else {
         // Schedule for future publishing via cron

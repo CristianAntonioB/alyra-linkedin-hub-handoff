@@ -14,7 +14,7 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
-import { createLinkedInPost, tryUploadPostImage } from '../_shared/linkedinMedia.ts'
+import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
 
 interface LinkedInConnectionRow {
@@ -48,6 +48,7 @@ interface PublishResult {
   imageIncluded?: boolean
   imageError?: string
   statusTransitioned?: boolean
+  verificationWarning?: string
 }
 
 // Keep edge-function client permissive because Deno check resolves esm.sh generics
@@ -277,6 +278,13 @@ async function publishPost(
       imageResult.imageUrn
     )
 
+    // Verify the post content was stored in full by LinkedIn
+    const verification = await verifyLinkedInPost(
+      connection.access_token,
+      linkedInUrn,
+      contentToPublish.length
+    )
+
     const imageNote = imageResult.imageError
       ? ` (image upload failed: ${imageResult.imageError})`
       : ''
@@ -322,6 +330,7 @@ async function publishPost(
       statusTransitioned,
       imageIncluded: post.image_path ? !!imageResult.imageUrn : undefined,
       imageError: imageResult.imageError || undefined,
+      verificationWarning: verification.warning,
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown publish error'

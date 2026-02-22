@@ -13,11 +13,11 @@ const LINKEDIN_API_VERSION = '202601'
 
 // --- LinkedIn "little text" reserved character escaping ---
 // LinkedIn's commentary field uses the "little" text format which reserves
-// certain characters for mentions, hashtags, and templates.
-// We escape characters that could cause parsing issues in normal post content.
-// We intentionally do NOT escape # (hashtags are desirable) or @ [ ] ( ) < >
-// (the @[Name](urn:...) mention pattern is too specific to trigger accidentally).
-const LITTLE_TEXT_RESERVED = /([{}|\\*_~])/g
+// these characters: { } | \ * _ ~ @ [ ] ( ) < > #
+// ALL reserved characters must be escaped with a backslash for literal use
+// (see https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/little-text-format).
+// We escape everything EXCEPT # so that hashtags (#word) still work naturally.
+const LITTLE_TEXT_RESERVED = /([{}|\\*_~@[\]()<>])/g
 
 function escapeLittleText(text: string): string {
   return text.replace(LITTLE_TEXT_RESERVED, '\\$1')
@@ -223,6 +223,63 @@ export async function createLinkedInPost(
 
   console.log(`[LinkedIn Publish] success — URN: ${linkedInUrn}`)
   return linkedInUrn
+}
+
+export interface PostVerificationResult {
+  verified: boolean
+  actualLength: number
+  expectedLength: number
+  warning?: string
+}
+
+/**
+ * Fetch a published post back from LinkedIn and verify the commentary
+ * length matches what we sent. Logs a warning if LinkedIn truncated.
+ *
+ * Non-fatal — returns a result object so callers can surface warnings
+ * without blocking the publish flow.
+ */
+export async function verifyLinkedInPost(
+  accessToken: string,
+  postUrn: string,
+  expectedCommentaryLength: number
+): Promise<PostVerificationResult> {
+  try {
+    const encodedUrn = encodeURIComponent(postUrn)
+    const response = await fetch(
+      `https://api.linkedin.com/rest/posts/${encodedUrn}?viewContext=AUTHOR`,
+      {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'X-Restli-Protocol-Version': '2.0.0',
+          'LinkedIn-Version': LINKEDIN_API_VERSION,
+        },
+      }
+    )
+
+    if (!response.ok) {
+      const errBody = await response.text().catch(() => 'unknown')
+      console.warn(`[LinkedIn Verify] Failed to fetch post ${postUrn}: ${response.status} ${errBody}`)
+      return { verified: false, actualLength: -1, expectedLength: expectedCommentaryLength, warning: `Verification request failed (${response.status})` }
+    }
+
+    const post = await response.json()
+    const commentary: string = post.commentary ?? ''
+    const actualLength = commentary.length
+
+    if (actualLength < expectedCommentaryLength) {
+      const warning = `LinkedIn may have truncated post content. Sent ${expectedCommentaryLength} chars, LinkedIn stored ${actualLength} chars (${expectedCommentaryLength - actualLength} chars lost).`
+      console.error(`[LinkedIn Verify] ${warning} URN: ${postUrn}`)
+      return { verified: false, actualLength, expectedLength: expectedCommentaryLength, warning }
+    }
+
+    console.log(`[LinkedIn Verify] Post verified — ${actualLength} chars stored (expected ${expectedCommentaryLength}). URN: ${postUrn}`)
+    return { verified: true, actualLength, expectedLength: expectedCommentaryLength }
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'unknown error'
+    console.warn(`[LinkedIn Verify] Verification threw: ${msg}`)
+    return { verified: false, actualLength: -1, expectedLength: expectedCommentaryLength, warning: `Verification error: ${msg}` }
+  }
 }
 
 export interface ImageUploadResult {

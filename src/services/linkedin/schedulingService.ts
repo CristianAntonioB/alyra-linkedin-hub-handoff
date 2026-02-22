@@ -20,6 +20,7 @@ export interface ScheduledPostResult {
   imageIncluded?: boolean
   imageError?: string
   statusTransitioned?: boolean
+  verificationWarning?: string
 }
 
 export interface ProcessScheduledPostsResult {

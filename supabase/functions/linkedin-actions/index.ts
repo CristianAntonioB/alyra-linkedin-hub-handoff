@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
-import { createLinkedInPost, tryUploadPostImage } from '../_shared/linkedinMedia.ts'
+import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
 
 type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled' | 'delete_post'
@@ -47,6 +47,7 @@ interface ScheduledPostResult {
   imageIncluded?: boolean
   imageError?: string
   statusTransitioned?: boolean
+  verificationWarning?: string
 }
 
 interface ProcessScheduledPostsResult {
@@ -262,6 +263,13 @@ async function publishSinglePost(
       imageResult.imageUrn
     )
 
+    // Verify the post content was stored in full by LinkedIn
+    const verification = await verifyLinkedInPost(
+      connection.access_token,
+      linkedInUrn,
+      contentToPublish.length
+    )
+
     const imageNote = imageResult.imageError
       ? ` (image upload failed: ${imageResult.imageError})`
       : ''
@@ -306,6 +314,7 @@ async function publishSinglePost(
       statusTransitioned,
       imageIncluded: post.image_path ? !!imageResult.imageUrn : undefined,
       imageError: imageResult.imageError || undefined,
+      verificationWarning: verification.warning,
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unknown publish error'
