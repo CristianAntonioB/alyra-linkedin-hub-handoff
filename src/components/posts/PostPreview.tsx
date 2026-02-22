@@ -11,6 +11,7 @@
 import { useState, useMemo } from 'react'
 import { Monitor, Smartphone, Hash, AlertTriangle, CheckCircle } from 'lucide-react'
 import { useHashtagAnalysis } from '@/hooks/useHashtags'
+import { useBranding } from '@/hooks/useBranding'
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
 
 interface PostPreviewProps {
@@ -53,12 +54,14 @@ function formatContent(text: string): string {
 export function PostPreview({
   content,
   hook,
-  authorName = 'Alyra Technology',
+  authorName,
   authorTitle = '158 followers',
   authorAvatar,
   imageUrl,
   maxLength = LINKEDIN_MAX_CHARS,
 }: PostPreviewProps) {
+  const { appName } = useBranding()
+  const resolvedAuthorName = authorName ?? `${appName} Technology`
   const [viewMode, setViewMode] = useState<'desktop' | 'mobile'>('desktop')
 
   // Combine hook and content for full post
@@ -138,13 +141,13 @@ export function PostPreview({
               {authorAvatar ? (
                 <img
                   src={authorAvatar}
-                  alt={authorName}
+                  alt={resolvedAuthorName}
                   className="w-12 h-12 rounded object-cover"
                 />
               ) : (
                 <img
                   src="/alyra-logo.png"
-                  alt={authorName}
+                  alt={resolvedAuthorName}
                   className="w-12 h-12 rounded object-cover"
                 />
               )}
@@ -153,7 +156,7 @@ export function PostPreview({
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1">
                 <span className="font-semibold text-gray-900 text-sm hover:text-blue-600 hover:underline cursor-pointer">
-                  {authorName}
+                  {resolvedAuthorName}
                 </span>
               </div>
               <p className="text-xs text-gray-500 truncate">{authorTitle}</p>

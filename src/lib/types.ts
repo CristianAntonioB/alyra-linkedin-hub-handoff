@@ -35,6 +35,28 @@ export type Database = {
         }
         Relationships: []
       }
+      branding_config: {
+        Row: BrandingConfig
+        Insert: {
+          id?: string
+          app_name?: string
+          tagline?: string
+          footer_text?: string
+          logo_url?: string | null
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          app_name?: string
+          tagline?: string
+          footer_text?: string
+          logo_url?: string | null
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       posts: {
         Row: Post
         Insert: {
@@ -1448,6 +1470,21 @@ export type AIGenerationConfigPublic = {
 export type AIGenerationConfigInsert = Omit<AIGenerationConfig, 'id' | 'created_at' | 'updated_at'>
 
 export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
+
+// ============================================
+// Branding Config Types (Phase 42)
+// ============================================
+
+export type BrandingConfig = {
+  id: string
+  app_name: string
+  tagline: string
+  footer_text: string
+  logo_url: string | null
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
 
 // ============================================
 // AI Usage Metrics Types (Phase 8)

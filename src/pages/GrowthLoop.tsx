@@ -1,5 +1,6 @@
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useReferenceData } from '@/hooks/usePosts'
+import { useBranding } from '@/hooks/useBranding'
 import { cn } from '@/lib/utils'
 
 const stageColors = [
@@ -74,11 +75,12 @@ function SvgIcon({ d, className }: { d: string; className?: string }) {
 
 export function GrowthLoop() {
   const { growthLoopStages, loading } = useReferenceData()
+  const { appName } = useBranding()
 
   return (
     <PageContainer
       title="Growth Loop Framework"
-      subtitle="Alyra's 10-stage LinkedIn lead generation system"
+      subtitle={`${appName}'s 10-stage LinkedIn lead generation system`}
     >
       {loading ? (
         <div className="space-y-8">

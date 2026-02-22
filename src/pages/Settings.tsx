@@ -19,6 +19,9 @@ import { useTavilyUsage } from '@/hooks/useTavilyUsage'
 import { useSettingsNav } from '@/hooks/useSettingsNav'
 import { supabase } from '@/lib/supabase'
 import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
+import { saveBrandingConfig } from '@/services/brandingService'
+import { useBranding } from '@/hooks/useBranding'
+import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
 import type { AIProvider, NotificationPrefs, UserRole, SpecialPermissions } from '@/lib/types'
 
 import { SettingsHero } from '@/components/settings/SettingsHero'
@@ -29,9 +32,11 @@ import { NotificationPreferences } from '@/components/settings/NotificationPrefe
 import { AISettings } from '@/components/settings/AISettings'
 import { LinkedInSettings } from '@/components/settings/LinkedInSettings'
 import { UserManagement } from '@/components/settings/UserManagement'
+import { BrandingSettings } from '@/components/settings/BrandingSettings'
 
 export function Settings() {
-  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, isAdmin, refreshProfile } = useAuth()
+  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, isAdmin, refreshProfile } = useAuth()
+  const branding = useBranding()
   const { users, loading: usersLoading, updating, updateUserRole, updateUserPermissions } = useUserManagement()
   const {
     teamConnection,
@@ -100,6 +105,14 @@ export function Settings() {
   const [costBudgetCents, setCostBudgetCents] = useState<number | null>(null)
   const [userMessage, setUserMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
+  // Branding state
+  const [brandAppName, setBrandAppName] = useState('')
+  const [brandTagline, setBrandTagline] = useState('')
+  const [brandFooterText, setBrandFooterText] = useState('')
+  const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null)
+  const [savingBranding, setSavingBranding] = useState(false)
+  const [brandingMessage, setBrandingMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+
   // Snapshot of loaded AI config for cancel-edit restoration
   const loadedAIConfig = useRef<{ provider: AIProvider; model: string } | null>(null)
 
@@ -107,6 +120,7 @@ export function Settings() {
   const visibleSections = useMemo<SettingsSection[]>(() => {
     const sections = ALL_SECTIONS.filter(s => {
       if (s.id === 'settings-linkedin' && !canConfigureAI) return false
+      if (s.id === 'settings-branding' && !canManageBranding) return false
       if (s.id === 'settings-users' && !canManageUsers) return false
       return true
     })
@@ -125,7 +139,7 @@ export function Settings() {
       }
       return s
     })
-  }, [canConfigureAI, canManageUsers, isEnabled, hasExistingKey, voiceData, isTeamConnected, isTeamExpired])
+  }, [canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, voiceData, isTeamConnected, isTeamExpired])
 
   const sectionIds = useMemo(() => visibleSections.map(s => s.id), [visibleSections])
   const { activeSection, scrollToSection } = useSettingsNav(sectionIds)
@@ -172,6 +186,16 @@ export function Settings() {
     }
     loadConfig()
   }, [user?.id])
+
+  // Sync branding state from context
+  useEffect(() => {
+    if (!branding.loading) {
+      setBrandAppName(branding.appName)
+      setBrandTagline(branding.tagline)
+      setBrandFooterText(branding.footerText)
+      setBrandLogoUrl(branding.logoUrl)
+    }
+  }, [branding.loading, branding.appName, branding.tagline, branding.footerText, branding.logoUrl])
 
   // Permission check — must be after all hooks
   if (!canAccessSettings) {
@@ -305,6 +329,35 @@ export function Settings() {
     } else {
       setUserMessage({ type: 'error', text: result.error || 'Failed to update permissions.' })
     }
+  }
+
+  // ─── Branding Handlers ───
+
+  const handleBrandingSave = async () => {
+    if (!user?.id) return
+    setSavingBranding(true)
+    setBrandingMessage(null)
+    const success = await saveBrandingConfig(user.id, {
+      app_name: brandAppName.trim() || BRANDING_DEFAULTS.appName,
+      tagline: brandTagline.trim() || BRANDING_DEFAULTS.tagline,
+      footer_text: brandFooterText.trim() || BRANDING_DEFAULTS.footerText,
+      logo_url: brandLogoUrl,
+    })
+    setSavingBranding(false)
+    if (success) {
+      await branding.refresh()
+      setBrandingMessage({ type: 'success', text: 'Branding updated.' })
+      setTimeout(() => setBrandingMessage(null), 3000)
+    } else {
+      setBrandingMessage({ type: 'error', text: 'Failed to save branding.' })
+    }
+  }
+
+  const handleBrandingReset = () => {
+    setBrandAppName(BRANDING_DEFAULTS.appName)
+    setBrandTagline(BRANDING_DEFAULTS.tagline)
+    setBrandFooterText(BRANDING_DEFAULTS.footerText)
+    setBrandLogoUrl(null)
   }
 
   // ─── Loading State ───
@@ -441,6 +494,33 @@ export function Settings() {
                   linkedInError={linkedInError}
                   onConnect={connectAsTeam}
                   onDisconnect={disconnectTeam}
+                />
+              </section>
+            )}
+
+            {/* Branding */}
+            {canManageBranding && (
+              <section id="settings-branding" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '262ms' }}>
+                <BrandingSettings
+                  saving={savingBranding}
+                  message={brandingMessage}
+                  appName={brandAppName}
+                  tagline={brandTagline}
+                  footerText={brandFooterText}
+                  logoUrl={brandLogoUrl}
+                  onAppNameChange={setBrandAppName}
+                  onTaglineChange={setBrandTagline}
+                  onFooterTextChange={setBrandFooterText}
+                  onLogoUploaded={(url) => setBrandLogoUrl(url)}
+                  onLogoRemoved={() => setBrandLogoUrl(null)}
+                  onSave={handleBrandingSave}
+                  onReset={handleBrandingReset}
+                  canSave={
+                    brandAppName.trim() !== branding.appName ||
+                    brandTagline.trim() !== branding.tagline ||
+                    brandFooterText.trim() !== branding.footerText ||
+                    brandLogoUrl !== branding.logoUrl
+                  }
                 />
               </section>
             )}

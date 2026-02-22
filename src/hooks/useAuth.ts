@@ -28,6 +28,7 @@ export function useAuth() {
     canManageTemplates: permissions.canManageTemplates(role),
     canViewAIMetrics: permissions.canViewAIMetrics(role),
     canAccessSettings: permissions.canAccessSettings(role),
+    canManageBranding: permissions.canManageBranding(role),
     // Phase 31: LinkedIn publish/schedule permissions
     canPublishLinkedIn: permissions.canPublishLinkedIn(role, auth.profile?.special_permissions),
     canScheduleLinkedIn: permissions.canScheduleLinkedIn(role, auth.profile?.special_permissions),

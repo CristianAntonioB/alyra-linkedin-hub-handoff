@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { useBranding } from '@/hooks/useBranding'
 import { supabase } from '@/lib/supabase'
 import { OnboardingStep1 } from '@/components/onboarding/OnboardingStep1'
 import { OnboardingStep2 } from '@/components/onboarding/OnboardingStep2'
@@ -11,6 +12,7 @@ const TOTAL_STEPS = 3
 export function Onboarding() {
   const navigate = useNavigate()
   const { user, profile, refreshProfile } = useAuth()
+  const { appName, tagline, footerText, logoUrl } = useBranding()
   const [step, setStep] = useState(1)
   const [saving, setSaving] = useState(false)
 
@@ -82,8 +84,12 @@ export function Onboarding() {
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/2" />
 
         <div className="relative z-10">
-          <h1 className="text-4xl font-bold text-white mb-2">Alyra</h1>
-          <p className="text-primary-100 text-lg">LinkedIn Content Hub</p>
+          {logoUrl ? (
+            <img src={logoUrl} alt={appName} className="h-12 max-w-[200px] object-contain mb-2" />
+          ) : (
+            <h1 className="text-4xl font-bold text-white mb-2">{appName}</h1>
+          )}
+          <p className="text-primary-100 text-lg">{tagline}</p>
         </div>
 
         <div className="relative z-10 space-y-6">
@@ -96,7 +102,7 @@ export function Onboarding() {
 
         <div className="relative z-10">
           <p className="text-primary-200 text-sm">
-            Alyra Ventures LinkedIn Operating System
+            {footerText}
           </p>
         </div>
       </div>
@@ -105,8 +111,12 @@ export function Onboarding() {
       <div className="w-full lg:w-7/12 flex flex-col items-center justify-center p-6 sm:p-8 bg-surface-base">
         {/* Mobile Logo */}
         <div className="lg:hidden text-center mb-8">
-          <h1 className="text-3xl font-bold text-primary-600">Alyra</h1>
-          <p className="text-gray-500 mt-1">LinkedIn Content Hub</p>
+          {logoUrl ? (
+            <img src={logoUrl} alt={appName} className="h-10 max-w-[180px] object-contain mx-auto mb-1" />
+          ) : (
+            <h1 className="text-3xl font-bold text-primary-600">{appName}</h1>
+          )}
+          <p className="text-gray-500 mt-1">{tagline}</p>
         </div>
 
         {/* Progress dots */}
@@ -160,7 +170,7 @@ export function Onboarding() {
 
         {/* Mobile footer */}
         <p className="lg:hidden text-center text-sm text-gray-400 mt-8">
-          Alyra Ventures LinkedIn Operating System
+          {footerText}
         </p>
       </div>
     </div>

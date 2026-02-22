@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
+import { useBranding } from '@/hooks/useBranding'
 
 interface OnboardingStep1Props {
   firstName: string
@@ -20,6 +21,7 @@ export function OnboardingStep1({
   onNicknameChange,
   onContinue,
 }: OnboardingStep1Props) {
+  const { appName } = useBranding()
   const [touched, setTouched] = useState({ firstName: false, lastName: false })
 
   const canContinue = firstName.trim().length > 0 && lastName.trim().length > 0
@@ -32,7 +34,7 @@ export function OnboardingStep1({
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-md mx-auto space-y-6">
       <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-900">Welcome to Alyra!</h1>
+        <h1 className="text-3xl font-bold text-gray-900">Welcome to {appName}!</h1>
         <p className="text-gray-500 mt-2">Let's set up your profile to get started.</p>
       </div>
 

@@ -4,6 +4,7 @@ import { Auth } from '@supabase/auth-ui-react'
 import { ThemeSupa } from '@supabase/auth-ui-shared'
 import { supabase, isMissingEnvVars } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
+import { useBranding } from '@/hooks/useBranding'
 import { Calendar, Users, TrendingUp, Shield } from 'lucide-react'
 
 const features = [
@@ -32,6 +33,7 @@ const features = [
 export function Login() {
   const navigate = useNavigate()
   const { user, loading } = useAuth()
+  const { appName, tagline, footerText, logoUrl } = useBranding()
 
   useEffect(() => {
     if (user && !loading) {
@@ -46,8 +48,12 @@ export function Login() {
         {/* Left Panel - Brand (hidden on error for simplicity) */}
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-600 via-primary-700 to-purple-700 p-12 flex-col justify-center items-center">
           <div className="text-center">
-            <h1 className="text-4xl font-bold text-white mb-2">Alyra</h1>
-            <p className="text-primary-100">LinkedIn Content Hub</p>
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="h-12 max-w-[200px] object-contain mx-auto mb-2" />
+            ) : (
+              <h1 className="text-4xl font-bold text-white mb-2">{appName}</h1>
+            )}
+            <p className="text-primary-100">{tagline}</p>
           </div>
         </div>
 
@@ -55,8 +61,12 @@ export function Login() {
         <div className="w-full lg:w-1/2 flex items-center justify-center p-8 bg-white">
           <div className="max-w-md w-full">
             <div className="lg:hidden text-center mb-8">
-              <h1 className="text-3xl font-bold text-primary-600">Alyra</h1>
-              <p className="text-gray-500 mt-1">LinkedIn Content Hub</p>
+              {logoUrl ? (
+                <img src={logoUrl} alt={appName} className="h-10 max-w-[180px] object-contain mx-auto mb-1" />
+              ) : (
+                <h1 className="text-3xl font-bold text-primary-600">{appName}</h1>
+              )}
+              <p className="text-gray-500 mt-1">{tagline}</p>
             </div>
             <div className="bg-red-50 border border-red-200 rounded-xl p-6">
               <h2 className="text-xl font-semibold text-red-700 mb-2">Configuration Error</h2>
@@ -80,8 +90,12 @@ export function Login() {
         {/* Left Panel - Brand */}
         <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-600 via-primary-700 to-purple-700 p-12 flex-col justify-center items-center">
           <div className="text-center">
-            <h1 className="text-4xl font-bold text-white mb-2">Alyra</h1>
-            <p className="text-primary-100">LinkedIn Content Hub</p>
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="h-12 max-w-[200px] object-contain mx-auto mb-2" />
+            ) : (
+              <h1 className="text-4xl font-bold text-white mb-2">{appName}</h1>
+            )}
+            <p className="text-primary-100">{tagline}</p>
           </div>
         </div>
 
@@ -103,8 +117,12 @@ export function Login() {
 
         {/* Logo & Tagline */}
         <div className="relative z-10">
-          <h1 className="text-4xl font-bold text-white mb-2">Alyra</h1>
-          <p className="text-primary-100 text-lg">LinkedIn Content Hub</p>
+          {logoUrl ? (
+            <img src={logoUrl} alt={appName} className="h-12 max-w-[200px] object-contain mb-2" />
+          ) : (
+            <h1 className="text-4xl font-bold text-white mb-2">{appName}</h1>
+          )}
+          <p className="text-primary-100 text-lg">{tagline}</p>
         </div>
 
         {/* Features */}
@@ -125,7 +143,7 @@ export function Login() {
         {/* Footer */}
         <div className="relative z-10">
           <p className="text-primary-200 text-sm">
-            Alyra Ventures LinkedIn Operating System
+            {footerText}
           </p>
         </div>
       </div>
@@ -135,8 +153,12 @@ export function Login() {
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
           <div className="lg:hidden text-center mb-8">
-            <h1 className="text-3xl font-bold text-primary-600">Alyra</h1>
-            <p className="text-gray-500 mt-1">LinkedIn Content Hub</p>
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="h-10 max-w-[180px] object-contain mx-auto mb-1" />
+            ) : (
+              <h1 className="text-3xl font-bold text-primary-600">{appName}</h1>
+            )}
+            <p className="text-gray-500 mt-1">{tagline}</p>
           </div>
 
           {/* Welcome Header */}
@@ -185,7 +207,7 @@ export function Login() {
 
           {/* Mobile Footer */}
           <p className="lg:hidden text-center text-sm text-gray-400 mt-6">
-            Alyra Ventures LinkedIn Operating System
+            {footerText}
           </p>
         </div>
       </div>

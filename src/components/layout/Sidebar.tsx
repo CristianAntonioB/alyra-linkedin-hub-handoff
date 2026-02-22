@@ -16,6 +16,7 @@ import {
   LogOut,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
+import { useBranding } from '@/hooks/useBranding'
 import type { LucideIcon } from 'lucide-react'
 
 interface NavItem {
@@ -76,13 +77,18 @@ function NavItemLink({ item }: { item: NavItem }) {
 
 export function Sidebar() {
   const { profile, signOut, canCreatePost, isAdmin, isFounder, canAccessSettings } = useAuth()
+  const { appName, tagline, logoUrl } = useBranding()
 
   return (
     <div className="flex h-screen w-64 flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700">
       {/* Logo */}
       <div className="flex h-16 items-center px-6 border-b border-gray-200/40">
-        <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">Alyra</span>
-        <span className="ml-2 text-xs font-medium text-gray-400 tracking-wide uppercase">LinkedIn Hub</span>
+        {logoUrl ? (
+          <img src={logoUrl} alt={appName} className="h-8 max-w-[120px] object-contain" />
+        ) : (
+          <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">{appName}</span>
+        )}
+        <span className="ml-2 text-xs font-medium text-gray-400 tracking-wide uppercase">{tagline}</span>
       </div>
 
       {/* Navigation */}

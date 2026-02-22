@@ -124,6 +124,7 @@ export const permissions = {
   canManageTemplates: (role: UserRole) => ['admin', 'founder'].includes(role),
   canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
   canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),
+  canManageBranding: (role: UserRole) => ['admin', 'founder'].includes(role),
   // Phase 31: LinkedIn publish/schedule permissions (role-based + delegated)
   canPublishLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
     ['admin', 'founder'].includes(role) || specialPerms?.can_publish_linkedin === true,
