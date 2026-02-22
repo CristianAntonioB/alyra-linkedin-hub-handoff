@@ -149,6 +149,12 @@ export function canTransitionTo(currentStatus: PostStatus, newStatus: PostStatus
   return statusTransitions[currentStatus].includes(newStatus)
 }
 
+// Fast-track: can a user with LinkedIn permissions jump directly to Scheduled?
+export function canFastTrackToScheduled(currentStatus: PostStatus): boolean {
+  const fastTrackSources: PostStatus[] = ['Planned', 'Drafting', 'Review', 'Approved']
+  return fastTrackSources.includes(currentStatus)
+}
+
 // Truncate text with ellipsis
 export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text

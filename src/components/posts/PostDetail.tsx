@@ -15,7 +15,7 @@ import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { getPostImageUrl, copyPostImage } from '@/services/postImages'
-import { formatDate, formatTime, isAtRisk, canTransitionTo } from '@/lib/utils'
+import { formatDate, formatTime, isAtRisk, canTransitionTo, canFastTrackToScheduled } from '@/lib/utils'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
@@ -146,10 +146,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handlePostToLinkedIn = async (forcePublishNow = false) => {
     if (!profile) return
-    if (!canTransitionTo(post.status, 'Scheduled')) {
+    if (!canFastTrackToScheduled(post.status)) {
       setStatusError(`Cannot schedule a post in "${post.status}" status.`)
       return
     }
+    const originalStatus = post.status
     setLoading(true)
     setIsPublishing(true)
     setPublishError(null)
@@ -181,8 +182,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         const result = await publishPostNow(post.id)
         if (!result.success) {
           setPublishError(result.error || 'Failed to publish to LinkedIn')
-          // Revert status back to Approved so the user can retry
-          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+          // Revert status back to original so the user can retry
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: originalStatus, userId: profile.id, ...optimisticCallbacks })
           return
         }
         // Handle partial success: LinkedIn published but status transition failed
@@ -203,7 +204,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         const success = await enableAutoSchedule(post.id)
         if (!success) {
           setPublishError('Failed to schedule for LinkedIn.')
-          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+          await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: originalStatus, userId: profile.id, ...optimisticCallbacks })
           return
         }
       }
@@ -282,10 +283,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       setStatusError('You do not have permission to schedule posts.')
       return
     }
-    if (!canTransitionTo(post.status, 'Scheduled')) {
+    if (!canFastTrackToScheduled(post.status)) {
       setStatusError(`Cannot schedule a post in "${post.status}" status.`)
       return
     }
+    const originalStatus = post.status
     setLoading(true)
     setIsPublishing(true)
     setPublishError(null)
@@ -318,14 +320,14 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           const result = await publishPostNow(post.id)
           if (!result.success) {
             setPublishError(result.error || 'Failed to publish to LinkedIn')
-            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: originalStatus, userId: profile.id, ...optimisticCallbacks })
             return
           }
         } else {
           const success = await enableAutoSchedule(post.id)
           if (!success) {
             setPublishError('Failed to schedule for LinkedIn.')
-            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: 'Approved', userId: profile.id, ...optimisticCallbacks })
+            await updatePostStatus({ postId: post.id, currentStatus: 'Scheduled', newStatus: originalStatus, userId: profile.id, ...optimisticCallbacks })
             return
           }
         }
@@ -634,6 +636,123 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
           )}
 
+          {/* LinkedIn Publishing — visible for all non-Posted/non-Scheduled statuses */}
+          {displayStatus !== 'Posted' && displayStatus !== 'Scheduled' && !post.linkedin_post_urn && (canScheduleLinkedIn || canPublishLinkedIn) && (
+            <div className="space-y-3 pb-4 mb-4 border-b border-gray-200">
+              <p className="text-xs font-medium text-gray-500 uppercase tracking-wide">LinkedIn Publishing</p>
+
+              {/* Schedule LinkedIn Post — for future-dated posts */}
+              {canPublishToLinkedIn && canScheduleLinkedIn && !isImmediatePost && (
+                <button
+                  onClick={() => handlePostToLinkedIn()}
+                  disabled={loading || isPublishing}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-50 transition-colors"
+                >
+                  {isPublishing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Scheduling LinkedIn post...
+                    </>
+                  ) : (
+                    <>
+                      <Linkedin className="h-4 w-4" />
+                      Schedule LinkedIn Post
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Publish Now — always publishes immediately */}
+              {canPublishToLinkedIn && canPublishLinkedIn && (
+                <button
+                  onClick={() => handlePostToLinkedIn(true)}
+                  disabled={loading || isPublishing}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] disabled:opacity-50 transition-colors"
+                >
+                  {isPublishing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Publishing to LinkedIn...
+                    </>
+                  ) : (
+                    <>
+                      <Linkedin className="h-4 w-4" />
+                      Post to LinkedIn Now
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Info: LinkedIn not configured */}
+              {!isOAuthReady && (
+                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-700">
+                    <p className="font-medium">LinkedIn not configured</p>
+                    <p className="mt-0.5">Add your LinkedIn API credentials in <Link to="/settings" className="underline font-medium">Settings</Link> to enable direct posting.</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Info: LinkedIn not connected */}
+              {isOAuthReady && !isTeamConnected && (
+                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                  <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
+                  <div className="text-sm text-blue-700">
+                    <p className="font-medium">LinkedIn not connected</p>
+                    <p className="mt-0.5">Connect your team LinkedIn account in <Link to="/settings" className="underline font-medium">Settings</Link> to enable direct posting.</p>
+                  </div>
+                </div>
+              )}
+
+              {/* Warning if no content body */}
+              {isTeamConnected && !hasLinkedInContent && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">
+                    Add content body to enable LinkedIn publishing.
+                  </span>
+                </div>
+              )}
+
+              {/* Image will be included indicator */}
+              {post.image_path && canPublishToLinkedIn && (
+                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
+                  <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+                  <span className="text-sm text-green-700">
+                    Image will be published with this post on LinkedIn.
+                  </span>
+                </div>
+              )}
+
+              {/* Warning if token expired */}
+              {isTeamConnected && isTeamExpired && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">
+                    LinkedIn token expired. <Link to="/settings" className="underline font-medium">Reconnect in Settings</Link>.
+                  </span>
+                </div>
+              )}
+
+              {/* Publish Error */}
+              {publishError && (
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
+                  <span className="text-sm text-red-700">{publishError}</span>
+                </div>
+              )}
+
+              {/* Publish Warning (e.g. image dropped) */}
+              {publishWarning && (
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
+                  <span className="text-sm text-amber-700">{publishWarning}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Review Status Actions */}
           {displayStatus === 'Review' && (
             <div className="space-y-4">
@@ -752,120 +871,10 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
             </div>
           )}
 
-          {/* Schedule/Post Actions */}
+          {/* Approved Status Actions */}
           {displayStatus === 'Approved' && (
             <div className="space-y-3">
-              {/* Schedule LinkedIn Post — for future-dated posts */}
-              {canPublishToLinkedIn && canScheduleLinkedIn && !isImmediatePost && (
-                <button
-                  onClick={() => handlePostToLinkedIn()}
-                  disabled={loading || isPublishing}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-50 transition-colors"
-                >
-                  {isPublishing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Scheduling LinkedIn post...
-                    </>
-                  ) : (
-                    <>
-                      <Linkedin className="h-4 w-4" />
-                      Schedule LinkedIn Post
-                    </>
-                  )}
-                </button>
-              )}
-
-              {/* Publish Now — always publishes immediately */}
-              {canPublishToLinkedIn && canPublishLinkedIn && (
-                <button
-                  onClick={() => handlePostToLinkedIn(true)}
-                  disabled={loading || isPublishing}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] disabled:opacity-50 transition-colors"
-                >
-                  {isPublishing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Publishing to LinkedIn...
-                    </>
-                  ) : (
-                    <>
-                      <Linkedin className="h-4 w-4" />
-                      Post to LinkedIn Now
-                    </>
-                  )}
-                </button>
-              )}
-
-              {/* Info: LinkedIn not configured */}
-              {!isOAuthReady && (
-                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <div className="text-sm text-blue-700">
-                    <p className="font-medium">LinkedIn not configured</p>
-                    <p className="mt-0.5">Add your LinkedIn API credentials in <Link to="/settings" className="underline font-medium">Settings</Link> to enable direct posting.</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Info: LinkedIn not connected */}
-              {isOAuthReady && !isTeamConnected && (
-                <div className="flex items-start gap-2 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                  <Linkedin className="h-4 w-4 text-blue-600 flex-shrink-0 mt-0.5" />
-                  <div className="text-sm text-blue-700">
-                    <p className="font-medium">LinkedIn not connected</p>
-                    <p className="mt-0.5">Connect your team LinkedIn account in <Link to="/settings" className="underline font-medium">Settings</Link> to enable direct posting.</p>
-                  </div>
-                </div>
-              )}
-
-              {/* Warning if no content body */}
-              {isTeamConnected && !hasLinkedInContent && (
-                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                  <span className="text-sm text-amber-700">
-                    Add content body to enable LinkedIn publishing.
-                  </span>
-                </div>
-              )}
-
-              {/* Image will be included indicator */}
-              {post.image_path && canPublishToLinkedIn && displayStatus === 'Approved' && (
-                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-sm text-green-700">
-                    Image will be published with this post on LinkedIn.
-                  </span>
-                </div>
-              )}
-
-              {/* Warning if token expired */}
-              {isTeamConnected && isTeamExpired && (
-                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                  <span className="text-sm text-amber-700">
-                    LinkedIn token expired. <Link to="/settings" className="underline font-medium">Reconnect in Settings</Link>.
-                  </span>
-                </div>
-              )}
-
-              {/* Publish Error */}
-              {publishError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
-                  <span className="text-sm text-red-700">{publishError}</span>
-                </div>
-              )}
-
-              {/* Publish Warning (e.g. image dropped) */}
-              {publishWarning && (
-                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                  <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
-                  <span className="text-sm text-amber-700">{publishWarning}</span>
-                </div>
-              )}
-
-              {/* Secondary: Mark as Scheduled (without LinkedIn) */}
+              {/* Mark as Scheduled (without LinkedIn) */}
               {canManagePublishingStatus && (
                 <button
                   onClick={handleMoveToScheduled}
