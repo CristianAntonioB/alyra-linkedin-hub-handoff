@@ -22,7 +22,8 @@ import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
 import { saveBrandingConfig } from '@/services/brandingService'
 import { useBranding } from '@/hooks/useBranding'
 import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
-import type { AIProvider, NotificationPrefs, UserRole, SpecialPermissions } from '@/lib/types'
+import type { AIProvider, NotificationPrefs } from '@/lib/types'
+import { useRoles } from '@/hooks/useRoles'
 
 import { SettingsHero } from '@/components/settings/SettingsHero'
 import { SettingsNav } from '@/components/settings/SettingsNav'
@@ -32,12 +33,14 @@ import { NotificationPreferences } from '@/components/settings/NotificationPrefe
 import { AISettings } from '@/components/settings/AISettings'
 import { LinkedInSettings } from '@/components/settings/LinkedInSettings'
 import { UserManagement } from '@/components/settings/UserManagement'
+import { RoleManagement } from '@/components/settings/RoleManagement'
 import { BrandingSettings } from '@/components/settings/BrandingSettings'
 
 export function Settings() {
-  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, isAdmin, refreshProfile } = useAuth()
+  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, refreshProfile } = useAuth()
   const branding = useBranding()
-  const { users, loading: usersLoading, updating, updateUserRole, updateUserPermissions } = useUserManagement()
+  const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
+  const { roles, loading: rolesLoading, createRole, updateRole, deleteRole } = useRoles()
   const {
     teamConnection,
     isTeamConnected,
@@ -311,23 +314,13 @@ export function Settings() {
     setApiKey('')
   }
 
-  const handleRoleChange = async (userId: string, newRole: UserRole) => {
+  const handleRoleChange = async (userId: string, newRoleId: string) => {
     setUserMessage(null)
-    const result = await updateUserRole(userId, newRole)
+    const result = await updateUserRole(userId, newRoleId)
     if (result.success) {
       setUserMessage({ type: 'success', text: 'User role updated successfully!' })
     } else {
       setUserMessage({ type: 'error', text: result.error || 'Failed to update user role.' })
-    }
-  }
-
-  const handlePermissionChange = async (userId: string, perms: SpecialPermissions) => {
-    setUserMessage(null)
-    const result = await updateUserPermissions(userId, perms)
-    if (result.success) {
-      setUserMessage({ type: 'success', text: 'User permissions updated successfully!' })
-    } else {
-      setUserMessage({ type: 'error', text: result.error || 'Failed to update permissions.' })
     }
   }
 
@@ -404,8 +397,8 @@ export function Settings() {
                 onNicknameChange={setProfileNickname}
                 onAvatarUploaded={(url) => { setProfileAvatarUrl(url); refreshProfile() }}
                 email={profile?.email ?? ''}
-                role={profile?.role ?? 'content_lead'}
-                isAdmin={isAdmin}
+                role={profile?.role ?? null}
+                canManageUsers={canManageUsers}
                 saving={savingProfile}
                 canSave={
                   profileFirstName.trim() !== (profile?.first_name || '') ||
@@ -525,17 +518,30 @@ export function Settings() {
               </section>
             )}
 
+            {/* Roles */}
+            {canManageUsers && (
+              <section id="settings-roles" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '275ms' }}>
+                <RoleManagement
+                  roles={roles}
+                  rolesLoading={rolesLoading}
+                  onCreateRole={createRole}
+                  onUpdateRole={updateRole}
+                  onDeleteRole={deleteRole}
+                />
+              </section>
+            )}
+
             {/* User Management */}
             {canManageUsers && (
               <section id="settings-users" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '300ms' }}>
                 <UserManagement
                   users={users}
+                  roles={roles}
                   currentUserId={user?.id}
                   usersLoading={usersLoading}
                   updating={updating}
                   userMessage={userMessage}
                   onRoleChange={handleRoleChange}
-                  onPermissionChange={handlePermissionChange}
                 />
               </section>
             )}

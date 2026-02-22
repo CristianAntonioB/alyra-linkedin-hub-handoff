@@ -11,11 +11,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const fetchProfile = useCallback(async (userId: string, userEmail?: string) => {
+  const fetchProfile = useCallback(async (userId: string, userEmail?: string, userMetadata?: Record<string, unknown>) => {
     try {
       const { data, error: fetchError } = await supabase
         .from('profiles')
-        .select('*')
+        .select('*, role:custom_roles(*)')
         .eq('id', userId)
         .single()
 
@@ -25,15 +25,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const profileInsert: Database['public']['Tables']['profiles']['Insert'] = {
             id: userId,
             email: userEmail,
-            name: userEmail.split('@')[0],
-            role: 'content_lead',
+            name:
+              (userMetadata?.full_name as string) ??
+              (userMetadata?.name as string) ??
+              userEmail.split('@')[0],
+            avatar_url:
+              (userMetadata?.avatar_url as string) ??
+              (userMetadata?.picture as string) ??
+              null,
             onboarding_completed: false,
           }
 
           const { data: newProfile, error: insertError } = await supabase
             .from('profiles')
             .insert(profileInsert)
-            .select()
+            .select('*, role:custom_roles(*)')
             .single()
 
           if (insertError) {
@@ -101,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false
 
-    fetchProfile(user.id, user.email ?? undefined).then((profileData) => {
+    fetchProfile(user.id, user.email ?? undefined, user.user_metadata).then((profileData) => {
       if (!cancelled) {
         setProfile(profileData)
       }

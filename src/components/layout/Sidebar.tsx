@@ -76,7 +76,7 @@ function NavItemLink({ item }: { item: NavItem }) {
 }
 
 export function Sidebar() {
-  const { profile, signOut, canCreatePost, isAdmin, isFounder, canAccessSettings } = useAuth()
+  const { profile, signOut, canCreatePost, canAccessSettings } = useAuth()
   const { appName, tagline, logoUrl } = useBranding()
 
   return (
@@ -114,11 +114,11 @@ export function Sidebar() {
         </div>
 
         {/* Admin section */}
-        {(isAdmin || canAccessSettings) && (
+        {canAccessSettings && (
           <>
             <div className="mx-3 mt-5 mb-3 border-t border-gray-200/60" />
             <div className="space-y-1">
-              {(isAdmin || isFounder) && (
+              {canAccessSettings && (
                 <NavLink
                   to="/audit"
                   className={({ isActive }) =>
@@ -216,7 +216,7 @@ export function Sidebar() {
               {profile?.nickname || profile?.first_name || profile?.name || 'User'}
             </p>
             <p className="text-xs text-gray-400 capitalize">
-              {profile?.role?.replace('_', ' ') || 'Content Lead'}
+              {profile?.role?.name ?? 'Member'}
             </p>
           </div>
           <button

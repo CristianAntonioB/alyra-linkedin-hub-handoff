@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx'
 import { twMerge } from 'tailwind-merge'
 import { format, parseISO, addDays, subDays, isWithinInterval, startOfDay, isSameDay } from 'date-fns'
-import type { PostStatus, UserRole, PerformanceTier, SpecialPermissions } from './types'
+import type { PostStatus, RolePermissions, PerformanceTier } from './types'
 
 // Tailwind class merging utility
 export function cn(...inputs: ClassValue[]) {
@@ -107,33 +107,24 @@ export function getRelativeTime(dateString: string): string {
   return formatDate(dateString)
 }
 
-// Role-based permissions
+// Permission-based access (resolved from the user's custom role)
 export const permissions = {
-  canCreatePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canEditPost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canDeletePost: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canApprovePost: (role: UserRole, specialPerms?: SpecialPermissions) =>
-    ['founder', 'admin'].includes(role) ||
-    (specialPerms?.can_publish_linkedin === true || specialPerms?.can_schedule_linkedin === true),
-  canMoveToReview: (role: UserRole) => ['content_lead', 'founder', 'admin'].includes(role),
-  canViewAllUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canManageUsers: (role: UserRole) => ['admin', 'founder'].includes(role),
-  // Phase 8: AI & Settings permissions
-  canConfigureAI: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canUseAIGeneration: (role: UserRole) => ['content_lead', 'admin', 'founder'].includes(role),
-  canManageTemplates: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canViewAIMetrics: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canAccessSettings: (role: UserRole) => ['admin', 'founder'].includes(role),
-  canManageBranding: (role: UserRole) => ['admin', 'founder'].includes(role),
-  // Phase 31: LinkedIn publish/schedule permissions (role-based + delegated)
-  canPublishLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
-    ['admin', 'founder'].includes(role) || specialPerms?.can_publish_linkedin === true,
-  canScheduleLinkedIn: (role: UserRole, specialPerms?: SpecialPermissions) =>
-    ['admin', 'founder'].includes(role) || specialPerms?.can_schedule_linkedin === true,
-  canManagePublishingStatus: (role: UserRole, specialPerms?: SpecialPermissions) =>
-    ['admin', 'founder'].includes(role) ||
-    specialPerms?.can_publish_linkedin === true ||
-    specialPerms?.can_schedule_linkedin === true,
+  canCreatePost: (perms: RolePermissions | null) => perms?.can_create_post ?? false,
+  canEditPost: (perms: RolePermissions | null) => perms?.can_edit_post ?? false,
+  canDeletePost: (perms: RolePermissions | null) => perms?.can_delete_post ?? false,
+  canApprovePost: (perms: RolePermissions | null) => perms?.can_approve_post ?? false,
+  canMoveToReview: (perms: RolePermissions | null) => perms?.can_move_to_review ?? false,
+  canViewAllUsers: (perms: RolePermissions | null) => perms?.can_view_all_users ?? false,
+  canManageUsers: (perms: RolePermissions | null) => perms?.can_manage_users ?? false,
+  canConfigureAI: (perms: RolePermissions | null) => perms?.can_configure_ai ?? false,
+  canUseAIGeneration: (perms: RolePermissions | null) => perms?.can_use_ai_generation ?? false,
+  canManageTemplates: (perms: RolePermissions | null) => perms?.can_manage_templates ?? false,
+  canViewAIMetrics: (perms: RolePermissions | null) => perms?.can_view_ai_metrics ?? false,
+  canAccessSettings: (perms: RolePermissions | null) => perms?.can_access_settings ?? false,
+  canManageBranding: (perms: RolePermissions | null) => perms?.can_manage_branding ?? false,
+  canPublishLinkedIn: (perms: RolePermissions | null) => perms?.can_publish_linkedin ?? false,
+  canScheduleLinkedIn: (perms: RolePermissions | null) => perms?.can_schedule_linkedin ?? false,
+  canManagePublishingStatus: (perms: RolePermissions | null) => perms?.can_manage_publishing_status ?? false,
 }
 
 // Generate week range string

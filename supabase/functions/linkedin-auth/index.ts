@@ -51,21 +51,21 @@ function jsonResponse(status: number, body: Record<string, unknown>, corsHeaders
 // without repository DB type context, which causes false-positive "never" inferences.
 type SupabaseAdminClient = any
 
-function canManageTeamConnections(role: string | null): boolean {
-  return role === 'admin' || role === 'founder'
-}
-
-async function getRequesterRole(
+async function getRequesterPermissions(
   profileId: string,
   supabaseAdmin: SupabaseAdminClient
-): Promise<string | null> {
+): Promise<Record<string, boolean>> {
   const { data } = await supabaseAdmin
     .from('profiles')
-    .select('role')
+    .select('role:custom_roles(permissions)')
     .eq('id', profileId)
     .maybeSingle()
 
-  return typeof data?.role === 'string' ? data.role : null
+  return (data?.role?.permissions ?? {}) as Record<string, boolean>
+}
+
+function canManageTeamConnections(perms: Record<string, boolean>): boolean {
+  return perms.can_access_settings === true || perms.can_publish_linkedin === true
 }
 
 async function getLinkedInConfig(supabaseAdmin?: SupabaseAdminClient) {
@@ -203,7 +203,7 @@ serve(async (req) => {
     }
 
     const profileId = userData.user.id
-    const requesterRole = await getRequesterRole(profileId, supabaseAdmin)
+    const requesterPerms = await getRequesterPermissions(profileId, supabaseAdmin)
 
     // Rate limiting
     const rateLimitResult = checkRateLimit(profileId, RATE_LIMITS['linkedin-auth'])
@@ -225,7 +225,7 @@ serve(async (req) => {
       if (!code) {
         return jsonResponse(400, { success: false, error: 'Missing authorization code.' }, corsHeaders)
       }
-      if (isTeamConnection && !canManageTeamConnections(requesterRole)) {
+      if (isTeamConnection && !canManageTeamConnections(requesterPerms)) {
         return jsonResponse(403, { success: false, error: 'Only admins/founders can manage team connections.' }, corsHeaders)
       }
 
@@ -300,7 +300,7 @@ serve(async (req) => {
         }
 
         if (targetConnection.is_team_connection) {
-          if (!canManageTeamConnections(requesterRole)) {
+          if (!canManageTeamConnections(requesterPerms)) {
             return jsonResponse(403, { success: false, error: 'Only admins/founders can refresh team connections.' }, corsHeaders)
           }
         } else if (targetConnection.profile_id !== profileId) {
@@ -376,7 +376,7 @@ serve(async (req) => {
         }
 
         if (targetConnection.is_team_connection) {
-          if (!canManageTeamConnections(requesterRole)) {
+          if (!canManageTeamConnections(requesterPerms)) {
             return jsonResponse(403, { success: false, error: 'Only admins/founders can disconnect team connections.' }, corsHeaders)
           }
         } else if (targetConnection.profile_id !== profileId) {
@@ -427,7 +427,7 @@ serve(async (req) => {
     }
 
     if (action === 'set_team_connection') {
-      if (!canManageTeamConnections(requesterRole)) {
+      if (!canManageTeamConnections(requesterPerms)) {
         return jsonResponse(403, { success: false, error: 'Only admins/founders can manage team connections.' }, corsHeaders)
       }
 

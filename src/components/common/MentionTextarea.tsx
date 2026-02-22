@@ -197,7 +197,7 @@ export function MentionTextarea({
               <UserAvatar profile={member} size="xs" />
               <span className="font-medium text-gray-900">{member.name}</span>
               <span className="text-xs text-gray-400 capitalize">
-                {member.role.replace('_', ' ')}
+                {member.role?.name ?? 'Member'}
               </span>
             </button>
           ))}

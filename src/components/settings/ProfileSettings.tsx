@@ -1,8 +1,7 @@
 import { User as UserIcon, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import { cn, cardBase } from '@/lib/utils'
-import { ROLES, ROLE_COLORS } from './settingsConstants'
 import { AvatarUpload } from '@/components/common/AvatarUpload'
-import type { UserRole } from '@/lib/types'
+import type { CustomRole } from '@/lib/types'
 
 interface ProfileSettingsProps {
   userId: string
@@ -15,8 +14,8 @@ interface ProfileSettingsProps {
   onNicknameChange: (value: string) => void
   onAvatarUploaded: (url: string) => void
   email: string
-  role: UserRole
-  isAdmin: boolean
+  role: CustomRole | null
+  canManageUsers: boolean
   saving: boolean
   canSave: boolean
   onSave: () => void
@@ -35,13 +34,14 @@ export function ProfileSettings({
   onAvatarUploaded,
   email,
   role,
-  isAdmin,
+  canManageUsers,
   saving,
   canSave,
   onSave,
   message,
 }: ProfileSettingsProps) {
-  const roleLabel = ROLES.find(r => r.value === role)?.label ?? role
+  const roleLabel = role?.name ?? 'Member'
+  const roleColor = role?.color ?? 'bg-gray-100 text-gray-700'
   const displayName = `${firstName} ${lastName}`.trim() || 'User'
 
   return (
@@ -131,12 +131,12 @@ export function ProfileSettings({
         <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
         <span className={cn(
           'inline-flex items-center px-3 py-1.5 rounded-full text-sm font-medium',
-          ROLE_COLORS[role] ?? 'bg-gray-100 text-gray-700'
+          roleColor
         )}>
           {roleLabel}
         </span>
-        {!isAdmin && role !== 'founder' && (
-          <p className="text-xs text-gray-400 mt-1.5">Contact an admin to change your role</p>
+        {!canManageUsers && (
+          <p className="text-xs text-gray-400 mt-1.5">Contact a role manager to change your role</p>
         )}
       </div>
 

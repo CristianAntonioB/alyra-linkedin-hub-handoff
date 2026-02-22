@@ -39,10 +39,36 @@ describe('canTransitionTo', () => {
 })
 
 describe('permissions', () => {
-  it('enforces role-based actions', () => {
-    expect(permissions.canCreatePost('content_lead')).toBe(true)
-    expect(permissions.canApprovePost('content_lead')).toBe(false)
-    expect(permissions.canViewAllUsers('admin')).toBe(true)
+  const contentLeadPerms = {
+    can_create_post: true, can_edit_post: true, can_delete_post: true,
+    can_approve_post: false, can_move_to_review: true,
+    can_view_all_users: false, can_manage_users: false,
+    can_configure_ai: false, can_use_ai_generation: true,
+    can_manage_templates: false, can_view_ai_metrics: false,
+    can_access_settings: false, can_manage_branding: false,
+    can_publish_linkedin: false, can_schedule_linkedin: false,
+    can_manage_publishing_status: false,
+  }
+  const adminPerms = {
+    can_create_post: true, can_edit_post: true, can_delete_post: true,
+    can_approve_post: true, can_move_to_review: true,
+    can_view_all_users: true, can_manage_users: true,
+    can_configure_ai: true, can_use_ai_generation: true,
+    can_manage_templates: true, can_view_ai_metrics: true,
+    can_access_settings: true, can_manage_branding: true,
+    can_publish_linkedin: true, can_schedule_linkedin: true,
+    can_manage_publishing_status: true,
+  }
+
+  it('enforces permission-based actions', () => {
+    expect(permissions.canCreatePost(contentLeadPerms)).toBe(true)
+    expect(permissions.canApprovePost(contentLeadPerms)).toBe(false)
+    expect(permissions.canViewAllUsers(adminPerms)).toBe(true)
+  })
+
+  it('returns false for null permissions', () => {
+    expect(permissions.canCreatePost(null)).toBe(false)
+    expect(permissions.canApprovePost(null)).toBe(false)
   })
 })
 

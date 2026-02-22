@@ -1,13 +1,12 @@
 import type { Profile } from '@/lib/types'
-import { ROLE_COLORS, ROLES } from './settingsConstants'
 
 interface SettingsHeroProps {
   profile: Profile | null
 }
 
 export function SettingsHero({ profile }: SettingsHeroProps) {
-  const roleLabel = ROLES.find(r => r.value === profile?.role)?.label ?? profile?.role?.replace('_', ' ') ?? 'User'
-  const roleColor = profile?.role ? ROLE_COLORS[profile.role] : 'bg-white/20 text-white'
+  const roleLabel = profile?.role?.name ?? 'User'
+  const roleColor = profile?.role?.color ?? 'bg-white/20 text-white'
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-gradient-brand p-6 sm:p-8 text-white animate-fade-in">

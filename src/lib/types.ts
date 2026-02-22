@@ -9,7 +9,7 @@ export type Database = {
           id: string
           email: string
           name: string
-          role?: UserRole
+          role_id?: string
           avatar_url?: string | null
           first_name?: string | null
           last_name?: string | null
@@ -23,7 +23,7 @@ export type Database = {
           id?: string
           email?: string
           name?: string
-          role?: UserRole
+          role_id?: string
           avatar_url?: string | null
           first_name?: string | null
           last_name?: string | null
@@ -31,6 +31,28 @@ export type Database = {
           onboarding_completed?: boolean
           notification_prefs?: NotificationPrefs
           created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      custom_roles: {
+        Row: CustomRole
+        Insert: {
+          id?: string
+          name: string
+          description?: string | null
+          permissions?: RolePermissions
+          is_owner_role?: boolean
+          color?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          description?: string | null
+          permissions?: RolePermissions
+          is_owner_role?: boolean
+          color?: string
           updated_at?: string
         }
         Relationships: []
@@ -1024,8 +1046,37 @@ export type Database = {
   }
 }
 
-// User roles
-export type UserRole = 'founder' | 'content_lead' | 'admin'
+// Role permissions carried by each custom role
+export type RolePermissions = {
+  can_create_post: boolean
+  can_edit_post: boolean
+  can_delete_post: boolean
+  can_approve_post: boolean
+  can_move_to_review: boolean
+  can_view_all_users: boolean
+  can_manage_users: boolean
+  can_configure_ai: boolean
+  can_use_ai_generation: boolean
+  can_manage_templates: boolean
+  can_view_ai_metrics: boolean
+  can_access_settings: boolean
+  can_manage_branding: boolean
+  can_publish_linkedin: boolean
+  can_schedule_linkedin: boolean
+  can_manage_publishing_status: boolean
+}
+
+// Custom role definition (stored in custom_roles table)
+export type CustomRole = {
+  id: string
+  name: string
+  description: string | null
+  permissions: RolePermissions
+  is_owner_role: boolean
+  color: string
+  created_at: string
+  updated_at: string
+}
 
 // Notification preference keys (matches NotificationType)
 export type NotificationPrefs = {
@@ -1042,25 +1093,19 @@ export type NotificationPrefs = {
   mute_all?: boolean
 }
 
-// Special permissions granted by admins/founders to individual users
-export type SpecialPermissions = {
-  can_publish_linkedin?: boolean
-  can_schedule_linkedin?: boolean
-}
-
 // Profile (extends auth.users)
 export type Profile = {
   id: string
   email: string
   name: string
-  role: UserRole
+  role_id: string
+  role: CustomRole | null  // Joined from custom_roles
   avatar_url: string | null
   first_name: string | null
   last_name: string | null
   nickname: string | null
   onboarding_completed: boolean
   notification_prefs: NotificationPrefs
-  special_permissions: SpecialPermissions
   created_at: string
   updated_at: string
 }
