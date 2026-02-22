@@ -1,3 +1,4 @@
+import { useState, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import {
@@ -14,6 +15,8 @@ import {
   Settings,
   Plus,
   LogOut,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useBranding } from '@/hooks/useBranding'
@@ -41,7 +44,7 @@ const growAndMeasure: NavItem[] = [
   { name: 'Repurpose', href: '/repurpose', icon: Archive, color: 'from-indigo-400 to-indigo-700' },
 ]
 
-function NavItemLink({ item }: { item: NavItem }) {
+function NavItemLink({ item, isCollapsed }: { item: NavItem; isCollapsed: boolean }) {
   return (
     <NavLink
       to={item.href}
@@ -62,16 +65,17 @@ function NavItemLink({ item }: { item: NavItem }) {
           )}
           <div
             className={cn(
-              'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br shadow-sm transition-all duration-200',
+              'flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-lg bg-gradient-to-br shadow-sm transition-all duration-200',
               item.color,
               isActive
                 ? 'opacity-100 scale-110 shadow-md'
                 : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
             )}
+            title={isCollapsed ? item.name : undefined}
           >
             <item.icon className="h-4 w-4 text-white" />
           </div>
-          <span>{item.name}</span>
+          {!isCollapsed && <span className="truncate">{item.name}</span>}
         </>
       )}
     </NavLink>
@@ -81,38 +85,78 @@ function NavItemLink({ item }: { item: NavItem }) {
 export function Sidebar() {
   const { profile, signOut, canCreatePost, canAccessSettings } = useAuth()
   const { appName, tagline, logoUrl } = useBranding()
+  const [isCollapsed, setIsCollapsed] = useState(false)
+
+  useEffect(() => {
+    const saved = localStorage.getItem('alyra-sidebar-collapsed')
+    if (saved === 'true') setIsCollapsed(true)
+  }, [])
+
+  const toggleCollapse = () => {
+    setIsCollapsed(prev => {
+      const next = !prev
+      localStorage.setItem('alyra-sidebar-collapsed', String(next))
+      return next
+    })
+  }
 
   return (
-    <div className="flex h-screen w-64 flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700">
+    <div className={cn(
+      "flex h-screen flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700 transition-all duration-300 relative",
+      isCollapsed ? "w-20" : "w-64"
+    )}>
+      {/* Collapse Toggle Button */}
+      <button
+        onClick={toggleCollapse}
+        className="absolute -right-3 top-6 flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm hover:text-gray-900 hover:shadow z-50 transition-colors focus-ring"
+        title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+      >
+        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
+      </button>
+
       {/* Logo */}
-      <div className="flex h-16 items-center px-6 border-b border-gray-200/40">
-        {logoUrl ? (
-          <img src={logoUrl} alt={appName} className="h-8 max-w-[120px] object-contain" />
+      <div className={cn("flex h-16 items-center border-b border-gray-200/40", isCollapsed ? "justify-center px-0" : "px-6")}>
+        {isCollapsed ? (
+          <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">
+            {appName.charAt(0)}
+          </span>
         ) : (
-          <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">{appName}</span>
+          <>
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="h-8 max-w-[120px] object-contain" />
+            ) : (
+              <span className="text-xl font-bold bg-gradient-brand bg-clip-text text-transparent">{appName}</span>
+            )}
+            <span className="ml-2 text-xs font-medium text-gray-400 tracking-wide uppercase truncate">{tagline}</span>
+          </>
         )}
-        <span className="ml-2 text-xs font-medium text-gray-400 tracking-wide uppercase">{tagline}</span>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-4 py-4 overflow-y-auto">
+      <nav className="flex-1 px-3 py-4 overflow-y-auto overflow-x-hidden">
         {/* Plan & Create */}
-        <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
-          Plan & Create
-        </p>
+        {!isCollapsed && (
+          <p className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-400 truncate">
+            Plan & Create
+          </p>
+        )}
         <div className="space-y-1">
           {planAndCreate.map((item) => (
-            <NavItemLink key={item.name} item={item} />
+            <NavItemLink key={item.name} item={item} isCollapsed={isCollapsed} />
           ))}
         </div>
 
         {/* Grow & Measure */}
-        <p className="px-3 mt-5 mb-2 text-[10px] font-semibold uppercase tracking-widest text-gray-400">
-          Grow & Measure
-        </p>
+        <div className={cn("mt-5 mb-2", isCollapsed ? "border-t border-gray-200/60 mx-2 pt-5" : "")}>
+          {!isCollapsed && (
+            <p className="px-3 text-[10px] font-semibold uppercase tracking-widest text-gray-400 truncate">
+              Grow & Measure
+            </p>
+          )}
+        </div>
         <div className="space-y-1">
           {growAndMeasure.map((item) => (
-            <NavItemLink key={item.name} item={item} />
+            <NavItemLink key={item.name} item={item} isCollapsed={isCollapsed} />
           ))}
         </div>
 
@@ -140,15 +184,16 @@ export function Sidebar() {
                       )}
                       <div
                         className={cn(
-                          'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-gray-500 to-gray-700 shadow-sm transition-all duration-200',
+                          'flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-lg bg-gradient-to-br from-gray-500 to-gray-700 shadow-sm transition-all duration-200',
                           isActive
                             ? 'opacity-100 scale-110 shadow-md'
                             : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
                         )}
+                        title={isCollapsed ? "Audit Log" : undefined}
                       >
                         <FileText className="h-4 w-4 text-white" />
                       </div>
-                      <span>Audit Log</span>
+                      {!isCollapsed && <span className="truncate">Audit Log</span>}
                     </>
                   )}
                 </NavLink>
@@ -173,15 +218,16 @@ export function Sidebar() {
                       )}
                       <div
                         className={cn(
-                          'flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-slate-400 to-slate-600 shadow-sm transition-all duration-200',
+                          'flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-lg bg-gradient-to-br from-slate-400 to-slate-600 shadow-sm transition-all duration-200',
                           isActive
                             ? 'opacity-100 scale-110 shadow-md'
                             : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
                         )}
+                        title={isCollapsed ? "Settings" : undefined}
                       >
                         <Settings className="h-4 w-4 text-white" />
                       </div>
-                      <span>Settings</span>
+                      {!isCollapsed && <span className="truncate">Settings</span>}
                     </>
                   )}
                 </NavLink>
@@ -193,48 +239,62 @@ export function Sidebar() {
 
       {/* Create Post */}
       {canCreatePost && (
-        <div className="p-4 mt-auto">
+        <div className="p-3 mt-auto">
           <NavLink
             to="/posts/new"
-            className="group w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-semibold bg-gradient-brand text-white shadow-glow-brand transition-all duration-200 hover:shadow-lg hover:scale-[1.03] active:scale-[0.98]"
+            className={cn(
+              "group flex items-center justify-center gap-2 rounded-xl text-sm font-semibold bg-gradient-brand text-white shadow-glow-brand transition-all duration-200 hover:shadow-lg hover:scale-[1.03] active:scale-[0.98]",
+              isCollapsed ? "w-10 h-10 mx-auto p-0" : "w-full py-2.5 px-4"
+            )}
+            title={isCollapsed ? "Create Post" : undefined}
           >
-            <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90" />
-            Create Post
+            <Plus className="h-5 w-5 transition-transform duration-200 group-hover:rotate-90 flex-shrink-0" />
+            {!isCollapsed && <span className="truncate">Create Post</span>}
           </NavLink>
         </div>
       )}
 
       {/* User section */}
-      <div className="border-t border-gray-200/40 p-4">
-        <div className="flex items-center gap-3">
+      <div className="border-t border-gray-200/40 p-3">
+        <div className={cn("flex items-center", isCollapsed ? "justify-center" : "gap-3 px-1")}>
           {profile?.avatar_url ? (
             <img
               src={profile.avatar_url}
               alt={profile.name || 'User'}
-              className="h-10 w-10 rounded-full object-cover ring-2 ring-white shadow-sm"
+              className="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-2 ring-white shadow-sm"
+              title={isCollapsed ? `${profile.name} • Sign out` : undefined}
+              onClick={isCollapsed ? signOut : undefined}
             />
           ) : (
-            <div className="h-10 w-10 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white shadow-sm">
+            <button
+              className="h-10 w-10 flex-shrink-0 rounded-full bg-gradient-brand flex items-center justify-center ring-2 ring-white shadow-sm cursor-pointer"
+              title={isCollapsed ? `${profile?.name || 'User'} • Sign out` : undefined}
+              onClick={isCollapsed ? signOut : undefined}
+            >
               <span className="text-sm font-medium text-white">
                 {profile?.name?.charAt(0).toUpperCase() || 'U'}
               </span>
-            </div>
+            </button>
           )}
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 truncate">
-              {profile?.nickname || profile?.first_name || profile?.name || 'User'}
-            </p>
-            <p className="text-xs text-gray-400 capitalize">
-              {profile?.role?.name ?? 'Member'}
-            </p>
-          </div>
-          <button
-            onClick={signOut}
-            className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors duration-200"
-            title="Sign out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
+          {!isCollapsed && (
+            <>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-gray-900 truncate">
+                  {profile?.nickname || profile?.first_name || profile?.name || 'User'}
+                </p>
+                <p className="text-xs text-gray-400 capitalize truncate">
+                  {profile?.role?.name ?? 'Member'}
+                </p>
+              </div>
+              <button
+                onClick={signOut}
+                className="p-2 flex-shrink-0 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors duration-200"
+                title="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
