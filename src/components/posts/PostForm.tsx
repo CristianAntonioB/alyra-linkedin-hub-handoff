@@ -848,7 +848,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          className="px-4 py-2 text-sm font-medium text-gray-600 bg-white/80 border border-gray-200 rounded-lg hover:bg-gray-50 hover:border-gray-300 transition-all duration-200"
+          className="px-4 py-2 text-sm font-medium text-gray-600 bg-white/80 border border-gray-200 rounded-xl shadow-sm hover:bg-gray-50 hover:border-gray-300 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]"
         >
           Cancel
         </button>
@@ -859,7 +859,7 @@ export function PostForm({ post, mode }: PostFormProps) {
                 type="button"
                 disabled={!canPublishToLinkedIn || saving || isPublishing}
                 onClick={() => setPendingLinkedInMode('schedule')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-lg hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#0a66c2] bg-white border border-[#0a66c2]/30 rounded-xl shadow-sm hover:bg-[#0a66c2]/5 hover:border-[#0a66c2]/50 hover:scale-[1.02] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]"
               >
                 {saving && isPublishing && activeLinkedInMode === 'schedule' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -874,7 +874,7 @@ export function PostForm({ post, mode }: PostFormProps) {
                 type="button"
                 disabled={!canPublishToLinkedIn || saving || isPublishing}
                 onClick={() => setPendingLinkedInMode('publish_now')}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] rounded-lg hover:bg-[#004182] shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#0a66c2] rounded-xl hover:bg-[#004182] shadow-sm hover:shadow-md hover:scale-[1.03] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]"
               >
                 {saving && isPublishing && activeLinkedInMode === 'publish_now' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -889,7 +889,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         <button
           type="submit"
           disabled={saving || isPublishing}
-          className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white rounded-lg shadow-sm bg-gradient-brand hover:opacity-90 hover:shadow-glow-brand disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+          className="inline-flex items-center gap-2 px-5 py-2 text-sm font-medium text-white rounded-xl shadow-sm bg-gradient-brand hover:shadow-lg hover:shadow-glow-brand hover:scale-[1.03] active:scale-[0.98] disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]"
         >
           {saving && !isPublishing && <Loader2 className="h-4 w-4 animate-spin" />}
           {submitButtonText}

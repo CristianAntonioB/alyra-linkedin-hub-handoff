@@ -165,9 +165,9 @@ export function ContentCalendar() {
           {canCreatePost && (
             <Link
               to="/posts/new"
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-xl hover:bg-primary-700 transition-colors"
+              className="group inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-gradient-brand rounded-xl shadow-glow-brand hover:shadow-lg hover:scale-[1.03] active:scale-[0.98] transition-all duration-200"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 transition-transform duration-200 group-hover:rotate-90" />
               Create Post
             </Link>
           )}
