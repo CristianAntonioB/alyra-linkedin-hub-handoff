@@ -5,7 +5,9 @@ import { ThemeSupa } from '@supabase/auth-ui-shared'
 import { supabase, isMissingEnvVars } from '@/lib/supabase'
 import { useAuth } from '@/hooks/useAuth'
 import { useBranding } from '@/hooks/useBranding'
-import { CURATED_ICONS } from '@/lib/iconMap'
+import { AmbientBackground } from '@/components/login/AmbientBackground'
+import { FeatureChips } from '@/components/login/FeatureChips'
+import { FeatureShowcase } from '@/components/login/FeatureShowcase'
 
 export function Login() {
   const navigate = useNavigate()
@@ -105,58 +107,51 @@ export function Login() {
 
   return (
     <div className="min-h-screen flex">
-      {/* Left Panel - Brand */}
+      {/* Left Panel - Animated Showcase */}
       <div
-        className="hidden lg:flex lg:w-1/2 p-12 flex-col justify-between relative overflow-hidden"
-        style={gradientStyle}
+        className="hidden lg:flex lg:w-1/2 flex-col relative overflow-hidden animate-gradient-shift"
+        style={{
+          background: `linear-gradient(135deg, ${gradientStart}, ${gradientEnd})`,
+          backgroundSize: '200% 200%',
+        }}
       >
-        {/* Decorative circles */}
-        <div className="absolute top-0 right-0 w-64 h-64 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/2" />
+        <AmbientBackground />
 
-        {/* Logo & Tagline */}
-        <div className="relative z-10">
-          {logoUrl ? (
-            <img src={logoUrl} alt={appName} className="h-12 max-w-[200px] object-contain mb-2" />
-          ) : (
-            <h1 className="text-4xl font-bold text-white mb-2">{appName}</h1>
-          )}
-          <p className="text-white/70 text-lg">{tagline}</p>
-        </div>
-
-        {/* Features */}
-        <div className="relative z-10 space-y-6">
-          {featureHighlights.map((feature, index) => {
-            const Icon = CURATED_ICONS[feature.icon]
-            return (
-              <div key={index} className="flex items-start gap-4">
-                <div className="flex-shrink-0 w-10 h-10 bg-white/10 rounded-xl flex items-center justify-center">
-                  {Icon && <Icon className="w-5 h-5 text-white" />}
-                </div>
-                <div>
-                  <h3 className="text-white font-medium">{feature.title}</h3>
-                  <p className="text-white/70 text-sm">{feature.description}</p>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-
-        {/* Footer */}
-        {footerText && (
-          <div className="relative z-10">
-            <p className="text-white/60 text-sm">
-              {footerText}
-            </p>
+        <div className="relative z-10 flex flex-col h-full p-10 xl:p-12">
+          {/* Logo & Tagline */}
+          <div className="animate-fade-in">
+            {logoUrl ? (
+              <img src={logoUrl} alt={appName} className="h-10 max-w-[180px] object-contain mb-2" />
+            ) : (
+              <h1 className="text-3xl font-bold text-white mb-1">{appName}</h1>
+            )}
+            <p className="text-white/60 text-sm">{tagline}</p>
           </div>
-        )}
+
+          {/* Feature Chips */}
+          <div className="mt-6 animate-stagger-fade-in delay-200">
+            <FeatureChips highlights={featureHighlights} />
+          </div>
+
+          {/* Feature Showcase Carousel */}
+          <div className="flex-1 flex items-center animate-slide-up delay-400">
+            <FeatureShowcase />
+          </div>
+
+          {/* Footer */}
+          {footerText && (
+            <div className="animate-fade-in delay-500">
+              <p className="text-white/40 text-xs">{footerText}</p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Right Panel - Auth */}
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-8 bg-surface-base">
         <div className="w-full max-w-md">
           {/* Mobile Logo */}
-          <div className="lg:hidden text-center mb-8">
+          <div className="lg:hidden text-center mb-8 animate-fade-in">
             {logoUrl ? (
               <img src={logoUrl} alt={appName} className="h-10 max-w-[180px] object-contain mx-auto mb-1" />
             ) : (
@@ -166,13 +161,13 @@ export function Login() {
           </div>
 
           {/* Welcome Header */}
-          <div className="mb-8">
+          <div className="mb-8 animate-fade-in">
             <h2 className="text-2xl font-semibold text-gray-900">{welcomeHeading}</h2>
             <p className="text-gray-500 mt-1">{welcomeSubtitle}</p>
           </div>
 
           {/* Auth Form */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6 sm:p-8">
+          <div className="bg-white rounded-xl border border-gray-100 shadow-card p-6 sm:p-8 animate-slide-up delay-100">
             <Auth
               supabaseClient={supabase}
               appearance={{
@@ -210,7 +205,7 @@ export function Login() {
           </div>
 
           {/* Divider */}
-          <div className="flex items-center gap-4 my-6">
+          <div className="flex items-center gap-4 my-6 animate-fade-in delay-200">
             <hr className="flex-1 border-gray-200" />
             <span className="text-sm text-gray-400">or</span>
             <hr className="flex-1 border-gray-200" />
@@ -219,7 +214,7 @@ export function Login() {
           {/* SSO Button */}
           <button
             onClick={handleGoogleLogin}
-            className="w-full flex items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-3 mb-6 font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:shadow-lg hover:scale-[1.03] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]"
+            className="w-full flex items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-3 mb-6 font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:shadow-lg hover:scale-[1.03] active:scale-[0.98] transition-all duration-200 ease-[cubic-bezier(0.25,0.46,0.45,0.94)] animate-slide-up delay-300"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
@@ -232,7 +227,7 @@ export function Login() {
 
           {/* Mobile Footer */}
           {footerText && (
-            <p className="lg:hidden text-center text-sm text-gray-400 mt-6">
+            <p className="lg:hidden text-center text-sm text-gray-400 mt-6 animate-fade-in delay-400">
               {footerText}
             </p>
           )}

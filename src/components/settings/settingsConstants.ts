@@ -1,4 +1,4 @@
-import { User as UserIcon, Bell, Bot, Mic, Linkedin, Users, Shield, Palette, type LucideIcon } from 'lucide-react'
+import { User as UserIcon, Bell, Bot, Mic, Linkedin, Users, Shield, Palette, BarChart3, Search, type LucideIcon } from 'lucide-react'
 import type { AIProvider } from '@/lib/types'
 
 export const PROVIDERS: { value: AIProvider; label: string; description: string }[] = [
@@ -58,6 +58,8 @@ export const ALL_SECTIONS: SettingsSection[] = [
   { id: 'settings-profile', label: 'Profile', icon: UserIcon, group: 'personal' },
   { id: 'settings-notifications', label: 'Notifications', icon: Bell, group: 'personal' },
   { id: 'settings-ai', label: 'AI Configuration', icon: Bot, group: 'ai_content' },
+  { id: 'settings-usage', label: 'AI Usage & Cost', icon: BarChart3, group: 'ai_content' },
+  { id: 'settings-research', label: 'Web Research', icon: Search, group: 'ai_content' },
   { id: 'settings-voice', label: 'Voice Profile', icon: Mic, group: 'ai_content' },
   { id: 'settings-linkedin', label: 'LinkedIn', icon: Linkedin, group: 'integrations' },
   { id: 'settings-branding', label: 'Branding', icon: Palette, group: 'admin' },

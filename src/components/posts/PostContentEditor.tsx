@@ -12,7 +12,7 @@
  */
 
 import { useState, useEffect } from 'react'
-import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type, ImageIcon, X, Loader2 } from 'lucide-react'
+import { Edit3, Eye, Hash, TrendingUp, Plus, BarChart3, Sparkles, Type, ImageIcon, X, Loader2, AlertTriangle } from 'lucide-react'
 import { RichTextEditor } from '@/components/common/RichTextEditor'
 import { calculateLinkedInCharCount } from '@/lib/linkedinCharCount'
 import { PostPreview } from '@/components/posts/PostPreview'
@@ -52,6 +52,7 @@ interface PostContentEditorProps {
   onClearFramework?: () => void
   onSessionIdChange?: (sessionId: string) => void
   imagePreviewUrl?: string | null
+  imagePreviewFailed?: boolean
   onImageSelect?: (file: File) => void
   onImageRemove?: () => void
   uploadingImage?: boolean
@@ -78,6 +79,7 @@ export function PostContentEditor({
   onClearFramework,
   onSessionIdChange,
   imagePreviewUrl,
+  imagePreviewFailed,
   onImageSelect,
   onImageRemove,
   uploadingImage,
@@ -340,6 +342,26 @@ export function PostContentEditor({
                           <X className="h-4 w-4" />
                         </button>
                       )}
+                    </div>
+                  ) : imagePreviewFailed ? (
+                    <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                      <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                      <div className="flex-1">
+                        <p className="text-sm font-medium text-amber-800">Image attached but preview unavailable</p>
+                        <p className="text-xs text-amber-700 mt-1">
+                          The stored image cannot be previewed. You can remove it and re-upload if needed.
+                        </p>
+                        {onImageRemove && (
+                          <button
+                            type="button"
+                            onClick={onImageRemove}
+                            className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                            Remove Image
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <FileUploadZone

@@ -26,28 +26,42 @@ export async function getPostImageUrl(filePath: string): Promise<string> {
   return data.signedUrl
 }
 
+export interface ImageUrlResult {
+  url: string | null
+  /** True when image_path is set but the signed URL could not be generated */
+  urlFailed: boolean
+  error: string | null
+}
+
+export async function resolvePostImageUrl(filePath: string | null): Promise<ImageUrlResult> {
+  if (!filePath) return { url: null, urlFailed: false, error: null }
+
+  try {
+    const url = await getPostImageUrl(filePath)
+    return { url, urlFailed: false, error: null }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to load image preview'
+    console.warn('Image URL resolution failed for', filePath, ':', message)
+    return { url: null, urlFailed: true, error: message }
+  }
+}
+
 export async function copyPostImage(
   sourcePath: string,
   userId: string
-): Promise<string | null> {
-  try {
-    const sourceFileName = sourcePath.replace(/^[^/]+\/\d+-/, '')
-    const destPath = `${userId}/${Date.now()}-copy-${sourceFileName}`
+): Promise<string> {
+  const sourceFileName = sourcePath.replace(/^[^/]+\/\d+-/, '')
+  const destPath = `${userId}/${Date.now()}-copy-${sourceFileName}`
 
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .copy(sourcePath, destPath)
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .copy(sourcePath, destPath)
 
-    if (error) {
-      console.error('Failed to copy post image:', error)
-      return null
-    }
-
-    return destPath
-  } catch (err) {
-    console.error('Failed to copy post image:', err)
-    return null
+  if (error) {
+    throw new Error(`Failed to copy image: ${error.message}`)
   }
+
+  return destPath
 }
 
 export async function deletePostImage(filePath: string): Promise<void> {

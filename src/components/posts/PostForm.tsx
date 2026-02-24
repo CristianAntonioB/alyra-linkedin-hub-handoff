@@ -18,7 +18,7 @@ import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { FileText, Calendar, Target, Layers, Sparkles, Loader2, Linkedin } from 'lucide-react'
 import { cn, cardBase, formatDate, formatTime } from '@/lib/utils'
 import { US_TIMEZONE_OPTIONS, detectUserTimezone, toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
-import { uploadPostImage, getPostImageUrl, deletePostImage } from '@/services/postImages'
+import { uploadPostImage, resolvePostImageUrl, deletePostImage } from '@/services/postImages'
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
 import RemixDropdown from '@/components/posts/RemixDropdown'
 import type { RemixMode } from '@/services/ai/remixService'
@@ -61,6 +61,7 @@ export function PostForm({ post, mode }: PostFormProps) {
   const [showFrameworkPicker, setShowFrameworkPicker] = useState(false)
   const [selectedFramework, setSelectedFramework] = useState<PostFramework | null>(null)
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+  const [imagePreviewFailed, setImagePreviewFailed] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
   const [showRemixDropdown, setShowRemixDropdown] = useState(false)
   const [isPublishing, setIsPublishing] = useState(false)
@@ -141,7 +142,10 @@ export function PostForm({ post, mode }: PostFormProps) {
   // Load existing image signed URL when editing
   useEffect(() => {
     if (post?.image_path) {
-      getPostImageUrl(post.image_path).then(setImagePreviewUrl).catch(console.error)
+      resolvePostImageUrl(post.image_path).then(result => {
+        setImagePreviewUrl(result.url)
+        setImagePreviewFailed(result.urlFailed)
+      })
     }
   }, [post?.image_path])
 
@@ -560,6 +564,7 @@ export function PostForm({ post, mode }: PostFormProps) {
                 setFormData(prev => ({ ...prev, framework_id: null }))
               }}
               imagePreviewUrl={imagePreviewUrl}
+              imagePreviewFailed={imagePreviewFailed}
               onImageSelect={handleImageSelect}
               onImageRemove={handleImageRemove}
               uploadingImage={uploadingImage}

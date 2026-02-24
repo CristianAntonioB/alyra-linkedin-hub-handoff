@@ -17,8 +17,9 @@ import { useVoiceProfile } from '@/hooks/useVoiceProfile'
 import { useAIUsage } from '@/hooks/useAIUsage'
 import { useTavilyUsage } from '@/hooks/useTavilyUsage'
 import { useSettingsNav } from '@/hooks/useSettingsNav'
+import { cn, cardBase } from '@/lib/utils'
 import { supabase } from '@/lib/supabase'
-import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
+import { getAIConfig, saveAIConfig, saveUserQuota } from '@/services/ai/aiService'
 import { saveBrandingConfig } from '@/services/brandingService'
 import { useBranding } from '@/hooks/useBranding'
 import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
@@ -31,13 +32,16 @@ import { ALL_SECTIONS, type SettingsSection } from '@/components/settings/settin
 import { ProfileSettings } from '@/components/settings/ProfileSettings'
 import { NotificationPreferences } from '@/components/settings/NotificationPreferences'
 import { AISettings } from '@/components/settings/AISettings'
+import { AIUsageTracker } from '@/components/settings/AIUsageTracker'
+import { WebResearchSettings } from '@/components/settings/WebResearchSettings'
+import { VoiceProfileSettings } from '@/components/settings/VoiceProfileSettings'
 import { LinkedInSettings } from '@/components/settings/LinkedInSettings'
 import { UserManagement } from '@/components/settings/UserManagement'
 import { RoleManagement } from '@/components/settings/RoleManagement'
 import { BrandingSettings } from '@/components/settings/BrandingSettings'
 
 export function Settings() {
-  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, refreshProfile } = useAuth()
+  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, canViewAIMetrics, refreshProfile } = useAuth()
   const branding = useBranding()
   const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
   const { roles, loading: rolesLoading, createRole, updateRole, deleteRole } = useRoles()
@@ -69,13 +73,15 @@ export function Settings() {
     eligiblePostCount,
     MIN_POSTS_FOR_ANALYSIS,
   } = useVoiceProfile()
+  // Org-wide usage filter: admins default to all users, others to self
+  const [usageProfileFilter, setUsageProfileFilter] = useState<string | null | undefined>(undefined)
   const {
     summary: usageSummary,
     quota: usageQuota,
     loading: usageLoading,
     lastUpdatedAt: usageLastUpdatedAt,
     refetch: refetchUsage,
-  } = useAIUsage(undefined, undefined, 5 * 60 * 1000) // auto-refresh every 5 min
+  } = useAIUsage(undefined, undefined, 5 * 60 * 1000, usageProfileFilter) // auto-refresh every 5 min
   const { tavilyUsage } = useTavilyUsage(5 * 60 * 1000)
 
   const canTrain = eligiblePostCount !== null && eligiblePostCount >= MIN_POSTS_FOR_ANALYSIS
@@ -125,9 +131,12 @@ export function Settings() {
   // Snapshot of loaded AI config for cancel-edit restoration
   const loadedAIConfig = useRef<{ provider: AIProvider; model: string } | null>(null)
 
-  // Build visible sections based on permissions
+  // Build visible sections based on permissions and AI state
+  const aiActive = isEnabled && provider !== 'none'
   const visibleSections = useMemo<SettingsSection[]>(() => {
     const sections = ALL_SECTIONS.filter(s => {
+      if (s.id === 'settings-usage' && !aiActive) return false
+      if (s.id === 'settings-research' && !aiActive) return false
       if (s.id === 'settings-linkedin' && !canConfigureAI) return false
       if (s.id === 'settings-branding' && !canManageBranding) return false
       if (s.id === 'settings-users' && !canManageUsers) return false
@@ -137,6 +146,12 @@ export function Settings() {
     return sections.map(s => {
       if (s.id === 'settings-ai') {
         return { ...s, status: isEnabled && hasExistingKey ? 'configured' as const : null }
+      }
+      if (s.id === 'settings-usage') {
+        return { ...s, status: usageSummary ? 'configured' as const : null }
+      }
+      if (s.id === 'settings-research') {
+        return { ...s, status: webResearchEnabled ? 'configured' as const : null }
       }
       if (s.id === 'settings-voice') {
         return { ...s, status: voiceData ? 'configured' as const : null }
@@ -148,7 +163,7 @@ export function Settings() {
       }
       return s
     })
-  }, [canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, voiceData, isTeamConnected, isTeamExpired])
+  }, [aiActive, canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, usageSummary, webResearchEnabled, voiceData, isTeamConnected, isTeamExpired])
 
   const sectionIds = useMemo(() => visibleSections.map(s => s.id), [visibleSections])
   const { activeSection, scrollToSection } = useSettingsNav(sectionIds)
@@ -213,6 +228,23 @@ export function Settings() {
   }, [branding.loading, branding.appName, branding.tagline, branding.footerText, branding.logoUrl,
       branding.welcomeHeading, branding.welcomeSubtitle, branding.featureHighlights,
       branding.gradientStart, branding.gradientEnd, branding.accentColor])
+
+  // Default to org-wide view once admin permissions are confirmed
+  useEffect(() => {
+    if (canViewAIMetrics) {
+      setUsageProfileFilter(null)
+    }
+  }, [canViewAIMetrics])
+
+  // Build profile list for the usage dropdown
+  const usageProfiles = useMemo(() => {
+    if (!canViewAIMetrics || !users?.length) return null
+    return users.map(u => ({
+      id: u.id,
+      name: u.nickname || u.name,
+      email: u.email,
+    }))
+  }, [canViewAIMetrics, users])
 
   // Permission check — must be after all hooks
   if (!canAccessSettings) {
@@ -328,6 +360,19 @@ export function Settings() {
     setApiKey('')
   }
 
+  const handleWebResearchToggle = async (enabled: boolean) => {
+    setWebResearchEnabled(enabled)
+    if (user?.id) {
+      await saveAIConfig(user.id, {
+        provider,
+        api_key_encrypted: undefined,
+        model_preference: model,
+        is_enabled: isEnabled,
+        web_research_enabled: enabled,
+      })
+    }
+  }
+
   const handleRoleChange = async (userId: string, newRoleId: string) => {
     setUserMessage(null)
     const result = await updateUserRole(userId, newRoleId)
@@ -335,6 +380,15 @@ export function Settings() {
       setUserMessage({ type: 'success', text: 'User role updated successfully!' })
     } else {
       setUserMessage({ type: 'error', text: result.error || 'Failed to update user role.' })
+    }
+  }
+
+  const handleUserQuotaChange = async (profileId: string, quota: number | null, budgetCents: number | null) => {
+    try {
+      await saveUserQuota(profileId, quota, budgetCents)
+      refetchUsage()
+    } catch (err) {
+      console.error('Failed to save per-user quota:', err)
     }
   }
 
@@ -452,7 +506,7 @@ export function Settings() {
               </section>
             )}
 
-            {/* AI Configuration + Voice Profile */}
+            {/* AI Configuration */}
             <section id="settings-ai" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '150ms' }}>
               <AISettings
                 provider={provider}
@@ -468,16 +522,47 @@ export function Settings() {
                 onModelChange={setModel}
                 onSave={handleSave}
                 onCancelEdit={handleAICancelEdit}
-                webResearchEnabled={webResearchEnabled}
-                onWebResearchToggle={setWebResearchEnabled}
-                tavilyUsage={tavilyUsage}
-                usageSummary={usageSummary}
-                usageQuota={usageQuota}
-                usageLoading={usageLoading}
-                usageLastUpdatedAt={usageLastUpdatedAt}
-                onUsageRefresh={refetchUsage}
-                costBudgetCents={costBudgetCents}
-                onCostBudgetChange={handleCostBudgetChange}
+              />
+            </section>
+
+            {/* AI Usage & Cost */}
+            {aiActive && (
+              <section id="settings-usage" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '175ms' }}>
+                <div className={cn(cardBase, 'p-6')}>
+                  <AIUsageTracker
+                    summary={usageSummary}
+                    quota={usageQuota}
+                    loading={usageLoading}
+                    lastUpdatedAt={usageLastUpdatedAt}
+                    onRefresh={refetchUsage}
+                    costBudgetCents={costBudgetCents}
+                    onCostBudgetChange={handleCostBudgetChange}
+                    canConfigure={canConfigureAI}
+                    isOrgWideCapable={canViewAIMetrics}
+                    profileFilter={usageProfileFilter}
+                    onProfileFilterChange={setUsageProfileFilter}
+                    profiles={usageProfiles}
+                    onUserQuotaChange={handleUserQuotaChange}
+                  />
+                </div>
+              </section>
+            )}
+
+            {/* Web Research */}
+            {aiActive && (
+              <section id="settings-research" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '187ms' }}>
+                <WebResearchSettings
+                  webResearchEnabled={webResearchEnabled}
+                  onWebResearchToggle={handleWebResearchToggle}
+                  canConfigureAI={canConfigureAI}
+                  tavilyUsage={tavilyUsage}
+                />
+              </section>
+            )}
+
+            {/* Voice Profile */}
+            <section id="settings-voice" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '200ms' }}>
+              <VoiceProfileSettings
                 voiceData={voiceData}
                 postsAnalyzed={postsAnalyzed}
                 lastTrainedAt={lastTrainedAt}

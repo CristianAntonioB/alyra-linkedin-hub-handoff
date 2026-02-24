@@ -14,7 +14,7 @@ import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
-import { getPostImageUrl, copyPostImage } from '@/services/postImages'
+import { resolvePostImageUrl, copyPostImage, deletePostImage } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo, canFastTrackToScheduled } from '@/lib/utils'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
@@ -49,6 +49,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
   const [linkedInDeleteError, setLinkedInDeleteError] = useState<string | null>(null)
   const [statusError, setStatusError] = useState<string | null>(null)
   const [imageUrl, setImageUrl] = useState<string | null>(null)
+  const [imageUrlFailed, setImageUrlFailed] = useState(false)
+  const [removingImage, setRemovingImage] = useState(false)
 
   // Check if LinkedIn publishing is available
   const hasLinkedInContent = !!post.content_body
@@ -89,9 +91,13 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   useEffect(() => {
     if (post.image_path) {
-      getPostImageUrl(post.image_path).then(setImageUrl).catch(() => setImageUrl(null))
+      resolvePostImageUrl(post.image_path).then(result => {
+        setImageUrl(result.url)
+        setImageUrlFailed(result.urlFailed)
+      })
     } else {
       setImageUrl(null)
+      setImageUrlFailed(false)
     }
   }, [post.image_path])
 
@@ -170,6 +176,20 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         setLoading(false)
         setIsPublishing(false)
         return
+      }
+
+      // Warn about unresolvable image — the edge function may still publish it
+      if (post.image_path && imageUrlFailed) {
+        const proceed = window.confirm(
+          'An image is attached to this post but could not be previewed. ' +
+          'It may still be published to LinkedIn. ' +
+          'Continue publishing, or cancel to review/remove the image?'
+        )
+        if (!proceed) {
+          setLoading(false)
+          setIsPublishing(false)
+          return
+        }
       }
 
       await updatePost(post.id, { linkedin_post_content: linkedInContent })
@@ -450,13 +470,42 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
     }
   }
 
+  const handleRemoveImage = async () => {
+    if (!post.image_path) return
+    setRemovingImage(true)
+    try {
+      await deletePostImage(post.image_path)
+      await updatePost(post.id, { image_path: null })
+      setImageUrl(null)
+      setImageUrlFailed(false)
+      onUpdate()
+    } catch (err) {
+      console.error('Failed to remove image:', err)
+      setStatusError(err instanceof Error ? err.message : 'Failed to remove image.')
+    } finally {
+      setRemovingImage(false)
+    }
+  }
+
   const handleDuplicate = async () => {
     if (!profile) return
     setDuplicating(true)
     try {
       let copiedImagePath: string | null = null
       if (post.image_path) {
-        copiedImagePath = await copyPostImage(post.image_path, profile.id)
+        try {
+          copiedImagePath = await copyPostImage(post.image_path, profile.id)
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Failed to copy image'
+          const proceed = window.confirm(
+            `Could not duplicate the attached image: ${msg}\n\n` +
+            'The post will be duplicated without an image. Continue?'
+          )
+          if (!proceed) {
+            setDuplicating(false)
+            return
+          }
+        }
       }
 
       const today = new Date().toISOString().split('T')[0]
@@ -539,6 +588,48 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                 alt="Post image"
                 className="max-w-full rounded-lg border border-gray-200"
               />
+              {canEditPost && displayStatus !== 'Posted' && (
+                <button
+                  type="button"
+                  onClick={handleRemoveImage}
+                  disabled={removingImage}
+                  className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {removingImage ? 'Removing...' : 'Remove Image'}
+                </button>
+              )}
+            </div>
+          )}
+          {!imageUrl && imageUrlFailed && post.image_path && (
+            <div className="mb-6">
+              <h4 className="text-sm font-medium text-gray-700 mb-2 flex items-center gap-2">
+                <ImageIcon className="h-4 w-4" />
+                Attached Image
+              </h4>
+              <div className="flex items-start gap-3 p-4 bg-amber-50 border border-amber-200 rounded-lg">
+                <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-amber-800">
+                    Image attached but preview unavailable
+                  </p>
+                  <p className="text-xs text-amber-700 mt-1">
+                    An image is stored for this post but cannot be displayed. It may still be published to LinkedIn.
+                    Remove the image below if it was not intended.
+                  </p>
+                  {canEditPost && displayStatus !== 'Posted' && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveImage}
+                      disabled={removingImage}
+                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 bg-white border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      {removingImage ? 'Removing...' : 'Remove Image'}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           )}
 
@@ -717,10 +808,20 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
               {/* Image will be included indicator */}
               {post.image_path && canPublishToLinkedIn && (
-                <div className="flex items-start gap-2 p-3 bg-green-50 border border-green-200 rounded-lg">
-                  <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
-                  <span className="text-sm text-green-700">
-                    Image will be published with this post on LinkedIn.
+                <div className={`flex items-start gap-2 p-3 rounded-lg ${
+                  imageUrlFailed
+                    ? 'bg-amber-50 border border-amber-200'
+                    : 'bg-green-50 border border-green-200'
+                }`}>
+                  {imageUrlFailed ? (
+                    <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                  ) : (
+                    <CheckCircle className="h-4 w-4 text-green-600 flex-shrink-0 mt-0.5" />
+                  )}
+                  <span className={`text-sm ${imageUrlFailed ? 'text-amber-700' : 'text-green-700'}`}>
+                    {imageUrlFailed
+                      ? 'Image is attached but could not be previewed. It may still publish to LinkedIn. Remove it above if unintended.'
+                      : 'Image will be published with this post on LinkedIn.'}
                   </span>
                 </div>
               )}

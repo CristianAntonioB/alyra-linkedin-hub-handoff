@@ -124,7 +124,11 @@ button.auth-button:active {
   .animate-scale-in,
   .animate-stagger-fade-in,
   .skeleton,
-  .animate-shimmer {
+  .animate-shimmer,
+  .animate-float,
+  .animate-gradient-shift,
+  .animate-pulse-glow,
+  .animate-progress-fill {
     animation: none !important;
   }
 

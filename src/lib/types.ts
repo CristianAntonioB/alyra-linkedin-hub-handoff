@@ -1054,6 +1054,23 @@ export type Database = {
         }
         Returns: Post
       }
+      get_user_effective_quota: {
+        Args: { p_profile_id: string }
+        Returns: {
+          monthly_ai_quota: number
+          monthly_cost_budget_cents: number | null
+          is_custom_quota: boolean
+          is_custom_budget: boolean
+        }[]
+      }
+      set_user_quota: {
+        Args: {
+          p_profile_id: string
+          p_quota?: number | null
+          p_budget_cents?: number | null
+        }
+        Returns: undefined
+      }
     }
   }
 }

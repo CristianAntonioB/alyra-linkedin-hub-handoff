@@ -55,7 +55,12 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
     try {
       let copiedImagePath: string | null = null
       if (post.image_path && post.owner_id) {
-        copiedImagePath = await copyPostImage(post.image_path, post.owner_id)
+        try {
+          copiedImagePath = await copyPostImage(post.image_path, post.owner_id)
+        } catch {
+          // Image copy failed — proceed without image
+          console.warn('Image copy failed during duplicate — proceeding without image.')
+        }
       }
 
       const today = new Date().toISOString().split('T')[0]

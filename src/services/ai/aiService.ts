@@ -137,8 +137,12 @@ export async function saveAIConfig(
  * Throws if quota is exceeded; warns at 80%.
  */
 export async function checkAIQuota(profileId: string): Promise<{ withinQuota: boolean; usedPercent: number; remaining: number }> {
-  const config = await getAIConfig()
-  const limit = config?.monthly_ai_quota ?? 100
+  // Use get_user_effective_quota to respect per-user overrides
+  const { data: effectiveQuota } = await supabase
+    .rpc('get_user_effective_quota', { p_profile_id: profileId })
+
+  const eqRow = Array.isArray(effectiveQuota) ? effectiveQuota[0] : effectiveQuota
+  const limit = eqRow?.monthly_ai_quota ?? 100
 
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
     .toISOString()
@@ -160,6 +164,23 @@ export async function checkAIQuota(profileId: string): Promise<{ withinQuota: bo
   const withinQuota = used < limit
 
   return { withinQuota, usedPercent, remaining }
+}
+
+/**
+ * Save per-user AI quota/budget overrides (admin-only).
+ * Pass null for both to clear the override and revert to org defaults.
+ */
+export async function saveUserQuota(
+  profileId: string,
+  quota: number | null,
+  budgetCents: number | null
+): Promise<void> {
+  const { error } = await supabase.rpc('set_user_quota', {
+    p_profile_id: profileId,
+    p_quota: quota,
+    p_budget_cents: budgetCents,
+  })
+  if (error) throw error
 }
 
 /**

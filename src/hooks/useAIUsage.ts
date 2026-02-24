@@ -29,6 +29,8 @@ export interface AIQuotaStatus {
   used: number
   limit: number
   costBudgetCents: number | null
+  isCustomQuota?: boolean
+  isCustomBudget?: boolean
 }
 
 export interface UseAIUsageReturn {
@@ -53,7 +55,8 @@ const defaultSummary: AIUsageSummary = {
 export function useAIUsage(
   startDate?: Date,
   endDate?: Date,
-  refreshIntervalMs?: number
+  refreshIntervalMs?: number,
+  profileFilter?: string | null // undefined = current user, null = all users (org-wide), string = specific user UUID
 ): UseAIUsageReturn {
   const { user, canViewAIMetrics } = useAuth()
   const [usage, setUsage] = useState<AIUsageRecord[]>([])
@@ -70,14 +73,24 @@ export function useAIUsage(
   const checkQuota = useCallback(async (): Promise<AIQuotaStatus | null> => {
     if (!user?.id) return null
 
-    try {
-      // Read monthly quota from ai_generation_config
-      const { data: config } = await supabase
-        .rpc('get_ai_public_config')
+    // Skip quota for org-wide view (quota is per-user)
+    if (profileFilter === null) {
+      setQuota(null)
+      return null
+    }
 
-      const configRow = Array.isArray(config) ? config[0] : config
-      const limit = configRow?.monthly_ai_quota ?? 100
-      const costBudgetCents = configRow?.monthly_cost_budget_cents ?? null
+    try {
+      const targetId = profileFilter ?? user.id
+
+      // Use get_user_effective_quota RPC for per-user overrides + org fallback
+      const { data: effectiveQuota } = await supabase
+        .rpc('get_user_effective_quota', { p_profile_id: targetId })
+
+      const eqRow = Array.isArray(effectiveQuota) ? effectiveQuota[0] : effectiveQuota
+      const limit = eqRow?.monthly_ai_quota ?? 100
+      const costBudgetCents = eqRow?.monthly_cost_budget_cents ?? null
+      const isCustomQuota = eqRow?.is_custom_quota ?? false
+      const isCustomBudget = eqRow?.is_custom_budget ?? false
 
       const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1)
         .toISOString()
@@ -85,7 +98,7 @@ export function useAIUsage(
       const { data: quotaUsage, error: countErr } = await supabase
         .from('ai_quota_usage')
         .select('usage_count')
-        .eq('profile_id', user.id)
+        .eq('profile_id', targetId)
         .eq('period_start', monthStart)
         .maybeSingle()
 
@@ -96,14 +109,17 @@ export function useAIUsage(
       const usedPercent = limit > 0 ? Math.round((used / limit) * 100) : 0
       const withinQuota = used < limit
 
-      const status: AIQuotaStatus = { withinQuota, usedPercent, remaining, used, limit, costBudgetCents }
+      const status: AIQuotaStatus = {
+        withinQuota, usedPercent, remaining, used, limit,
+        costBudgetCents, isCustomQuota, isCustomBudget,
+      }
       setQuota(status)
       return status
     } catch (err) {
       console.error('Quota check failed:', err)
       return null
     }
-  }, [user?.id])
+  }, [user?.id, profileFilter])
 
   const fetchUsage = useCallback(async () => {
     if (!user?.id || !canViewAIMetrics) {
@@ -119,15 +135,25 @@ export function useAIUsage(
       const start = startDate || new Date(new Date().getFullYear(), new Date().getMonth(), 1)
       const end = endDate || new Date()
 
-      // Fetch usage records
-      const response = await supabase
+      // Fetch usage records — conditionally filter by profile
+      let query = supabase
         .from('ai_usage_metrics')
         .select('*')
-        .eq('profile_id', user.id)
         .gte('created_at', start.toISOString())
         .lte('created_at', end.toISOString())
         .order('created_at', { ascending: false })
         .limit(1000)
+
+      if (profileFilter === undefined) {
+        // Default: current user only
+        query = query.eq('profile_id', user.id)
+      } else if (profileFilter !== null) {
+        // Specific user UUID
+        query = query.eq('profile_id', profileFilter)
+      }
+      // profileFilter === null → no filter, org-wide (RLS enforces access)
+
+      const response = await query
 
       if (response.error) {
         throw new Error(response.error.message)
@@ -175,7 +201,7 @@ export function useAIUsage(
     } finally {
       setLoading(false)
     }
-  }, [user?.id, canViewAIMetrics, startDate, endDate, checkQuota])
+  }, [user?.id, canViewAIMetrics, startDate, endDate, profileFilter, checkQuota])
 
   useEffect(() => {
     fetchUsage()

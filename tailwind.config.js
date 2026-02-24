@@ -85,6 +85,23 @@ export default {
           '0%': { backgroundPosition: '-200% 0' },
           '100%': { backgroundPosition: '200% 0' },
         },
+        'float': {
+          '0%, 100%': { transform: 'translateY(0) rotate(0deg)' },
+          '33%': { transform: 'translateY(-12px) rotate(1deg)' },
+          '66%': { transform: 'translateY(6px) rotate(-1deg)' },
+        },
+        'gradient-shift': {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+        },
+        'pulse-glow': {
+          '0%, 100%': { opacity: '0.6', transform: 'scale(1)' },
+          '50%': { opacity: '1', transform: 'scale(1.05)' },
+        },
+        'progress-fill': {
+          '0%': { transform: 'scaleX(0)' },
+          '100%': { transform: 'scaleX(1)' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 0.4s ease-out both',
@@ -92,6 +109,10 @@ export default {
         'scale-in': 'scale-in 0.3s ease-out both',
         'stagger-fade-in': 'stagger-fade-in 0.5s ease-out both',
         'shimmer': 'shimmer 1.5s ease-in-out infinite',
+        'float': 'float 8s ease-in-out infinite',
+        'gradient-shift': 'gradient-shift 12s ease-in-out infinite',
+        'pulse-glow': 'pulse-glow 2.5s ease-in-out infinite',
+        'progress-fill': 'progress-fill 6s linear both',
       },
     },
   },

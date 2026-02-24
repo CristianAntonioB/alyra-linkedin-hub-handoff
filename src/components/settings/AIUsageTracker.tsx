@@ -1,8 +1,14 @@
 import { useState, useEffect } from 'react'
-import { BarChart3, RefreshCw, Loader2, DollarSign, Zap, Activity, Check, X } from 'lucide-react'
+import { BarChart3, RefreshCw, Loader2, DollarSign, Zap, Activity, Check, X, Users, Pencil, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatCost, formatTokens } from '@/hooks/useAIUsage'
 import type { AIUsageSummary, AIQuotaStatus } from '@/hooks/useAIUsage'
+
+interface UsageProfile {
+  id: string
+  name: string
+  email: string
+}
 
 interface AIUsageTrackerProps {
   summary: AIUsageSummary | null
@@ -13,6 +19,13 @@ interface AIUsageTrackerProps {
   costBudgetCents: number | null
   onCostBudgetChange: (cents: number | null) => void
   canConfigure: boolean
+  // Org-wide view (admin-only)
+  isOrgWideCapable: boolean
+  profileFilter: string | null | undefined
+  onProfileFilterChange: (filter: string | null | undefined) => void
+  profiles: UsageProfile[] | null
+  // Per-user quota management (admin-only)
+  onUserQuotaChange?: (profileId: string, quota: number | null, budgetCents: number | null) => void
 }
 
 const ACTION_LABELS: Record<string, { label: string; color: string }> = {
@@ -51,10 +64,21 @@ export function AIUsageTracker({
   costBudgetCents,
   onCostBudgetChange,
   canConfigure,
+  isOrgWideCapable,
+  profileFilter,
+  onProfileFilterChange,
+  profiles,
+  onUserQuotaChange,
 }: AIUsageTrackerProps) {
   const [relativeTime, setRelativeTime] = useState('')
   const [editingBudget, setEditingBudget] = useState(false)
   const [budgetInput, setBudgetInput] = useState('')
+  const [editingUserLimits, setEditingUserLimits] = useState(false)
+  const [userQuotaInput, setUserQuotaInput] = useState('')
+  const [userBudgetInput, setUserBudgetInput] = useState('')
+
+  // Whether we're viewing a specific other user (not self, not all)
+  const isViewingSpecificUser = typeof profileFilter === 'string'
 
   // Update relative time display every 30s
   useEffect(() => {
@@ -111,6 +135,37 @@ export function AIUsageTracker({
         {loading && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
       </div>
 
+      {/* User filter dropdown (admin-only) */}
+      {isOrgWideCapable && profiles && profiles.length > 0 && (
+        <div className="p-3 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-gray-500 shrink-0" />
+            <span className="text-sm font-medium text-gray-700 shrink-0">Viewing:</span>
+            <select
+              value={profileFilter === null ? '__all__' : profileFilter === undefined ? '__self__' : profileFilter}
+              onChange={(e) => {
+                const val = e.target.value
+                if (val === '__all__') onProfileFilterChange(null)
+                else if (val === '__self__') onProfileFilterChange(undefined)
+                else onProfileFilterChange(val)
+              }}
+              className="flex-1 text-sm px-3 py-1.5 border border-gray-200 rounded-lg bg-white
+                         focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer"
+            >
+              <option value="__all__">All Users (Org-wide)</option>
+              <option value="__self__">My Usage Only</option>
+              <optgroup label="Individual Users">
+                {profiles.map(p => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.email})
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+          </div>
+        </div>
+      )}
+
       {/* Quota Usage Bar */}
       {quota && (
         <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
@@ -118,6 +173,16 @@ export function AIUsageTracker({
             <div className="flex items-center gap-2">
               <Activity className="h-4 w-4 text-gray-500" />
               <span className="text-sm font-medium text-gray-700">Quota Usage</span>
+              {isViewingSpecificUser && (
+                <span className={cn(
+                  'text-[10px] px-1.5 py-0.5 rounded-full font-medium',
+                  quota.isCustomQuota
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-gray-200 text-gray-500'
+                )}>
+                  {quota.isCustomQuota ? 'Custom' : 'Org default'}
+                </span>
+              )}
             </div>
             <span className="text-sm text-gray-600">
               <span className="font-semibold">{quota.used}</span>
@@ -143,7 +208,9 @@ export function AIUsageTracker({
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <DollarSign className="h-4 w-4 text-gray-500" />
-              <span className="text-sm font-medium text-gray-700">Cost This Month</span>
+              <span className="text-sm font-medium text-gray-700">
+                {profileFilter === null ? 'Org Cost This Month' : 'Cost This Month'}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold text-gray-900">{formatCost(summary.totalCostCents)}</span>
@@ -257,6 +324,125 @@ export function AIUsageTracker({
               )
             })}
           </div>
+        </div>
+      )}
+
+      {/* Per-User Limits Editor (admin viewing a specific user) */}
+      {isViewingSpecificUser && isOrgWideCapable && onUserQuotaChange && quota && (
+        <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <Pencil className="h-4 w-4 text-gray-500" />
+              <span className="text-sm font-medium text-gray-700">Per-User Limits</span>
+            </div>
+            {!editingUserLimits && (
+              <button
+                onClick={() => {
+                  setUserQuotaInput(quota.isCustomQuota ? String(quota.limit) : '')
+                  setUserBudgetInput(quota.isCustomBudget && quota.costBudgetCents ? (quota.costBudgetCents / 100).toFixed(2) : '')
+                  setEditingUserLimits(true)
+                }}
+                className="text-xs text-teal-600 hover:text-teal-700 font-medium"
+              >
+                {quota.isCustomQuota || quota.isCustomBudget ? 'Edit Limits' : 'Set Custom Limits'}
+              </button>
+            )}
+          </div>
+
+          {!editingUserLimits ? (
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div>
+                <span className="text-xs text-gray-500">Quota</span>
+                <p className="font-medium text-gray-800">
+                  {quota.isCustomQuota
+                    ? <>{quota.limit} calls <span className="text-amber-600 text-xs">(custom)</span></>
+                    : <>{quota.limit} calls <span className="text-gray-400 text-xs">(org default)</span></>
+                  }
+                </p>
+              </div>
+              <div>
+                <span className="text-xs text-gray-500">Budget</span>
+                <p className="font-medium text-gray-800">
+                  {quota.isCustomBudget && quota.costBudgetCents
+                    ? <>{formatCost(quota.costBudgetCents)} <span className="text-amber-600 text-xs">(custom)</span></>
+                    : quota.costBudgetCents
+                      ? <>{formatCost(quota.costBudgetCents)} <span className="text-gray-400 text-xs">(org default)</span></>
+                      : <span className="text-gray-400">No budget set</span>
+                  }
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-gray-500 w-14 shrink-0">Quota</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={userQuotaInput}
+                  onChange={e => setUserQuotaInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Escape') setEditingUserLimits(false) }}
+                  placeholder={`Org default: ${quota.limit}`}
+                  className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+                <span className="text-xs text-gray-400">calls/mo</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-gray-500 w-14 shrink-0">Budget</label>
+                <span className="text-xs text-gray-500">$</span>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.50"
+                  value={userBudgetInput}
+                  onChange={e => setUserBudgetInput(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Escape') setEditingUserLimits(false) }}
+                  placeholder="No limit"
+                  className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  onClick={() => {
+                    const parsedQuota = parseInt(userQuotaInput)
+                    const parsedBudget = parseFloat(userBudgetInput)
+                    onUserQuotaChange(
+                      profileFilter,
+                      userQuotaInput.trim() && !isNaN(parsedQuota) && parsedQuota > 0 ? parsedQuota : null,
+                      userBudgetInput.trim() && !isNaN(parsedBudget) && parsedBudget > 0 ? Math.round(parsedBudget * 100) : null,
+                    )
+                    setEditingUserLimits(false)
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-white bg-teal-600 hover:bg-teal-700 rounded-lg"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Save
+                </button>
+                <button
+                  onClick={() => setEditingUserLimits(false)}
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-gray-600 hover:text-gray-800"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Cancel
+                </button>
+                {(quota.isCustomQuota || quota.isCustomBudget) && (
+                  <button
+                    onClick={() => {
+                      onUserQuotaChange(profileFilter, null, null)
+                      setEditingUserLimits(false)
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1 text-xs font-medium text-amber-600 hover:text-amber-700 ml-auto"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset to Org Default
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-gray-400">
+                Leave blank to use the org-wide default. Custom limits override the org setting for this user only.
+              </p>
+            </div>
+          )}
         </div>
       )}
 
