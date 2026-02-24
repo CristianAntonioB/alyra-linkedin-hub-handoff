@@ -14,7 +14,7 @@ import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
-import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost } from '../_shared/linkedinMedia.ts'
+import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost, type CreatePostResult } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
 
 interface LinkedInConnectionRow {
@@ -271,19 +271,48 @@ async function publishPost(
       post.image_path
     )
 
-    const linkedInUrn = await createLinkedInPost(
+    const publishResult: CreatePostResult = await createLinkedInPost(
       connection.access_token,
       connection.linkedin_member_id,
       contentToPublish,
       imageResult.imageUrn
     )
+    const linkedInUrn = publishResult.linkedInUrn
 
     // Verify the post content was stored in full by LinkedIn
     const verification = await verifyLinkedInPost(
       connection.access_token,
       linkedInUrn,
-      contentToPublish.length
+      contentToPublish,
+      publishResult.escapedCommentaryLength
     )
+
+    // HARD FAILURE: if LinkedIn truncated the post, treat as a publish failure
+    if (verification.truncated) {
+      await supabaseAdmin
+        .from('posts')
+        .update({
+          linkedin_post_urn: null,
+          posted_at: null,
+          post_failure_reason: verification.error,
+          auto_schedule_enabled: false,
+        })
+        .eq('id', post.id)
+
+      // Log to status_history so the user can see what happened in the UI
+      await supabaseAdmin.from('status_history').insert({
+        post_id: post.id,
+        previous_status: 'Scheduled',
+        new_status: 'Scheduled',
+        notes: `Auto-publish FAILED: ${verification.error}`,
+      })
+
+      return {
+        postId: post.id,
+        success: false,
+        error: verification.error,
+      }
+    }
 
     const imageNote = imageResult.imageError
       ? ` (image upload failed: ${imageResult.imageError})`

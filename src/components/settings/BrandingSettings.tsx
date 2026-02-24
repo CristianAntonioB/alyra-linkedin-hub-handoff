@@ -5,6 +5,10 @@ import { cn, cardBase } from '@/lib/utils'
 import { getCroppedImg } from '@/lib/cropImage'
 import { uploadBrandingLogo, deleteBrandingLogo } from '@/services/brandingService'
 import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
+import { ColorPicker } from './ColorPicker'
+import { FeatureHighlightsEditor } from './FeatureHighlightsEditor'
+import { LoginPagePreview } from './LoginPagePreview'
+import type { FeatureHighlight } from '@/lib/types'
 
 interface BrandingSettingsProps {
   saving: boolean
@@ -13,11 +17,23 @@ interface BrandingSettingsProps {
   tagline: string
   footerText: string
   logoUrl: string | null
+  welcomeHeading: string
+  welcomeSubtitle: string
+  featureHighlights: FeatureHighlight[]
+  gradientStart: string
+  gradientEnd: string
+  accentColor: string
   onAppNameChange: (value: string) => void
   onTaglineChange: (value: string) => void
   onFooterTextChange: (value: string) => void
   onLogoUploaded: (url: string) => void
   onLogoRemoved: () => void
+  onWelcomeHeadingChange: (value: string) => void
+  onWelcomeSubtitleChange: (value: string) => void
+  onFeatureHighlightsChange: (highlights: FeatureHighlight[]) => void
+  onGradientStartChange: (hex: string) => void
+  onGradientEndChange: (hex: string) => void
+  onAccentColorChange: (hex: string) => void
   onSave: () => void
   onReset: () => void
   canSave: boolean
@@ -33,11 +49,23 @@ export function BrandingSettings({
   tagline,
   footerText,
   logoUrl,
+  welcomeHeading,
+  welcomeSubtitle,
+  featureHighlights,
+  gradientStart,
+  gradientEnd,
+  accentColor,
   onAppNameChange,
   onTaglineChange,
   onFooterTextChange,
   onLogoUploaded,
   onLogoRemoved,
+  onWelcomeHeadingChange,
+  onWelcomeSubtitleChange,
+  onFeatureHighlightsChange,
+  onGradientStartChange,
+  onGradientEndChange,
+  onAccentColorChange,
   onSave,
   onReset,
   canSave,
@@ -128,15 +156,14 @@ export function BrandingSettings({
         </div>
         <div className="flex-1">
           <h2 className="text-lg font-semibold text-gray-900">Branding</h2>
-          <p className="text-sm text-gray-500">Customize your app name, tagline, and logo</p>
+          <p className="text-sm text-gray-500">Customize your sign-in page and app identity</p>
         </div>
       </div>
 
-      {/* Logo Upload */}
+      {/* ─── Logo Upload ─── */}
       <div className="mb-6">
         <label className="block text-sm font-medium text-gray-700 mb-3">Logo</label>
         <div className="flex items-center gap-4">
-          {/* Logo preview / upload area */}
           <button
             type="button"
             onClick={() => !uploading && inputRef.current?.click()}
@@ -186,76 +213,128 @@ export function BrandingSettings({
         className="hidden"
       />
 
-      {/* App Name */}
-      <div className="mb-4">
-        <label htmlFor="brand-app-name" className="block text-sm font-medium text-gray-700 mb-1.5">
-          App Name
-        </label>
-        <input
-          id="brand-app-name"
-          type="text"
-          value={appName}
-          onChange={(e) => onAppNameChange(e.target.value)}
-          placeholder={BRANDING_DEFAULTS.appName}
-          maxLength={40}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-        />
-      </div>
-
-      {/* Tagline */}
-      <div className="mb-4">
-        <label htmlFor="brand-tagline" className="block text-sm font-medium text-gray-700 mb-1.5">
-          Tagline
-        </label>
-        <input
-          id="brand-tagline"
-          type="text"
-          value={tagline}
-          onChange={(e) => onTaglineChange(e.target.value)}
-          placeholder={BRANDING_DEFAULTS.tagline}
-          maxLength={60}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-        />
-      </div>
-
-      {/* Footer Text */}
+      {/* ─── Identity Text ─── */}
       <div className="mb-6">
-        <label htmlFor="brand-footer" className="block text-sm font-medium text-gray-700 mb-1.5">
-          Footer Text
-        </label>
-        <input
-          id="brand-footer"
-          type="text"
-          value={footerText}
-          onChange={(e) => onFooterTextChange(e.target.value)}
-          placeholder={BRANDING_DEFAULTS.footerText}
-          maxLength={80}
-          className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
-        />
-      </div>
-
-      {/* Live Preview */}
-      <div className="mb-6">
-        <label className="block text-sm font-medium text-gray-700 mb-2">Sidebar Preview</label>
-        <div className="border border-gray-200 rounded-xl bg-white/70 p-4 max-w-[260px]">
-          <div className="flex h-12 items-center px-3 border-b border-gray-200/40">
-            {logoUrl ? (
-              <img src={logoUrl} alt={appName} className="h-7 max-w-[100px] object-contain" />
-            ) : (
-              <span className="text-lg font-bold bg-gradient-to-r from-primary-500 to-purple-600 bg-clip-text text-transparent">
-                {appName || BRANDING_DEFAULTS.appName}
-              </span>
-            )}
-            <span className="ml-2 text-[10px] font-medium text-gray-400 tracking-wide uppercase">
-              {tagline || BRANDING_DEFAULTS.tagline}
-            </span>
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">App Identity</h3>
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="brand-app-name" className="block text-sm font-medium text-gray-700 mb-1.5">
+              App Name
+            </label>
+            <input
+              id="brand-app-name"
+              type="text"
+              value={appName}
+              onChange={(e) => onAppNameChange(e.target.value)}
+              placeholder={BRANDING_DEFAULTS.appName}
+              maxLength={40}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
           </div>
-          <div className="px-3 pt-2 space-y-1.5">
-            <div className="h-2 w-20 bg-gray-200 rounded" />
-            <div className="h-2 w-28 bg-gray-100 rounded" />
-            <div className="h-2 w-24 bg-gray-100 rounded" />
+
+          <div>
+            <label htmlFor="brand-tagline" className="block text-sm font-medium text-gray-700 mb-1.5">
+              Tagline
+            </label>
+            <input
+              id="brand-tagline"
+              type="text"
+              value={tagline}
+              onChange={(e) => onTaglineChange(e.target.value)}
+              placeholder={BRANDING_DEFAULTS.tagline}
+              maxLength={60}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="brand-footer" className="block text-sm font-medium text-gray-700 mb-1.5">
+              Footer Text
+            </label>
+            <input
+              id="brand-footer"
+              type="text"
+              value={footerText}
+              onChange={(e) => onFooterTextChange(e.target.value)}
+              placeholder={BRANDING_DEFAULTS.footerText}
+              maxLength={80}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+            <p className="text-xs text-gray-400 mt-1">Leave empty to hide the footer on the sign-in page.</p>
           </div>
         </div>
+      </div>
+
+      {/* ─── Login Page Text ─── */}
+      <div className="mb-6">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">Welcome Message</h3>
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="brand-welcome-heading" className="block text-sm font-medium text-gray-700 mb-1.5">
+              Heading
+            </label>
+            <input
+              id="brand-welcome-heading"
+              type="text"
+              value={welcomeHeading}
+              onChange={(e) => onWelcomeHeadingChange(e.target.value)}
+              placeholder={BRANDING_DEFAULTS.welcomeHeading}
+              maxLength={40}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="brand-welcome-subtitle" className="block text-sm font-medium text-gray-700 mb-1.5">
+              Subtitle
+            </label>
+            <input
+              id="brand-welcome-subtitle"
+              type="text"
+              value={welcomeSubtitle}
+              onChange={(e) => onWelcomeSubtitleChange(e.target.value)}
+              placeholder={BRANDING_DEFAULTS.welcomeSubtitle}
+              maxLength={60}
+              className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* ─── Visual Theme ─── */}
+      <div className="mb-6">
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">Visual Theme</h3>
+        <p className="text-xs text-gray-400 mb-3">Controls the sign-in page gradient and button colours. Use dark colours for best readability.</p>
+        <div className="space-y-3">
+          <ColorPicker label="Gradient Start" value={gradientStart} onChange={onGradientStartChange} />
+          <ColorPicker label="Gradient End" value={gradientEnd} onChange={onGradientEndChange} />
+          <ColorPicker label="Accent Color" value={accentColor} onChange={onAccentColorChange} />
+        </div>
+      </div>
+
+      {/* ─── Feature Highlights ─── */}
+      <div className="mb-6">
+        <FeatureHighlightsEditor
+          highlights={featureHighlights}
+          onChange={onFeatureHighlightsChange}
+        />
+      </div>
+
+      {/* ─── Live Login Preview ─── */}
+      <div className="mb-6">
+        <label className="block text-sm font-medium text-gray-700 mb-2">Login Page Preview</label>
+        <LoginPagePreview
+          appName={appName}
+          tagline={tagline}
+          footerText={footerText}
+          logoUrl={logoUrl}
+          welcomeHeading={welcomeHeading}
+          welcomeSubtitle={welcomeSubtitle}
+          featureHighlights={featureHighlights}
+          gradientStart={gradientStart}
+          gradientEnd={gradientEnd}
+          accentColor={accentColor}
+        />
       </div>
 
       {/* Message */}

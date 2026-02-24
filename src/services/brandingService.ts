@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase'
-import type { BrandingConfig } from '@/lib/types'
+import type { BrandingConfig, FeatureHighlight } from '@/lib/types'
 
 const BUCKET = 'branding'
 
@@ -32,6 +32,12 @@ export async function saveBrandingConfig(
     tagline: string
     footer_text: string
     logo_url?: string | null
+    welcome_heading: string
+    welcome_subtitle: string
+    feature_highlights: FeatureHighlight[]
+    gradient_start: string
+    gradient_end: string
+    accent_color: string
   }
 ): Promise<boolean> {
   const existing = await getBrandingConfig()
@@ -44,6 +50,12 @@ export async function saveBrandingConfig(
         tagline: config.tagline,
         footer_text: config.footer_text,
         logo_url: config.logo_url !== undefined ? config.logo_url : existing.logo_url,
+        welcome_heading: config.welcome_heading,
+        welcome_subtitle: config.welcome_subtitle,
+        feature_highlights: config.feature_highlights,
+        gradient_start: config.gradient_start,
+        gradient_end: config.gradient_end,
+        accent_color: config.accent_color,
         updated_by: userId,
         updated_at: new Date().toISOString(),
       })
@@ -61,6 +73,12 @@ export async function saveBrandingConfig(
         tagline: config.tagline,
         footer_text: config.footer_text,
         logo_url: config.logo_url ?? null,
+        welcome_heading: config.welcome_heading,
+        welcome_subtitle: config.welcome_subtitle,
+        feature_highlights: config.feature_highlights,
+        gradient_start: config.gradient_start,
+        gradient_end: config.gradient_end,
+        accent_color: config.accent_color,
         updated_by: userId,
       })
 

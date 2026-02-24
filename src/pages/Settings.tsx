@@ -22,7 +22,7 @@ import { getAIConfig, saveAIConfig } from '@/services/ai/aiService'
 import { saveBrandingConfig } from '@/services/brandingService'
 import { useBranding } from '@/hooks/useBranding'
 import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
-import type { AIProvider, NotificationPrefs } from '@/lib/types'
+import type { AIProvider, FeatureHighlight, NotificationPrefs } from '@/lib/types'
 import { useRoles } from '@/hooks/useRoles'
 
 import { SettingsHero } from '@/components/settings/SettingsHero'
@@ -113,6 +113,12 @@ export function Settings() {
   const [brandTagline, setBrandTagline] = useState('')
   const [brandFooterText, setBrandFooterText] = useState('')
   const [brandLogoUrl, setBrandLogoUrl] = useState<string | null>(null)
+  const [brandWelcomeHeading, setBrandWelcomeHeading] = useState('')
+  const [brandWelcomeSubtitle, setBrandWelcomeSubtitle] = useState('')
+  const [brandFeatureHighlights, setBrandFeatureHighlights] = useState<FeatureHighlight[]>([])
+  const [brandGradientStart, setBrandGradientStart] = useState('')
+  const [brandGradientEnd, setBrandGradientEnd] = useState('')
+  const [brandAccentColor, setBrandAccentColor] = useState('')
   const [savingBranding, setSavingBranding] = useState(false)
   const [brandingMessage, setBrandingMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
 
@@ -197,8 +203,16 @@ export function Settings() {
       setBrandTagline(branding.tagline)
       setBrandFooterText(branding.footerText)
       setBrandLogoUrl(branding.logoUrl)
+      setBrandWelcomeHeading(branding.welcomeHeading)
+      setBrandWelcomeSubtitle(branding.welcomeSubtitle)
+      setBrandFeatureHighlights(branding.featureHighlights)
+      setBrandGradientStart(branding.gradientStart)
+      setBrandGradientEnd(branding.gradientEnd)
+      setBrandAccentColor(branding.accentColor)
     }
-  }, [branding.loading, branding.appName, branding.tagline, branding.footerText, branding.logoUrl])
+  }, [branding.loading, branding.appName, branding.tagline, branding.footerText, branding.logoUrl,
+      branding.welcomeHeading, branding.welcomeSubtitle, branding.featureHighlights,
+      branding.gradientStart, branding.gradientEnd, branding.accentColor])
 
   // Permission check — must be after all hooks
   if (!canAccessSettings) {
@@ -333,8 +347,16 @@ export function Settings() {
     const success = await saveBrandingConfig(user.id, {
       app_name: brandAppName.trim() || BRANDING_DEFAULTS.appName,
       tagline: brandTagline.trim() || BRANDING_DEFAULTS.tagline,
-      footer_text: brandFooterText.trim() || BRANDING_DEFAULTS.footerText,
+      footer_text: brandFooterText.trim(),
       logo_url: brandLogoUrl,
+      welcome_heading: brandWelcomeHeading.trim() || BRANDING_DEFAULTS.welcomeHeading,
+      welcome_subtitle: brandWelcomeSubtitle.trim() || BRANDING_DEFAULTS.welcomeSubtitle,
+      feature_highlights: brandFeatureHighlights.length >= 2
+        ? brandFeatureHighlights
+        : BRANDING_DEFAULTS.featureHighlights,
+      gradient_start: brandGradientStart || BRANDING_DEFAULTS.gradientStart,
+      gradient_end: brandGradientEnd || BRANDING_DEFAULTS.gradientEnd,
+      accent_color: brandAccentColor || BRANDING_DEFAULTS.accentColor,
     })
     setSavingBranding(false)
     if (success) {
@@ -351,6 +373,12 @@ export function Settings() {
     setBrandTagline(BRANDING_DEFAULTS.tagline)
     setBrandFooterText(BRANDING_DEFAULTS.footerText)
     setBrandLogoUrl(null)
+    setBrandWelcomeHeading(BRANDING_DEFAULTS.welcomeHeading)
+    setBrandWelcomeSubtitle(BRANDING_DEFAULTS.welcomeSubtitle)
+    setBrandFeatureHighlights(BRANDING_DEFAULTS.featureHighlights)
+    setBrandGradientStart(BRANDING_DEFAULTS.gradientStart)
+    setBrandGradientEnd(BRANDING_DEFAULTS.gradientEnd)
+    setBrandAccentColor(BRANDING_DEFAULTS.accentColor)
   }
 
   // ─── Loading State ───
@@ -501,18 +529,36 @@ export function Settings() {
                   tagline={brandTagline}
                   footerText={brandFooterText}
                   logoUrl={brandLogoUrl}
+                  welcomeHeading={brandWelcomeHeading}
+                  welcomeSubtitle={brandWelcomeSubtitle}
+                  featureHighlights={brandFeatureHighlights}
+                  gradientStart={brandGradientStart}
+                  gradientEnd={brandGradientEnd}
+                  accentColor={brandAccentColor}
                   onAppNameChange={setBrandAppName}
                   onTaglineChange={setBrandTagline}
                   onFooterTextChange={setBrandFooterText}
                   onLogoUploaded={(url) => setBrandLogoUrl(url)}
                   onLogoRemoved={() => setBrandLogoUrl(null)}
+                  onWelcomeHeadingChange={setBrandWelcomeHeading}
+                  onWelcomeSubtitleChange={setBrandWelcomeSubtitle}
+                  onFeatureHighlightsChange={setBrandFeatureHighlights}
+                  onGradientStartChange={setBrandGradientStart}
+                  onGradientEndChange={setBrandGradientEnd}
+                  onAccentColorChange={setBrandAccentColor}
                   onSave={handleBrandingSave}
                   onReset={handleBrandingReset}
                   canSave={
                     brandAppName.trim() !== branding.appName ||
                     brandTagline.trim() !== branding.tagline ||
                     brandFooterText.trim() !== branding.footerText ||
-                    brandLogoUrl !== branding.logoUrl
+                    brandLogoUrl !== branding.logoUrl ||
+                    brandWelcomeHeading.trim() !== branding.welcomeHeading ||
+                    brandWelcomeSubtitle.trim() !== branding.welcomeSubtitle ||
+                    JSON.stringify(brandFeatureHighlights) !== JSON.stringify(branding.featureHighlights) ||
+                    brandGradientStart !== branding.gradientStart ||
+                    brandGradientEnd !== branding.gradientEnd ||
+                    brandAccentColor !== branding.accentColor
                   }
                 />
               </section>

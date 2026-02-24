@@ -3,7 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
 import { createErrorResponse } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
-import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost } from '../_shared/linkedinMedia.ts'
+import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost, type CreatePostResult } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
 
 type Action = 'sync_analytics' | 'publish_now' | 'process_scheduled' | 'delete_post'
@@ -256,19 +256,40 @@ async function publishSinglePost(
       post.image_path ?? null
     )
 
-    const linkedInUrn = await createLinkedInPost(
+    const publishResult: CreatePostResult = await createLinkedInPost(
       connection.access_token,
       connection.linkedin_member_id,
       contentToPublish,
       imageResult.imageUrn
     )
+    const linkedInUrn = publishResult.linkedInUrn
 
     // Verify the post content was stored in full by LinkedIn
     const verification = await verifyLinkedInPost(
       connection.access_token,
       linkedInUrn,
-      contentToPublish.length
+      contentToPublish,
+      publishResult.escapedCommentaryLength
     )
+
+    // HARD FAILURE: if LinkedIn truncated the post, treat as a publish failure
+    if (verification.truncated) {
+      await supabaseAdmin
+        .from('posts')
+        .update({
+          linkedin_post_urn: null,
+          posted_at: null,
+          post_failure_reason: verification.error,
+        })
+        .eq('id', post.id)
+        .eq('owner_id', profileId)
+
+      return {
+        postId: post.id,
+        success: false,
+        error: verification.error,
+      }
+    }
 
     const imageNote = imageResult.imageError
       ? ` (image upload failed: ${imageResult.imageError})`

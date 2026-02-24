@@ -65,6 +65,12 @@ export type Database = {
           tagline?: string
           footer_text?: string
           logo_url?: string | null
+          welcome_heading?: string
+          welcome_subtitle?: string
+          feature_highlights?: FeatureHighlight[]
+          gradient_start?: string
+          gradient_end?: string
+          accent_color?: string
           updated_by?: string | null
           created_at?: string
           updated_at?: string
@@ -74,6 +80,12 @@ export type Database = {
           tagline?: string
           footer_text?: string
           logo_url?: string | null
+          welcome_heading?: string
+          welcome_subtitle?: string
+          feature_highlights?: FeatureHighlight[]
+          gradient_start?: string
+          gradient_end?: string
+          accent_color?: string
           updated_by?: string | null
           updated_at?: string
         }
@@ -1517,8 +1529,14 @@ export type AIGenerationConfigInsert = Omit<AIGenerationConfig, 'id' | 'created_
 export type AIGenerationConfigUpdate = Partial<Omit<AIGenerationConfig, 'id' | 'profile_id' | 'created_at' | 'updated_at'>>
 
 // ============================================
-// Branding Config Types (Phase 42)
+// Branding Config Types (Phase 42 + Phase 44)
 // ============================================
+
+export type FeatureHighlight = {
+  icon: string
+  title: string
+  description: string
+}
 
 export type BrandingConfig = {
   id: string
@@ -1526,6 +1544,12 @@ export type BrandingConfig = {
   tagline: string
   footer_text: string
   logo_url: string | null
+  welcome_heading: string
+  welcome_subtitle: string
+  feature_highlights: FeatureHighlight[]
+  gradient_start: string
+  gradient_end: string
+  accent_color: string
   updated_by: string | null
   created_at: string
   updated_at: string

@@ -10,6 +10,7 @@ type SupabaseEdgeClient = any
 
 const STORAGE_BUCKET = 'post-images'
 const LINKEDIN_API_VERSION = '202601'
+const EDGE_FUNCTION_BUILD = '2026-02-23-1'
 
 // --- LinkedIn "little text" reserved character escaping ---
 // LinkedIn's commentary field uses the "little" text format which reserves
@@ -130,19 +131,27 @@ export async function uploadImageToLinkedIn(
   return imageUrn
 }
 
+export interface CreatePostResult {
+  linkedInUrn: string
+  escapedCommentaryLength: number
+  preEscapeLength: number
+}
+
 /**
  * Create a LinkedIn post via the Posts API (`/rest/posts`).
  * Optionally attaches an image if `imageUrn` is provided.
  *
- * Returns the LinkedIn post URN.
+ * Returns the LinkedIn post URN along with character counts for verification.
  */
 export async function createLinkedInPost(
   accessToken: string,
   memberId: string,
   text: string,
   imageUrn?: string | null
-): Promise<string> {
+): Promise<CreatePostResult> {
   const authorUrn = `urn:li:person:${memberId}`
+
+  console.log(`[LinkedIn Publish] build: ${EDGE_FUNCTION_BUILD}, API: ${LINKEDIN_API_VERSION}`)
 
   // Escape reserved "little text" format characters to prevent LinkedIn
   // from misinterpreting user content as template syntax.
@@ -222,28 +231,36 @@ export async function createLinkedInPost(
   }
 
   console.log(`[LinkedIn Publish] success — URN: ${linkedInUrn}`)
-  return linkedInUrn
+  return { linkedInUrn, escapedCommentaryLength: commentary.length, preEscapeLength: text.length }
 }
 
 export interface PostVerificationResult {
   verified: boolean
+  truncated: boolean
   actualLength: number
   expectedLength: number
+  truncatedAtChar?: number
+  autoDeleted?: boolean
   warning?: string
+  error?: string
 }
 
 /**
- * Fetch a published post back from LinkedIn and verify the commentary
- * length matches what we sent. Logs a warning if LinkedIn truncated.
+ * Fetch a published post back from LinkedIn and verify the content matches
+ * what we sent. If LinkedIn truncated the content, auto-deletes the
+ * truncated post and returns a fatal error.
  *
- * Non-fatal — returns a result object so callers can surface warnings
- * without blocking the publish flow.
+ * @param originalText - The pre-escape text we intended to publish
+ * @param escapedCommentaryLength - Length of text after escapeLittleText()
  */
 export async function verifyLinkedInPost(
   accessToken: string,
   postUrn: string,
-  expectedCommentaryLength: number
+  originalText: string,
+  escapedCommentaryLength: number
 ): Promise<PostVerificationResult> {
+  const expectedLength = originalText.length
+
   try {
     const encodedUrn = encodeURIComponent(postUrn)
     const response = await fetch(
@@ -260,25 +277,72 @@ export async function verifyLinkedInPost(
     if (!response.ok) {
       const errBody = await response.text().catch(() => 'unknown')
       console.warn(`[LinkedIn Verify] Failed to fetch post ${postUrn}: ${response.status} ${errBody}`)
-      return { verified: false, actualLength: -1, expectedLength: expectedCommentaryLength, warning: `Verification request failed (${response.status})` }
+      return { verified: false, truncated: false, actualLength: -1, expectedLength, warning: `Verification request failed (${response.status})` }
     }
 
     const post = await response.json()
-    const commentary: string = post.commentary ?? ''
-    const actualLength = commentary.length
+    const storedCommentary: string = post.commentary ?? ''
+    const actualLength = storedCommentary.length
 
-    if (actualLength < expectedCommentaryLength) {
-      const warning = `LinkedIn may have truncated post content. Sent ${expectedCommentaryLength} chars, LinkedIn stored ${actualLength} chars (${expectedCommentaryLength - actualLength} chars lost).`
-      console.error(`[LinkedIn Verify] ${warning} URN: ${postUrn}`)
-      return { verified: false, actualLength, expectedLength: expectedCommentaryLength, warning }
+    // LinkedIn may return content with escape backslashes stripped (rendered form)
+    // or with escapes intact. We compare against both pre-escape length and a
+    // generous lower bound to detect real truncation vs minor formatting differences.
+    // Use the SHORTER of pre-escape and stored length to find truncation point.
+    const minExpected = Math.min(expectedLength, escapedCommentaryLength)
+    const isTruncated = actualLength < (minExpected - 5) // 5-char tolerance for minor formatting diffs
+
+    if (isTruncated) {
+      // Find the exact truncation point by comparing character-by-character
+      let truncatedAtChar = 0
+      const compareLen = Math.min(storedCommentary.length, originalText.length)
+      for (let i = 0; i < compareLen; i++) {
+        if (storedCommentary[i] !== originalText[i]) break
+        truncatedAtChar = i + 1
+      }
+
+      console.error(`[LinkedIn Verify] TRUNCATION DETECTED at char ~${truncatedAtChar}`)
+      console.error(`[LinkedIn Verify] Expected ${expectedLength} chars (pre-escape) / ${escapedCommentaryLength} chars (post-escape), got ${actualLength} chars`)
+      console.error(`[LinkedIn Verify] Content around truncation: "...${originalText.slice(Math.max(0, truncatedAtChar - 60), truncatedAtChar + 60)}..."`)
+
+      // Auto-delete the truncated post from LinkedIn
+      let autoDeleted = false
+      try {
+        const deleteResponse = await fetch(
+          `https://api.linkedin.com/rest/posts/${encodedUrn}`,
+          {
+            method: 'DELETE',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+              'LinkedIn-Version': LINKEDIN_API_VERSION,
+              'X-Restli-Protocol-Version': '2.0.0',
+            },
+          }
+        )
+        autoDeleted = deleteResponse.ok || deleteResponse.status === 404
+        console.log(`[LinkedIn Verify] Auto-delete ${autoDeleted ? 'succeeded' : 'FAILED'}: ${postUrn}`)
+      } catch (deleteErr) {
+        console.error(`[LinkedIn Verify] Auto-delete threw:`, deleteErr)
+      }
+
+      const errorMsg = `LinkedIn truncated post content at character ~${truncatedAtChar} (sent ${expectedLength}, stored ${actualLength}). The truncated post was ${autoDeleted ? 'automatically deleted from LinkedIn' : 'NOT deleted — manual cleanup needed'}. Please try publishing again.`
+
+      return {
+        verified: false,
+        truncated: true,
+        actualLength,
+        expectedLength,
+        truncatedAtChar,
+        autoDeleted,
+        error: errorMsg,
+      }
     }
 
-    console.log(`[LinkedIn Verify] Post verified — ${actualLength} chars stored (expected ${expectedCommentaryLength}). URN: ${postUrn}`)
-    return { verified: true, actualLength, expectedLength: expectedCommentaryLength }
+    console.log(`[LinkedIn Verify] Post verified — ${actualLength} chars stored (expected pre-escape: ${expectedLength}, post-escape: ${escapedCommentaryLength}). URN: ${postUrn}`)
+    return { verified: true, truncated: false, actualLength, expectedLength }
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'unknown error'
     console.warn(`[LinkedIn Verify] Verification threw: ${msg}`)
-    return { verified: false, actualLength: -1, expectedLength: expectedCommentaryLength, warning: `Verification error: ${msg}` }
+    return { verified: false, truncated: false, actualLength: -1, expectedLength, warning: `Verification error: ${msg}` }
   }
 }
 
