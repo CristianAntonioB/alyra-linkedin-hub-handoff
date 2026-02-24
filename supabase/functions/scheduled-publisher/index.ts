@@ -13,7 +13,7 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
-import { createErrorResponse } from '../_shared/errors.ts'
+import { createErrorResponse, sanitizeErrorMessage } from '../_shared/errors.ts'
 import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost, type CreatePostResult } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
 
@@ -362,18 +362,18 @@ async function publishPost(
       verificationWarning: verification.warning,
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown publish error'
+    const safeMessage = sanitizeErrorMessage(error)
 
     // Update post with failure reason and disable auto-schedule to prevent duplicate publishing
     await supabaseAdmin
       .from('posts')
-      .update({ post_failure_reason: message, auto_schedule_enabled: false })
+      .update({ post_failure_reason: safeMessage, auto_schedule_enabled: false })
       .eq('id', post.id)
 
     return {
       postId: post.id,
       success: false,
-      error: message,
+      error: safeMessage,
     }
   }
 }

@@ -1,7 +1,7 @@
 import { serve } from 'https://deno.land/std@0.224.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { getCorsHeaders, handleCorsPreflightOrReject } from '../_shared/cors.ts'
-import { createErrorResponse } from '../_shared/errors.ts'
+import { createErrorResponse, sanitizeErrorMessage } from '../_shared/errors.ts'
 import { checkRateLimit, createRateLimitResponse, RATE_LIMITS } from '../_shared/rateLimit.ts'
 import { createLinkedInPost, tryUploadPostImage, verifyLinkedInPost, type CreatePostResult } from '../_shared/linkedinMedia.ts'
 import { toUTCDate } from '../_shared/timezone.ts'
@@ -338,12 +338,12 @@ async function publishSinglePost(
       verificationWarning: verification.warning,
     }
   } catch (error) {
-    const message = error instanceof Error ? error.message : 'Unknown publish error'
+    const safeMessage = sanitizeErrorMessage(error)
 
     await supabaseAdmin
       .from('posts')
       .update({
-        post_failure_reason: message,
+        post_failure_reason: safeMessage,
       })
       .eq('id', post.id)
       .eq('owner_id', profileId)
@@ -351,7 +351,7 @@ async function publishSinglePost(
     return {
       postId: post.id,
       success: false,
-      error: message,
+      error: safeMessage,
     }
   }
 }

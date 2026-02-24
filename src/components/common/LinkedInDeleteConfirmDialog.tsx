@@ -1,4 +1,5 @@
 import { AlertTriangle, Linkedin, Loader2 } from 'lucide-react'
+import { formatUserFacingError } from '@/lib/formatError'
 
 interface LinkedInDeleteConfirmDialogProps {
   isOpen: boolean
@@ -46,11 +47,11 @@ export function LinkedInDeleteConfirmDialog({
 
         {/* Error banner when LinkedIn delete failed */}
         {linkedInDeleteError && (
-          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg break-words">
             <p className="text-sm font-medium text-amber-800">
               LinkedIn deletion failed
             </p>
-            <p className="text-sm text-amber-700 mt-1">{linkedInDeleteError}</p>
+            <p className="text-sm text-amber-700 mt-1">{formatUserFacingError(linkedInDeleteError)}</p>
             <p className="text-sm text-amber-700 mt-1">
               The post may still be live on LinkedIn. You can still remove it from the app.
             </p>

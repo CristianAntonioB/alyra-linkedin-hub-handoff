@@ -4,7 +4,6 @@ import { ArrowRight } from 'lucide-react'
 import { StatusBadge } from './StatusBadge'
 import { PillarBadge } from './PillarBadge'
 import { useClickOutside } from '@/hooks/useClickOutside'
-import { truncate } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 
 interface PostPreviewPopoverProps {
@@ -33,7 +32,7 @@ export function PostPreviewPopover({ post, children }: PostPreviewPopoverProps) 
 
       {isOpen && (
         <div
-          className="absolute left-0 top-full mt-2 z-30 w-80 bg-white rounded-xl shadow-lg border border-gray-200 p-4"
+          className="absolute left-0 top-full mt-2 z-30 w-96 bg-white rounded-xl shadow-lg border border-gray-200 p-4"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Topic */}
@@ -50,8 +49,8 @@ export function PostPreviewPopover({ post, children }: PostPreviewPopoverProps) 
 
           {/* Content body preview */}
           {post.content_body && (
-            <p className="mt-2 text-xs text-gray-500 leading-relaxed border-t border-gray-100 pt-2">
-              {truncate(post.content_body, 200)}
+            <p className="mt-2 text-xs text-gray-500 leading-relaxed border-t border-gray-100 pt-2 max-h-40 overflow-y-auto whitespace-pre-line">
+              {post.content_body}
             </p>
           )}
 

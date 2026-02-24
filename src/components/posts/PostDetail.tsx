@@ -12,10 +12,12 @@ import { useAuth } from '@/hooks/useAuth'
 import { useLinkedInConnection } from '@/hooks/useLinkedInConnection'
 import { updatePostStatus, getStatusHistory } from '@/hooks/useStatusUpdate'
 import { createPost, updatePost, deletePost } from '@/hooks/usePosts'
+import { supabase } from '@/lib/supabase'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule, disableAutoSchedule } from '@/services/linkedin'
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { resolvePostImageUrl, copyPostImage, deletePostImage } from '@/services/postImages'
 import { formatDate, formatTime, isAtRisk, canTransitionTo, canFastTrackToScheduled } from '@/lib/utils'
+import { formatUserFacingError } from '@/lib/formatError'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations, StatusHistoryEntry, PostStatus } from '@/lib/types'
 
@@ -178,6 +180,27 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
         return
       }
 
+      // Check if identical content was already published to LinkedIn
+      const { count } = await supabase
+        .from('posts')
+        .select('id', { count: 'exact', head: true })
+        .neq('id', post.id)
+        .not('linkedin_post_urn', 'is', null)
+        .eq('linkedin_post_content', linkedInContent)
+      if (count && count > 0) {
+        const proceed = window.confirm(
+          'Identical content has already been published to LinkedIn from another post.\n\n' +
+          'LinkedIn does not allow duplicate posts — publishing will likely fail. ' +
+          'Please modify the content first.\n\n' +
+          'Proceed anyway?'
+        )
+        if (!proceed) {
+          setLoading(false)
+          setIsPublishing(false)
+          return
+        }
+      }
+
       // Warn about unresolvable image — the edge function may still publish it
       if (post.image_path && imageUrlFailed) {
         const proceed = window.confirm(
@@ -327,6 +350,27 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
           setLoading(false)
           setIsPublishing(false)
           return
+        }
+
+        // Check if identical content was already published to LinkedIn
+        const { count } = await supabase
+          .from('posts')
+          .select('id', { count: 'exact', head: true })
+          .neq('id', post.id)
+          .not('linkedin_post_urn', 'is', null)
+          .eq('linkedin_post_content', linkedInContent)
+        if (count && count > 0) {
+          const proceed = window.confirm(
+            'Identical content has already been published to LinkedIn from another post.\n\n' +
+            'LinkedIn does not allow duplicate posts — publishing will likely fail. ' +
+            'Please modify the content first.\n\n' +
+            'Proceed anyway?'
+          )
+          if (!proceed) {
+            setLoading(false)
+            setIsPublishing(false)
+            return
+          }
         }
 
         await updatePost(post.id, { linkedin_post_content: linkedInContent, post_failure_reason: null })
@@ -489,6 +533,17 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
   const handleDuplicate = async () => {
     if (!profile) return
+
+    // Warn if duplicating a post that was already published to LinkedIn
+    if (post.linkedin_post_urn) {
+      const proceed = window.confirm(
+        'This post was already published to LinkedIn. The duplicate will have identical content.\n\n' +
+        'LinkedIn does not allow publishing identical posts — you will need to modify the content before scheduling the duplicate.\n\n' +
+        'Continue?'
+      )
+      if (!proceed) return
+    }
+
     setDuplicating(true)
     try {
       let copiedImagePath: string | null = null
@@ -706,11 +761,11 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
       <div className="space-y-6">
         {/* Publish Failure Reason (persisted) — hidden when the overdue indicator already shows it inline */}
         {post.post_failure_reason && !(displayStatus === 'Scheduled' && post.auto_schedule_enabled && !post.linkedin_post_urn && scheduleStatus === 'overdue') && (
-          <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-lg break-words">
             <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-red-700">
               <p className="font-medium">Publishing failed</p>
-              <p className="mt-0.5">{post.post_failure_reason}</p>
+              <p className="mt-0.5">{formatUserFacingError(post.post_failure_reason)}</p>
             </div>
           </div>
         )}
@@ -721,7 +776,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
           {/* Status Change Error */}
           {statusError && (
-            <div className="mb-4 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+            <div className="mb-4 flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg break-words">
               <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
               <span className="text-sm text-red-700">{statusError}</span>
             </div>
@@ -838,15 +893,15 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
               {/* Publish Error */}
               {publishError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg break-words">
                   <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
-                  <span className="text-sm text-red-700">{publishError}</span>
+                  <span className="text-sm text-red-700">{formatUserFacingError(publishError)}</span>
                 </div>
               )}
 
               {/* Publish Warning (e.g. image dropped) */}
               {publishWarning && (
-                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg break-words">
                   <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
                   <span className="text-sm text-amber-700">{publishWarning}</span>
                 </div>
@@ -1045,7 +1100,7 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
                         : `Will auto-publish on ${formatDate(post.post_date)} at ${formatTime(post.scheduled_time)} ${getTimezoneAbbreviation(post.timezone || 'America/New_York')}`}
                     </p>
                     {scheduleStatus === 'overdue' && post.post_failure_reason && (
-                      <p className="mt-1 text-red-700 font-medium">Last error: {post.post_failure_reason}</p>
+                      <p className="mt-1 text-red-700 font-medium break-words">Last error: {formatUserFacingError(post.post_failure_reason)}</p>
                     )}
                     {scheduleStatus === 'overdue' && !post.post_failure_reason && (
                       <p className="mt-1 text-amber-600 text-xs">No publish attempt was recorded — verify the scheduled-publisher cron job is active in your Supabase dashboard.</p>
@@ -1067,15 +1122,15 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
               {/* Publish Error */}
               {publishError && (
-                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                <div className="flex items-center gap-2 p-3 bg-red-50 border border-red-200 rounded-lg break-words">
                   <AlertTriangle className="h-4 w-4 text-red-600 flex-shrink-0" />
-                  <span className="text-sm text-red-700">{publishError}</span>
+                  <span className="text-sm text-red-700">{formatUserFacingError(publishError)}</span>
                 </div>
               )}
 
               {/* Publish Warning (e.g. image dropped) */}
               {publishWarning && (
-                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <div className="flex items-center gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg break-words">
                   <AlertTriangle className="h-4 w-4 text-amber-600 flex-shrink-0" />
                   <span className="text-sm text-amber-700">{publishWarning}</span>
                 </div>
@@ -1201,8 +1256,8 @@ export function PostDetail({ post, onUpdate, onDeleted }: PostDetailProps) {
 
           {/* Delete Error */}
           {deleteError && (
-            <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-700">{deleteError}</p>
+            <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg break-words">
+              <p className="text-sm text-red-700">{formatUserFacingError(deleteError)}</p>
             </div>
           )}
         </div>

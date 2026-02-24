@@ -15,6 +15,7 @@ import { updatePostStatus } from '@/hooks/useStatusUpdate'
 import { publishPostNow, deletePostFromLinkedIn, enableAutoSchedule } from '@/services/linkedin'
 import { LINKEDIN_MAX_CHARS, calculateLinkedInCharCount, composeLinkedInContent } from '@/lib/linkedinCharCount'
 import { formatDate, formatTime, canTransitionTo } from '@/lib/utils'
+import { formatUserFacingError } from '@/lib/formatError'
 import { toUTCDate, getTimezoneAbbreviation } from '@/lib/timezone'
 import type { PostWithRelations } from '@/lib/types'
 
@@ -332,8 +333,8 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
 
             {/* Delete Error */}
             {deleteError && (
-              <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-                <p className="text-sm text-red-700">{deleteError}</p>
+              <div className="p-4 bg-red-50 border border-red-200 rounded-lg break-words">
+                <p className="text-sm text-red-700">{formatUserFacingError(deleteError)}</p>
               </div>
             )}
           </div>
@@ -342,9 +343,9 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
           <div className="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 space-y-3">
             {/* Status error */}
             {statusError && (
-              <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+              <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg break-words">
                 <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-shrink-0" />
-                <span className="text-xs text-red-700">{statusError}</span>
+                <span className="text-xs text-red-700">{formatUserFacingError(statusError)}</span>
               </div>
             )}
 
@@ -421,13 +422,13 @@ export function PostDetailModal({ post, isOpen, onClose, onDeleted }: PostDetail
 
                 {/* Publish error/warning */}
                 {publishError && (
-                  <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="flex items-center gap-2 p-2 bg-red-50 border border-red-200 rounded-lg break-words">
                     <AlertTriangle className="h-3.5 w-3.5 text-red-600 flex-shrink-0" />
-                    <span className="text-xs text-red-700">{publishError}</span>
+                    <span className="text-xs text-red-700">{formatUserFacingError(publishError)}</span>
                   </div>
                 )}
                 {publishWarning && (
-                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg">
+                  <div className="flex items-center gap-2 p-2 bg-amber-50 border border-amber-200 rounded-lg break-words">
                     <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
                     <span className="text-xs text-amber-700">{publishWarning}</span>
                   </div>
