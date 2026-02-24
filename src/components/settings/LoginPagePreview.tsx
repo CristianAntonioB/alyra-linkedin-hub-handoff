@@ -1,6 +1,8 @@
 import { CURATED_ICONS } from '@/lib/iconMap'
 import type { FeatureHighlight } from '@/lib/types'
 import { BRANDING_DEFAULTS } from '@/contexts/brandingTypes'
+import { SHOWCASE_SLIDES } from '@/components/login/loginShowcaseData'
+import { Sparkles } from 'lucide-react'
 
 interface LoginPagePreviewProps {
   appName: string
@@ -63,20 +65,61 @@ export function LoginPagePreview({
             <div className="text-[7px] text-white/70">{displayTagline}</div>
           </div>
 
-          {/* Feature cards */}
-          <div className="relative z-10 space-y-1.5">
+          {/* Feature chips */}
+          <div className="relative z-10 flex flex-wrap gap-1">
             {featureHighlights.slice(0, 4).map((feat, i) => {
               const Icon = CURATED_ICONS[feat.icon]
               return (
-                <div key={i} className="flex items-center gap-1.5">
-                  <div className="w-4 h-4 bg-white/10 rounded flex items-center justify-center shrink-0">
-                    {Icon && <Icon className="w-2.5 h-2.5 text-white" />}
-                  </div>
-                  <span className="text-[7px] font-medium text-white truncate">{feat.title}</span>
+                <div key={i} className="flex items-center gap-0.5 bg-white/[0.08] rounded px-1.5 py-0.5">
+                  {Icon && <Icon className="w-2 h-2 text-white/70" />}
+                  <span className="text-[5px] font-medium text-white/80 truncate">{feat.title}</span>
                 </div>
               )
             })}
           </div>
+
+          {/* Mini showcase card */}
+          {(() => {
+            const slide = SHOWCASE_SLIDES[3]
+            const SlideIcon = CURATED_ICONS[slide.icon]
+            return (
+              <div className="relative z-10">
+                <div className="bg-white/[0.07] border border-white/10 rounded-lg p-2.5">
+                  {slide.badge && (
+                    <span className="inline-flex items-center gap-0.5 px-1 py-px rounded-full text-[4px] font-medium bg-white/[0.12] text-white/90 mb-1.5">
+                      <Sparkles className="w-1.5 h-1.5" />
+                      {slide.badge}
+                    </span>
+                  )}
+                  <div className="w-4 h-4 rounded bg-white/10 flex items-center justify-center mb-1.5">
+                    {SlideIcon && <SlideIcon className="w-2.5 h-2.5 text-white" />}
+                  </div>
+                  <p className="text-white/50 text-[4px] font-medium uppercase tracking-wider mb-0.5">
+                    {slide.title}
+                  </p>
+                  <p className="text-[7px] font-serif text-white leading-tight mb-0.5">
+                    {slide.headline}
+                  </p>
+                  <p className="text-[5px] text-white/60 leading-snug line-clamp-2">
+                    {slide.description}
+                  </p>
+                </div>
+
+                {/* Dot indicators */}
+                <div className="flex items-center gap-[3px] mt-1.5">
+                  {SHOWCASE_SLIDES.map((_, i) => (
+                    <div
+                      key={i}
+                      className={i === 3
+                        ? 'w-3 h-[3px] rounded-full bg-white/60'
+                        : 'w-[3px] h-[3px] rounded-full bg-white/20'
+                      }
+                    />
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
 
           {/* Footer */}
           <div className="relative z-10">

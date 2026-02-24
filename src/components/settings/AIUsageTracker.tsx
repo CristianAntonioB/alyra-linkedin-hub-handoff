@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { BarChart3, RefreshCw, Loader2, DollarSign, Zap, Activity, Check, X, Users, Pencil, RotateCcw } from 'lucide-react'
+import { BarChart3, RefreshCw, Loader2, DollarSign, Zap, Activity, Check, X, Users, Pencil, RotateCcw, ChevronDown, ChevronUp, List } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatCost, formatTokens } from '@/hooks/useAIUsage'
 import type { AIUsageSummary, AIQuotaStatus } from '@/hooks/useAIUsage'
+import type { AIUsageMetric } from '@/lib/types'
 
 interface UsageProfile {
   id: string
@@ -12,6 +13,7 @@ interface UsageProfile {
 
 interface AIUsageTrackerProps {
   summary: AIUsageSummary | null
+  usage: AIUsageMetric[]
   quota: AIQuotaStatus | null
   loading: boolean
   lastUpdatedAt: Date | null
@@ -55,8 +57,23 @@ function getRelativeTime(date: Date): string {
   return `${hours}h ago`
 }
 
+function shortModelName(model: string): string {
+  if (model.includes('opus')) return 'Opus'
+  if (model.includes('sonnet')) return 'Sonnet'
+  if (model.includes('haiku')) return 'Haiku'
+  if (model.includes('4.1-nano')) return '4.1 Nano'
+  if (model.includes('4.1-mini')) return '4.1 Mini'
+  if (model.includes('4.1')) return 'GPT-4.1'
+  if (model.includes('4o-mini')) return '4o Mini'
+  if (model.includes('4o')) return 'GPT-4o'
+  if (model.includes('4-turbo')) return '4 Turbo'
+  if (model.includes('3.5')) return '3.5 Turbo'
+  return model
+}
+
 export function AIUsageTracker({
   summary,
+  usage,
   quota,
   loading,
   lastUpdatedAt,
@@ -76,6 +93,7 @@ export function AIUsageTracker({
   const [editingUserLimits, setEditingUserLimits] = useState(false)
   const [userQuotaInput, setUserQuotaInput] = useState('')
   const [userBudgetInput, setUserBudgetInput] = useState('')
+  const [activityExpanded, setActivityExpanded] = useState(false)
 
   // Whether we're viewing a specific other user (not self, not all)
   const isViewingSpecificUser = typeof profileFilter === 'string'
@@ -441,6 +459,66 @@ export function AIUsageTracker({
               <p className="text-[11px] text-gray-400">
                 Leave blank to use the org-wide default. Custom limits override the org setting for this user only.
               </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Recent Activity Log */}
+      {usage.length > 0 && (
+        <div className="p-4 bg-gray-50 rounded-xl border border-gray-100">
+          <button
+            onClick={() => setActivityExpanded(prev => !prev)}
+            className="flex items-center justify-between w-full text-left"
+          >
+            <div className="flex items-center gap-2">
+              <List className="h-4 w-4 text-gray-500" />
+              <span className="text-sm font-medium text-gray-700">Recent Activity</span>
+              <span className="text-xs text-gray-400">{usage.length} call{usage.length !== 1 ? 's' : ''} this month</span>
+            </div>
+            {activityExpanded
+              ? <ChevronUp className="h-4 w-4 text-gray-400" />
+              : <ChevronDown className="h-4 w-4 text-gray-400" />
+            }
+          </button>
+
+          {activityExpanded && (
+            <div className="mt-3 space-y-1.5 max-h-80 overflow-y-auto">
+              {usage.slice(0, 30).map(record => {
+                const meta = ACTION_LABELS[record.action] || { label: record.action, color: 'bg-gray-500' }
+                return (
+                  <div
+                    key={record.id}
+                    className="flex items-center gap-2 px-2.5 py-2 bg-white rounded-lg border border-gray-100 text-xs"
+                  >
+                    {/* Action badge */}
+                    <span className={cn(
+                      'shrink-0 px-1.5 py-0.5 rounded text-white font-medium text-[10px]',
+                      meta.color
+                    )}>
+                      {meta.label}
+                    </span>
+                    {/* Model */}
+                    <span className="shrink-0 text-gray-400" title={record.model}>
+                      {shortModelName(record.model)}
+                    </span>
+                    {/* Tokens */}
+                    <span className="shrink-0 text-gray-400" title={`${record.input_tokens.toLocaleString()} in / ${record.output_tokens.toLocaleString()} out`}>
+                      {formatTokens(record.input_tokens + record.output_tokens)} tok
+                    </span>
+                    {/* Spacer */}
+                    <span className="flex-1" />
+                    {/* Cost */}
+                    <span className="shrink-0 font-semibold text-gray-700">
+                      {formatCost(record.estimated_cost_cents)}
+                    </span>
+                    {/* Timestamp */}
+                    <span className="shrink-0 text-gray-400 tabular-nums">
+                      {getRelativeTime(new Date(record.created_at))}
+                    </span>
+                  </div>
+                )
+              })}
             </div>
           )}
         </div>
