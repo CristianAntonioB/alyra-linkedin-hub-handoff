@@ -17,6 +17,7 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  User as UserIcon,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useBranding } from '@/hooks/useBranding'
@@ -159,6 +160,46 @@ export function Sidebar() {
             <NavItemLink key={item.name} item={item} isCollapsed={isCollapsed} />
           ))}
         </div>
+
+        {/* My Profile link for non-admin users */}
+        {!canAccessSettings && (
+          <>
+            <div className="mx-3 mt-5 mb-3 border-t border-gray-200/60" />
+            <div className="space-y-1">
+              <NavLink
+                to="/settings"
+                className={({ isActive }) =>
+                  cn(
+                    'relative group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200',
+                    isActive
+                      ? 'bg-gradient-brand-subtle text-primary-700 shadow-sm border border-primary-200/60'
+                      : 'text-gray-500 hover:bg-gray-100/80 hover:text-gray-900'
+                  )
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 bg-gradient-brand rounded-r-sm" />
+                    )}
+                    <div
+                      className={cn(
+                        'flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-lg bg-gradient-to-br from-primary-500 to-primary-700 shadow-sm transition-all duration-200',
+                        isActive
+                          ? 'opacity-100 scale-110 shadow-md'
+                          : 'opacity-80 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md'
+                      )}
+                      title={isCollapsed ? "My Profile" : undefined}
+                    >
+                      <UserIcon className="h-4 w-4 text-white" />
+                    </div>
+                    {!isCollapsed && <span className="truncate">My Profile</span>}
+                  </>
+                )}
+              </NavLink>
+            </div>
+          </>
+        )}
 
         {/* Admin section */}
         {canAccessSettings && (

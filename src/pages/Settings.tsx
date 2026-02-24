@@ -6,7 +6,6 @@
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { Navigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { PageContainer } from '@/components/layout/PageContainer'
 import { useAuth } from '@/hooks/useAuth'
@@ -76,6 +75,7 @@ export function Settings() {
   // Org-wide usage filter: admins default to all users, others to self
   const [usageProfileFilter, setUsageProfileFilter] = useState<string | null | undefined>(undefined)
   const {
+    usage: usageRecords,
     summary: usageSummary,
     quota: usageQuota,
     loading: usageLoading,
@@ -134,6 +134,11 @@ export function Settings() {
   // Build visible sections based on permissions and AI state
   const aiActive = isEnabled && provider !== 'none'
   const visibleSections = useMemo<SettingsSection[]>(() => {
+    // Non-admin users: only show Profile section
+    if (!canAccessSettings) {
+      return ALL_SECTIONS.filter(s => s.id === 'settings-profile')
+    }
+
     const sections = ALL_SECTIONS.filter(s => {
       if (s.id === 'settings-usage' && !aiActive) return false
       if (s.id === 'settings-research' && !aiActive) return false
@@ -163,7 +168,7 @@ export function Settings() {
       }
       return s
     })
-  }, [aiActive, canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, usageSummary, webResearchEnabled, voiceData, isTeamConnected, isTeamExpired])
+  }, [canAccessSettings, aiActive, canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, usageSummary, webResearchEnabled, voiceData, isTeamConnected, isTeamExpired])
 
   const sectionIds = useMemo(() => visibleSections.map(s => s.id), [visibleSections])
   const { activeSection, scrollToSection } = useSettingsNav(sectionIds)
@@ -245,11 +250,6 @@ export function Settings() {
       email: u.email,
     }))
   }, [canViewAIMetrics, users])
-
-  // Permission check — must be after all hooks
-  if (!canAccessSettings) {
-    return <Navigate to="/" replace />
-  }
 
   // ─── Handlers ───
 
@@ -437,7 +437,7 @@ export function Settings() {
 
   // ─── Loading State ───
 
-  if (loading) {
+  if (loading && canAccessSettings) {
     return (
       <PageContainer title="Settings" subtitle="Configure AI and account settings">
         <div className="flex items-center justify-center py-12">
@@ -450,7 +450,7 @@ export function Settings() {
   // ─── Render ───
 
   return (
-    <PageContainer title="Settings" subtitle="Configure AI and account settings">
+    <PageContainer title="Settings" subtitle={canAccessSettings ? "Configure AI and account settings" : "Manage your profile"}>
       <div className="space-y-6">
         {/* Hero */}
         <SettingsHero profile={profile} />
@@ -458,11 +458,13 @@ export function Settings() {
         {/* Two-column layout */}
         <div className="flex gap-8">
           {/* Sidebar nav (desktop: visible, mobile: hidden — mobile tabs rendered separately) */}
-          <SettingsNav
-            sections={visibleSections}
-            activeSection={activeSection}
-            scrollToSection={scrollToSection}
-          />
+          {visibleSections.length > 1 && (
+            <SettingsNav
+              sections={visibleSections}
+              activeSection={activeSection}
+              scrollToSection={scrollToSection}
+            />
+          )}
 
           {/* Content sections */}
           <div className="flex-1 min-w-0 space-y-8">
@@ -493,7 +495,7 @@ export function Settings() {
             </section>
 
             {/* Notifications */}
-            {user?.id && (
+            {canAccessSettings && user?.id && (
               <section id="settings-notifications" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '75ms' }}>
                 <NotificationPreferences
                   userId={user.id}
@@ -507,23 +509,25 @@ export function Settings() {
             )}
 
             {/* AI Configuration */}
-            <section id="settings-ai" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '150ms' }}>
-              <AISettings
-                provider={provider}
-                apiKey={apiKey}
-                model={model}
-                isEnabled={isEnabled}
-                hasExistingKey={hasExistingKey}
-                canConfigureAI={canConfigureAI}
-                saving={saving}
-                message={message}
-                onProviderChange={handleProviderChange}
-                onApiKeyChange={setApiKey}
-                onModelChange={setModel}
-                onSave={handleSave}
-                onCancelEdit={handleAICancelEdit}
-              />
-            </section>
+            {canAccessSettings && (
+              <section id="settings-ai" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '150ms' }}>
+                <AISettings
+                  provider={provider}
+                  apiKey={apiKey}
+                  model={model}
+                  isEnabled={isEnabled}
+                  hasExistingKey={hasExistingKey}
+                  canConfigureAI={canConfigureAI}
+                  saving={saving}
+                  message={message}
+                  onProviderChange={handleProviderChange}
+                  onApiKeyChange={setApiKey}
+                  onModelChange={setModel}
+                  onSave={handleSave}
+                  onCancelEdit={handleAICancelEdit}
+                />
+              </section>
+            )}
 
             {/* AI Usage & Cost */}
             {aiActive && (
@@ -531,6 +535,7 @@ export function Settings() {
                 <div className={cn(cardBase, 'p-6')}>
                   <AIUsageTracker
                     summary={usageSummary}
+                    usage={usageRecords}
                     quota={usageQuota}
                     loading={usageLoading}
                     lastUpdatedAt={usageLastUpdatedAt}
@@ -561,20 +566,22 @@ export function Settings() {
             )}
 
             {/* Voice Profile */}
-            <section id="settings-voice" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '200ms' }}>
-              <VoiceProfileSettings
-                voiceData={voiceData}
-                postsAnalyzed={postsAnalyzed}
-                lastTrainedAt={lastTrainedAt}
-                voiceLoading={voiceLoading}
-                voiceError={voiceError}
-                isTraining={isTraining}
-                canTrain={canTrain}
-                eligiblePostCount={eligiblePostCount}
-                minPostsForAnalysis={MIN_POSTS_FOR_ANALYSIS}
-                onRetrain={retrain}
-              />
-            </section>
+            {canAccessSettings && (
+              <section id="settings-voice" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '200ms' }}>
+                <VoiceProfileSettings
+                  voiceData={voiceData}
+                  postsAnalyzed={postsAnalyzed}
+                  lastTrainedAt={lastTrainedAt}
+                  voiceLoading={voiceLoading}
+                  voiceError={voiceError}
+                  isTraining={isTraining}
+                  canTrain={canTrain}
+                  eligiblePostCount={eligiblePostCount}
+                  minPostsForAnalysis={MIN_POSTS_FOR_ANALYSIS}
+                  onRetrain={retrain}
+                />
+              </section>
+            )}
 
             {/* LinkedIn */}
             {canConfigureAI && (
