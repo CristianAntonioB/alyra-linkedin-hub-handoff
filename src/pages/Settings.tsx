@@ -38,12 +38,24 @@ import { LinkedInSettings } from '@/components/settings/LinkedInSettings'
 import { UserManagement } from '@/components/settings/UserManagement'
 import { RoleManagement } from '@/components/settings/RoleManagement'
 import { BrandingSettings } from '@/components/settings/BrandingSettings'
+import { InvitationManagement } from '@/components/settings/InvitationManagement'
+import { useInvitations } from '@/hooks/useInvitations'
 
 export function Settings() {
   const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, canViewAIMetrics, refreshProfile } = useAuth()
   const branding = useBranding()
-  const { users, loading: usersLoading, updating, updateUserRole } = useUserManagement()
+  const { users, loading: usersLoading, updating, updateUserRole, deactivateUser, reactivateUser } = useUserManagement()
   const { roles, loading: rolesLoading, createRole, updateRole, deleteRole } = useRoles()
+  const {
+    invitations,
+    registrationMode,
+    loading: invitationsLoading,
+    loadingSettings: invSettingsLoading,
+    createInvitation,
+    revokeInvitation,
+    resendInvitation,
+    updateRegistrationMode,
+  } = useInvitations()
   const {
     teamConnection,
     isTeamConnected,
@@ -145,6 +157,7 @@ export function Settings() {
       if (s.id === 'settings-linkedin' && !canConfigureAI) return false
       if (s.id === 'settings-branding' && !canManageBranding) return false
       if (s.id === 'settings-users' && !canManageUsers) return false
+      if (s.id === 'settings-invitations' && !canManageUsers) return false
       return true
     })
 
@@ -380,6 +393,26 @@ export function Settings() {
       setUserMessage({ type: 'success', text: 'User role updated successfully!' })
     } else {
       setUserMessage({ type: 'error', text: result.error || 'Failed to update user role.' })
+    }
+  }
+
+  const handleDeactivateUser = async (userId: string) => {
+    setUserMessage(null)
+    const result = await deactivateUser(userId)
+    if (result.success) {
+      setUserMessage({ type: 'success', text: 'User has been deactivated.' })
+    } else {
+      setUserMessage({ type: 'error', text: result.error || 'Failed to deactivate user.' })
+    }
+  }
+
+  const handleReactivateUser = async (userId: string) => {
+    setUserMessage(null)
+    const result = await reactivateUser(userId)
+    if (result.success) {
+      setUserMessage({ type: 'success', text: 'User has been reactivated.' })
+    } else {
+      setUserMessage({ type: 'error', text: result.error || 'Failed to reactivate user.' })
     }
   }
 
@@ -680,6 +713,25 @@ export function Settings() {
                   updating={updating}
                   userMessage={userMessage}
                   onRoleChange={handleRoleChange}
+                  onDeactivate={handleDeactivateUser}
+                  onReactivate={handleReactivateUser}
+                />
+              </section>
+            )}
+
+            {/* Invitations */}
+            {canManageUsers && (
+              <section id="settings-invitations" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '325ms' }}>
+                <InvitationManagement
+                  invitations={invitations}
+                  roles={roles}
+                  registrationMode={registrationMode}
+                  loading={invitationsLoading}
+                  loadingSettings={invSettingsLoading}
+                  onInvite={createInvitation}
+                  onRevoke={revokeInvitation}
+                  onResend={resendInvitation}
+                  onRegistrationModeChange={updateRegistrationMode}
                 />
               </section>
             )}

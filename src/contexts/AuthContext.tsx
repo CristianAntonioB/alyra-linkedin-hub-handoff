@@ -10,6 +10,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [accessDenied, setAccessDenied] = useState(false)
+  const [accountDeactivated, setAccountDeactivated] = useState(false)
 
   const fetchProfile = useCallback(async (userId: string, userEmail?: string, userMetadata?: Record<string, unknown>) => {
     try {
@@ -20,8 +22,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .single()
 
       if (fetchError) {
-        // If profile doesn't exist, create it (fallback for failed trigger)
+        // If profile doesn't exist, check registration access then create
         if (fetchError.code === 'PGRST116' && userEmail) {
+          // Check if this user is allowed to register
+          const { data: accessData, error: accessError } = await supabase
+            .rpc('check_registration_access', { p_email: userEmail })
+
+          if (accessError) {
+            console.error('Error checking registration access:', accessError)
+            setError('Could not verify registration access.')
+            return null
+          }
+
+          const access = accessData?.[0]
+          if (!access?.allowed) {
+            setAccessDenied(true)
+            return null
+          }
+
+          setAccessDenied(false)
+
           const profileInsert: Database['public']['Tables']['profiles']['Insert'] = {
             id: userId,
             email: userEmail,
@@ -33,6 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               (userMetadata?.avatar_url as string) ??
               (userMetadata?.picture as string) ??
               null,
+            role_id: access.assigned_role_id ?? undefined,
             onboarding_completed: false,
           }
 
@@ -56,7 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setError(null)
-      return data as Profile
+
+      // Check if user has been deactivated
+      const profileData = data as Profile
+      if (!profileData.is_active) {
+        setAccountDeactivated(true)
+        return null
+      }
+      setAccountDeactivated(false)
+      return profileData
     } catch (err) {
       console.error('Error fetching profile:', err)
       setError(`Could not load profile: ${err instanceof Error ? err.message : String(err)}`)
@@ -128,10 +157,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setProfile(null)
     setSession(null)
     setError(null)
+    setAccessDenied(false)
+    setAccountDeactivated(false)
   }
 
   return (
-    <AuthContext.Provider value={{ user, profile, session, loading, error, signOut, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, session, loading, error, accessDenied, accountDeactivated, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   )

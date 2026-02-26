@@ -15,8 +15,8 @@ import {
   Settings,
   Plus,
   LogOut,
-  ChevronLeft,
-  ChevronRight,
+  ArrowLeftToLine,
+  ArrowRightFromLine,
   User as UserIcon,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
@@ -103,18 +103,9 @@ export function Sidebar() {
 
   return (
     <div className={cn(
-      "flex h-screen flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700 transition-all duration-300 relative",
+      "flex h-screen flex-col bg-white/70 backdrop-blur-xl border-r border-gray-200/50 text-gray-700 transition-all duration-300",
       isCollapsed ? "w-20" : "w-64"
     )}>
-      {/* Collapse Toggle Button */}
-      <button
-        onClick={toggleCollapse}
-        className="absolute -right-3 top-6 flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm hover:text-gray-900 hover:shadow z-50 transition-colors focus-ring"
-        title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-      >
-        {isCollapsed ? <ChevronRight className="h-3 w-3" /> : <ChevronLeft className="h-3 w-3" />}
-      </button>
-
       {/* Logo */}
       <div className={cn("flex h-16 items-center border-b border-gray-200/40", isCollapsed ? "justify-center px-0" : "px-6")}>
         {isCollapsed ? (
@@ -276,6 +267,25 @@ export function Sidebar() {
             </div>
           </>
         )}
+
+        {/* Collapse sidebar */}
+        <div className={cn("mt-3", isCollapsed ? "mx-2 flex justify-center" : "")}>
+          <button
+            onClick={toggleCollapse}
+            className={cn(
+              "group flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-400 hover:bg-gray-100/80 hover:text-gray-900 transition-all duration-200",
+              isCollapsed && "px-0 justify-center w-full"
+            )}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <div className="flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-lg bg-gradient-to-br from-gray-300 to-gray-500 opacity-80 shadow-sm transition-all duration-200 group-hover:opacity-100 group-hover:scale-110 group-hover:shadow-md">
+              {isCollapsed
+                ? <ArrowRightFromLine className="h-4 w-4 text-white" />
+                : <ArrowLeftToLine className="h-4 w-4 text-white" />}
+            </div>
+            {!isCollapsed && <span className="truncate">Collapse</span>}
+          </button>
+        </div>
       </nav>
 
       {/* Create Post */}

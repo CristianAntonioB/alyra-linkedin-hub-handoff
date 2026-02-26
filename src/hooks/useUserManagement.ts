@@ -87,12 +87,58 @@ export function useUserManagement() {
     [fetchUsers]
   )
 
+  const deactivateUser = useCallback(
+    async (userId: string): Promise<{ success: boolean; error?: string }> => {
+      setUpdating(userId)
+      setError(null)
+
+      const { error: rpcError } = await supabase.rpc('deactivate_user', { p_user_id: userId })
+
+      setUpdating(null)
+
+      if (rpcError) {
+        const errorMessage = rpcError.message || 'Failed to deactivate user'
+        setError(errorMessage)
+        console.error('Error deactivating user:', rpcError)
+        return { success: false, error: errorMessage }
+      }
+
+      await fetchUsers()
+      return { success: true }
+    },
+    [fetchUsers]
+  )
+
+  const reactivateUser = useCallback(
+    async (userId: string): Promise<{ success: boolean; error?: string }> => {
+      setUpdating(userId)
+      setError(null)
+
+      const { error: rpcError } = await supabase.rpc('reactivate_user', { p_user_id: userId })
+
+      setUpdating(null)
+
+      if (rpcError) {
+        const errorMessage = rpcError.message || 'Failed to reactivate user'
+        setError(errorMessage)
+        console.error('Error reactivating user:', rpcError)
+        return { success: false, error: errorMessage }
+      }
+
+      await fetchUsers()
+      return { success: true }
+    },
+    [fetchUsers]
+  )
+
   return {
     users,
     loading,
     error,
     updating,
     updateUserRole,
+    deactivateUser,
+    reactivateUser,
     refetch: fetchUsers,
   }
 }

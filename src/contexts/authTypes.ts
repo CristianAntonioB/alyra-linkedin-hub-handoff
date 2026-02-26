@@ -8,6 +8,8 @@ export interface AuthContextType {
   session: Session | null
   loading: boolean
   error: string | null
+  accessDenied: boolean
+  accountDeactivated: boolean
   signOut: () => Promise<void>
   refreshProfile: () => Promise<void>
 }

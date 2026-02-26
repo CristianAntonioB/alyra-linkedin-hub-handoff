@@ -67,6 +67,14 @@ const Onboarding = lazy(() =>
   import('@/pages/Onboarding').then((module) => ({ default: module.Onboarding }))
 )
 
+const AccessDenied = lazy(() =>
+  import('@/components/common/AccessDenied').then((module) => ({ default: module.AccessDenied }))
+)
+
+const AccountDeactivated = lazy(() =>
+  import('@/components/common/AccountDeactivated').then((module) => ({ default: module.AccountDeactivated }))
+)
+
 function RouteLoadingState() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
@@ -80,13 +88,19 @@ function SuspenseWrapper({ children }: { children: ReactNode }) {
 }
 
 function ProtectedOnboardingRoute() {
-  const { user, profile, loading } = useAuth()
+  const { user, profile, loading, accessDenied, accountDeactivated } = useAuth()
 
   if (loading) {
     return <RouteLoadingState />
   }
   if (!user) {
     return <Navigate to="/login" replace />
+  }
+  if (accessDenied) {
+    return <SuspenseWrapper><AccessDenied /></SuspenseWrapper>
+  }
+  if (accountDeactivated) {
+    return <SuspenseWrapper><AccountDeactivated /></SuspenseWrapper>
   }
   // Wait for profile to load before deciding
   if (!profile) {
@@ -97,7 +111,7 @@ function ProtectedOnboardingRoute() {
 }
 
 function ProtectedLayout() {
-  const { user, profile, loading, error } = useAuth()
+  const { user, profile, loading, error, accessDenied, accountDeactivated } = useAuth()
 
   if (loading) {
     return <RouteLoadingState />
@@ -127,6 +141,14 @@ function ProtectedLayout() {
 
   if (!user) {
     return <Navigate to="/login" replace />
+  }
+
+  if (accessDenied) {
+    return <SuspenseWrapper><AccessDenied /></SuspenseWrapper>
+  }
+
+  if (accountDeactivated) {
+    return <SuspenseWrapper><AccountDeactivated /></SuspenseWrapper>
   }
 
   // Redirect to onboarding if not completed (wait for profile to load first)

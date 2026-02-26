@@ -91,6 +91,45 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_settings: {
+        Row: PlatformSettings
+        Insert: {
+          id?: string
+          registration_mode?: RegistrationMode
+          updated_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          registration_mode?: RegistrationMode
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      invitations: {
+        Row: Invitation
+        Insert: {
+          id?: string
+          email: string
+          role_id?: string
+          invited_by: string
+          status?: InvitationStatus
+          expires_at?: string
+          accepted_at?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          email?: string
+          role_id?: string
+          status?: InvitationStatus
+          expires_at?: string
+          accepted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       posts: {
         Row: Post
         Insert: {
@@ -1071,6 +1110,23 @@ export type Database = {
         }
         Returns: undefined
       }
+      check_registration_access: {
+        Args: { p_email: string }
+        Returns: {
+          allowed: boolean
+          assigned_role_id: string | null
+          is_first_user: boolean
+          invitation_id: string | null
+        }[]
+      }
+      deactivate_user: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
+      reactivate_user: {
+        Args: { p_user_id: string }
+        Returns: undefined
+      }
     }
   }
 }
@@ -1134,6 +1190,7 @@ export type Profile = {
   last_name: string | null
   nickname: string | null
   onboarding_completed: boolean
+  is_active: boolean
   notification_prefs: NotificationPrefs
   created_at: string
   updated_at: string
@@ -1570,6 +1627,39 @@ export type BrandingConfig = {
   updated_by: string | null
   created_at: string
   updated_at: string
+}
+
+// ============================================
+// Platform Settings & Invitations
+// ============================================
+
+export type RegistrationMode = 'open' | 'invitation_only'
+
+export type PlatformSettings = {
+  id: string
+  registration_mode: RegistrationMode
+  updated_by: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
+
+export type Invitation = {
+  id: string
+  email: string
+  role_id: string
+  invited_by: string
+  status: InvitationStatus
+  expires_at: string
+  accepted_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type InvitationWithRelations = Invitation & {
+  role: CustomRole | null
+  invited_by_profile: Pick<Profile, 'id' | 'name' | 'email'> | null
 }
 
 // ============================================

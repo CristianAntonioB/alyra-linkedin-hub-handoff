@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Auth } from '@supabase/auth-ui-react'
 import { ThemeSupa } from '@supabase/auth-ui-shared'
@@ -18,7 +18,23 @@ export function Login() {
     gradientStart, gradientEnd, accentColor,
   } = useBranding()
 
+  const [registrationMode, setRegistrationMode] = useState<'open' | 'invitation_only'>('open')
+
   const gradientStyle = { background: `linear-gradient(135deg, ${gradientStart}, ${gradientEnd})` }
+
+  useEffect(() => {
+    async function checkMode() {
+      const { data } = await supabase
+        .from('platform_settings')
+        .select('registration_mode')
+        .limit(1)
+        .maybeSingle()
+      if (data?.registration_mode) {
+        setRegistrationMode(data.registration_mode as 'open' | 'invitation_only')
+      }
+    }
+    checkMode()
+  }, [])
 
   const handleGoogleLogin = async () => {
     await supabase.auth.signInWithOAuth({
@@ -224,6 +240,15 @@ export function Login() {
             </svg>
             Continue with Google
           </button>
+
+          {/* Invitation-only notice */}
+          {registrationMode === 'invitation_only' && (
+            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center animate-fade-in delay-400">
+              <p className="text-sm text-amber-700">
+                This workspace is invitation-only. Contact the workspace owner for access.
+              </p>
+            </div>
+          )}
 
           {/* Mobile Footer */}
           {footerText && (
