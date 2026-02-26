@@ -146,6 +146,7 @@ export type Database = {
           cta_type?: CTAType | null
           cta_link?: string | null
           lead_magnet_id?: string | null
+          target_audience_id?: number | null
           draft_link?: string | null
           status?: PostStatus
           owner_id?: string | null
@@ -181,6 +182,7 @@ export type Database = {
           cta_type?: CTAType | null
           cta_link?: string | null
           lead_magnet_id?: string | null
+          target_audience_id?: number | null
           draft_link?: string | null
           status?: PostStatus
           owner_id?: string | null
@@ -232,6 +234,13 @@ export type Database = {
             referencedColumns: ['id']
           },
           {
+            foreignKeyName: 'posts_target_audience_id_fkey'
+            columns: ['target_audience_id']
+            isOneToOne: false
+            referencedRelation: 'target_audiences'
+            referencedColumns: ['id']
+          },
+          {
             foreignKeyName: 'posts_owner_id_fkey'
             columns: ['owner_id']
             isOneToOne: false
@@ -278,20 +287,133 @@ export type Database = {
       }
       growth_loop_stages: {
         Row: GrowthLoopStage
-        Insert: NoWrite
-        Update: NoWrite
+        Insert: {
+          id?: number
+          stage_number: number
+          stage_name: string
+          alyra_translation: string
+          cadence?: string | null
+          primary_kpi?: string | null
+          owner?: string | null
+          description?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
+        Update: {
+          stage_number?: number
+          stage_name?: string
+          alyra_translation?: string
+          cadence?: string | null
+          primary_kpi?: string | null
+          owner?: string | null
+          description?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
         Relationships: []
       }
       content_pillars: {
         Row: ContentPillar
-        Insert: NoWrite
-        Update: NoWrite
+        Insert: {
+          id?: number
+          name: string
+          description?: string | null
+          color?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
+        Update: {
+          name?: string
+          description?: string | null
+          color?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
         Relationships: []
       }
       post_types: {
         Row: PostType
-        Insert: NoWrite
-        Update: NoWrite
+        Insert: {
+          id?: number
+          name: string
+          description?: string | null
+          structure_template?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
+        Update: {
+          name?: string
+          description?: string | null
+          structure_template?: string | null
+          sort_order?: number
+          is_active?: boolean
+        }
+        Relationships: []
+      }
+      cta_types: {
+        Row: CTATypeRecord
+        Insert: {
+          id?: number
+          name: string
+          label: string
+          description?: string | null
+          example_copy?: string | null
+          best_for?: string | null
+          sort_order?: number
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          label?: string
+          description?: string | null
+          example_copy?: string | null
+          best_for?: string | null
+          sort_order?: number
+          is_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      target_audiences: {
+        Row: TargetAudience
+        Insert: {
+          id?: number
+          name: string
+          description?: string | null
+          sort_order?: number
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          name?: string
+          description?: string | null
+          sort_order?: number
+          is_active?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      strategy_category_config: {
+        Row: StrategyCategoryConfig
+        Insert: {
+          id?: number
+          category_key: string
+          label: string
+          is_visible?: boolean
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          category_key?: string
+          label?: string
+          is_visible?: boolean
+          sort_order?: number
+          updated_at?: string
+        }
         Relationships: []
       }
       lead_magnets: {
@@ -1146,6 +1268,7 @@ export type RolePermissions = {
   can_view_ai_metrics: boolean
   can_access_settings: boolean
   can_manage_branding: boolean
+  can_manage_strategy: boolean
   can_publish_linkedin: boolean
   can_schedule_linkedin: boolean
   can_manage_publishing_status: boolean
@@ -1208,6 +1331,8 @@ export type ContentPillar = {
   name: string
   description: string | null
   color: string | null
+  sort_order: number
+  is_active: boolean
 }
 
 // Post type
@@ -1216,6 +1341,8 @@ export type PostType = {
   name: string
   description: string | null
   structure_template: string | null
+  sort_order: number
+  is_active: boolean
 }
 
 // Growth loop stage
@@ -1228,6 +1355,8 @@ export type GrowthLoopStage = {
   primary_kpi: string | null
   owner: string | null
   description: string | null
+  sort_order: number
+  is_active: boolean
 }
 
 // Lead magnet
@@ -1244,7 +1373,44 @@ export type LeadMagnet = {
   status: 'Drafting' | 'Ready' | 'Active' | 'Retired'
   launch_date: string | null
   total_optins: number
+  sort_order: number
   created_at: string
+}
+
+// CTA type (DB-driven, replaces hardcoded CTA_TYPE_INFO)
+export type CTATypeRecord = {
+  id: number
+  name: string
+  label: string
+  description: string | null
+  example_copy: string | null
+  best_for: string | null
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+// Target audience
+export type TargetAudience = {
+  id: number
+  name: string
+  description: string | null
+  sort_order: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+// Strategy category visibility config
+export type StrategyCategoryConfig = {
+  id: number
+  category_key: string
+  label: string
+  is_visible: boolean
+  sort_order: number
+  created_at: string
+  updated_at: string
 }
 
 // Post
@@ -1262,6 +1428,7 @@ export type Post = {
   cta_type: CTAType | null
   cta_link: string | null
   lead_magnet_id: string | null
+  target_audience_id: number | null
   draft_link: string | null
   status: PostStatus
   owner_id: string | null
@@ -1292,6 +1459,7 @@ export type PostWithRelations = Post & {
   content_pillar?: ContentPillar | null
   post_type?: PostType | null
   growth_loop?: GrowthLoopStage | null
+  target_audience?: TargetAudience | null
   owner?: Profile | null
   approver?: Profile | null
   analytics?: PostAnalytics | null

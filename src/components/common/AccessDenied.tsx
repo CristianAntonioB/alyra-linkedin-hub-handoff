@@ -54,7 +54,7 @@ export function AccessDenied() {
 
             <h2 className="text-2xl font-semibold text-gray-900 mb-2">Access Restricted</h2>
             <p className="text-gray-500 mb-8 leading-relaxed">
-              This workspace requires an invitation to join. Contact the workspace owner for access.
+              This workspace requires pre-approval to join. Contact the workspace owner for access.
             </p>
 
             <button

@@ -1,4 +1,4 @@
-import { User as UserIcon, Bell, Bot, Mic, Linkedin, Users, Shield, Palette, BarChart3, Search, UserPlus, type LucideIcon } from 'lucide-react'
+import { User as UserIcon, Bell, Bot, Mic, Linkedin, Users, Shield, Palette, BarChart3, Search, ShieldCheck, Compass, type LucideIcon } from 'lucide-react'
 import type { AIProvider } from '@/lib/types'
 
 export const PROVIDERS: { value: AIProvider; label: string; description: string }[] = [
@@ -42,6 +42,7 @@ export const PERMISSION_LABELS: Record<string, { label: string; group: string }>
   can_manage_users: { label: 'Manage users & roles', group: 'Admin' },
   can_access_settings: { label: 'Access settings', group: 'Admin' },
   can_manage_branding: { label: 'Manage branding', group: 'Admin' },
+  can_manage_strategy: { label: 'Manage strategy categories', group: 'Admin' },
 }
 
 // ─── Settings Navigation Sections ───
@@ -62,8 +63,9 @@ export const ALL_SECTIONS: SettingsSection[] = [
   { id: 'settings-research', label: 'Web Research', icon: Search, group: 'ai_content' },
   { id: 'settings-voice', label: 'Voice Profile', icon: Mic, group: 'ai_content' },
   { id: 'settings-linkedin', label: 'LinkedIn', icon: Linkedin, group: 'integrations' },
+  { id: 'settings-strategy', label: 'Strategy', icon: Compass, group: 'admin' },
   { id: 'settings-branding', label: 'Branding', icon: Palette, group: 'admin' },
   { id: 'settings-roles', label: 'Roles', icon: Shield, group: 'admin' },
   { id: 'settings-users', label: 'User Management', icon: Users, group: 'admin' },
-  { id: 'settings-invitations', label: 'Invitations', icon: UserPlus, group: 'admin' },
+  { id: 'settings-invitations', label: 'Approved Emails', icon: ShieldCheck, group: 'admin' },
 ]

@@ -245,7 +245,7 @@ export function Login() {
           {registrationMode === 'invitation_only' && (
             <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-center animate-fade-in delay-400">
               <p className="text-sm text-amber-700">
-                This workspace is invitation-only. Contact the workspace owner for access.
+                This workspace requires pre-approval to join. Contact the workspace owner for access.
               </p>
             </div>
           )}

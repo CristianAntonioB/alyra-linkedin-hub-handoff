@@ -29,6 +29,7 @@ export function useAuth() {
     canViewAIMetrics: permissions.canViewAIMetrics(rolePerms),
     canAccessSettings: permissions.canAccessSettings(rolePerms),
     canManageBranding: permissions.canManageBranding(rolePerms),
+    canManageStrategy: permissions.canManageStrategy(rolePerms),
     canPublishLinkedIn: permissions.canPublishLinkedIn(rolePerms),
     canScheduleLinkedIn: permissions.canScheduleLinkedIn(rolePerms),
     canManagePublishingStatus: permissions.canManagePublishingStatus(rolePerms),

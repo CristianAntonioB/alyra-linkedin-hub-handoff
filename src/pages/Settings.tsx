@@ -38,14 +38,17 @@ import { LinkedInSettings } from '@/components/settings/LinkedInSettings'
 import { UserManagement } from '@/components/settings/UserManagement'
 import { RoleManagement } from '@/components/settings/RoleManagement'
 import { BrandingSettings } from '@/components/settings/BrandingSettings'
+import { StrategySettings } from '@/components/settings/StrategySettings'
 import { InvitationManagement } from '@/components/settings/InvitationManagement'
 import { useInvitations } from '@/hooks/useInvitations'
+import { useStrategySettings } from '@/hooks/useStrategySettings'
 
 export function Settings() {
-  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, canViewAIMetrics, refreshProfile } = useAuth()
+  const { user, profile, canAccessSettings, canConfigureAI, canManageUsers, canManageBranding, canManageStrategy, canViewAIMetrics, refreshProfile } = useAuth()
   const branding = useBranding()
   const { users, loading: usersLoading, updating, updateUserRole, deactivateUser, reactivateUser } = useUserManagement()
   const { roles, loading: rolesLoading, createRole, updateRole, deleteRole } = useRoles()
+  const strategySettings = useStrategySettings()
   const {
     invitations,
     registrationMode,
@@ -155,6 +158,7 @@ export function Settings() {
       if (s.id === 'settings-usage' && !aiActive) return false
       if (s.id === 'settings-research' && !aiActive) return false
       if (s.id === 'settings-linkedin' && !canConfigureAI) return false
+      if (s.id === 'settings-strategy' && !canManageStrategy) return false
       if (s.id === 'settings-branding' && !canManageBranding) return false
       if (s.id === 'settings-users' && !canManageUsers) return false
       if (s.id === 'settings-invitations' && !canManageUsers) return false
@@ -181,7 +185,7 @@ export function Settings() {
       }
       return s
     })
-  }, [canAccessSettings, aiActive, canConfigureAI, canManageBranding, canManageUsers, isEnabled, hasExistingKey, usageSummary, webResearchEnabled, voiceData, isTeamConnected, isTeamExpired])
+  }, [canAccessSettings, aiActive, canConfigureAI, canManageBranding, canManageStrategy, canManageUsers, isEnabled, hasExistingKey, usageSummary, webResearchEnabled, voiceData, isTeamConnected, isTeamExpired])
 
   const sectionIds = useMemo(() => visibleSections.map(s => s.id), [visibleSections])
   const { activeSection, scrollToSection } = useSettingsNav(sectionIds)
@@ -644,6 +648,28 @@ export function Settings() {
               </section>
             )}
 
+            {/* Strategy */}
+            {canManageStrategy && (
+              <section id="settings-strategy" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '250ms' }}>
+                <StrategySettings
+                  contentPillars={strategySettings.contentPillars}
+                  postTypes={strategySettings.postTypes}
+                  growthLoopStages={strategySettings.growthLoopStages}
+                  ctaTypes={strategySettings.ctaTypes}
+                  leadMagnets={strategySettings.leadMagnets}
+                  targetAudiences={strategySettings.targetAudiences}
+                  categoryConfig={strategySettings.categoryConfig}
+                  loading={strategySettings.loading}
+                  onAddItem={strategySettings.addItem}
+                  onUpdateItem={strategySettings.updateItem}
+                  onArchiveItem={strategySettings.archiveItem}
+                  onRestoreItem={strategySettings.restoreItem}
+                  onReorderItems={strategySettings.reorderItems}
+                  onUpdateCategoryVisibility={strategySettings.updateCategoryVisibility}
+                />
+              </section>
+            )}
+
             {/* Branding */}
             {canManageBranding && (
               <section id="settings-branding" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '262ms' }}>
@@ -719,7 +745,7 @@ export function Settings() {
               </section>
             )}
 
-            {/* Invitations */}
+            {/* Approved Emails */}
             {canManageUsers && (
               <section id="settings-invitations" className="scroll-mt-4 animate-fade-in" style={{ animationDelay: '325ms' }}>
                 <InvitationManagement

@@ -18,6 +18,7 @@ const DEFAULT_PERMISSIONS: RolePermissions = {
   can_view_ai_metrics: false,
   can_access_settings: false,
   can_manage_branding: false,
+  can_manage_strategy: false,
   can_publish_linkedin: false,
   can_schedule_linkedin: false,
   can_manage_publishing_status: false,

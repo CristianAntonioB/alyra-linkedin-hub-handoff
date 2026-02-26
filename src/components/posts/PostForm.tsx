@@ -22,7 +22,7 @@ import { uploadPostImage, resolvePostImageUrl, deletePostImage } from '@/service
 import { useRemixGeneration } from '@/hooks/useRemixGeneration'
 import RemixDropdown from '@/components/posts/RemixDropdown'
 import type { RemixMode } from '@/services/ai/remixService'
-import type { Post, PostStatus, CTAType, CTATypeInfo, PostFramework, KnowledgeBaseItem } from '@/lib/types'
+import type { Post, PostStatus, CTAType, PostFramework, KnowledgeBaseItem } from '@/lib/types'
 
 type LinkedInMode = 'save_only' | 'schedule' | 'publish_now'
 
@@ -41,19 +41,18 @@ interface PostFormProps {
   mode: 'create' | 'edit'
 }
 
-const CTA_TYPE_INFO: CTATypeInfo[] = [
-  { type: 'Question', label: 'Question', description: 'End with a thought-provoking question to spark comments', exampleCopy: 'What has been your experience with...?', bestFor: 'Thought leadership, community building' },
-  { type: 'DM', label: 'DM', description: 'Invite readers to send you a direct message', exampleCopy: 'DM me "GUIDE" to get the full breakdown', bestFor: 'Lead generation, high-value offers' },
-  { type: 'Comment', label: 'Comment', description: 'Ask readers to share their opinion in the comments', exampleCopy: 'Drop a comment below with your #1 tip', bestFor: 'Engagement boost, algorithm visibility' },
-  { type: 'Link', label: 'Link', description: 'Direct readers to an external resource or landing page', exampleCopy: 'Grab the full checklist here: [link]', bestFor: 'Traffic driving, lead magnets' },
-  { type: 'Poll', label: 'Poll', description: 'Create an interactive poll for quick audience engagement', exampleCopy: 'Vote below — which approach do you prefer?', bestFor: 'Market research, easy engagement' },
-  { type: 'None', label: 'None', description: 'No explicit call-to-action', exampleCopy: '', bestFor: 'Storytelling, brand awareness' },
-]
-
 export function PostForm({ post, mode }: PostFormProps) {
   const navigate = useNavigate()
   const { profile, canPublishLinkedIn, canScheduleLinkedIn } = useAuth()
-  const { contentPillars, postTypes, growthLoopStages, leadMagnets, loading: refLoading } = useReferenceData()
+  const { contentPillars, postTypes, growthLoopStages, leadMagnets, ctaTypes, targetAudiences, categoryConfig, loading: refLoading } = useReferenceData()
+
+  const categoryVisibility = useMemo(() => {
+    const map: Record<string, boolean> = {}
+    for (const cfg of categoryConfig) {
+      map[cfg.category_key] = cfg.is_visible
+    }
+    return map
+  }, [categoryConfig])
 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -96,6 +95,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     cta_type: post?.cta_type || 'Question' as CTAType,
     cta_link: post?.cta_link || '',
     lead_magnet_id: post?.lead_magnet_id || null,
+    target_audience_id: post?.target_audience_id || null,
     draft_link: post?.draft_link || '',
     experiment_tag: post?.experiment_tag || '',
     status: (post?.status || 'Planned') as PostStatus,
@@ -123,6 +123,7 @@ export function PostForm({ post, mode }: PostFormProps) {
     cta_type: post?.cta_type || 'Question',
     cta_link: post?.cta_link || '',
     lead_magnet_id: post?.lead_magnet_id || null,
+    target_audience_id: post?.target_audience_id || null,
     draft_link: post?.draft_link || '',
     experiment_tag: post?.experiment_tag || '',
     status: post?.status || 'Planned',
@@ -261,6 +262,7 @@ export function PostForm({ post, mode }: PostFormProps) {
         content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
         post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
         growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
+        target_audience_id: formData.target_audience_id ? Number(formData.target_audience_id) : null,
       }
 
       if (mode === 'create') {
@@ -324,6 +326,7 @@ export function PostForm({ post, mode }: PostFormProps) {
           content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
           post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
           growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
+          target_audience_id: formData.target_audience_id ? Number(formData.target_audience_id) : null,
         })
         postId = newPost?.id
         if (chatSessionIdRef.current && newPost?.id) {
@@ -339,6 +342,7 @@ export function PostForm({ post, mode }: PostFormProps) {
           content_pillar_id: formData.content_pillar_id ? Number(formData.content_pillar_id) : null,
           post_type_id: formData.post_type_id ? Number(formData.post_type_id) : null,
           growth_loop_stage: formData.growth_loop_stage ? Number(formData.growth_loop_stage) : null,
+          target_audience_id: formData.target_audience_id ? Number(formData.target_audience_id) : null,
         }
         const payload: Record<string, unknown> = {}
         for (const [key, value] of Object.entries(castFormData)) {
@@ -706,104 +710,114 @@ export function PostForm({ post, mode }: PostFormProps) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <label htmlFor="content_pillar_id" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Content Pillar
-            </label>
-            <select
-              id="content_pillar_id"
-              name="content_pillar_id"
-              value={formData.content_pillar_id || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            >
-              <option value="">Select pillar</option>
-              {contentPillars.map((pillar) => (
-                <option key={pillar.id} value={pillar.id}>
-                  {pillar.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          {categoryVisibility.content_pillars !== false && (
+            <div>
+              <label htmlFor="content_pillar_id" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Content Pillar
+              </label>
+              <select
+                id="content_pillar_id"
+                name="content_pillar_id"
+                value={formData.content_pillar_id || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                <option value="">Select pillar</option>
+                {contentPillars.map((pillar) => (
+                  <option key={pillar.id} value={pillar.id}>
+                    {pillar.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
-          <div>
-            <label htmlFor="post_type_id" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Post Type
-            </label>
-            <select
-              id="post_type_id"
-              name="post_type_id"
-              value={formData.post_type_id || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            >
-              <option value="">Select type</option>
-              {postTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                </option>
-              ))}
-            </select>
-            {selectedPostType?.structure_template && (
-              <div className="mt-2 bg-gray-50/70 rounded-lg p-2.5 border border-gray-100">
-                <p className="text-xs text-gray-600">{selectedPostType.structure_template}</p>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="growth_loop_stage" className="block text-xs font-medium text-gray-600 mb-1.5">
-              Growth Loop Stage
-            </label>
-            <select
-              id="growth_loop_stage"
-              name="growth_loop_stage"
-              value={formData.growth_loop_stage || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            >
-              <option value="">Select stage</option>
-              {growthLoopStages.map((stage) => (
-                <option key={stage.stage_number} value={stage.stage_number}>
-                  {stage.stage_number}. {stage.stage_name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="cta_type" className="block text-xs font-medium text-gray-600 mb-1.5">
-              CTA Type
-            </label>
-            <select
-              id="cta_type"
-              name="cta_type"
-              value={formData.cta_type || ''}
-              onChange={handleChange}
-              className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
-            >
-              {CTA_TYPE_INFO.map((cta) => (
-                <option key={cta.type} value={cta.type}>
-                  {cta.label}
-                </option>
-              ))}
-            </select>
-            {formData.cta_type && formData.cta_type !== 'None' && (() => {
-              const ctaInfo = CTA_TYPE_INFO.find((c) => c.type === formData.cta_type)
-              if (!ctaInfo) return null
-              return (
+          {categoryVisibility.post_types !== false && (
+            <div>
+              <label htmlFor="post_type_id" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Post Type
+              </label>
+              <select
+                id="post_type_id"
+                name="post_type_id"
+                value={formData.post_type_id || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                <option value="">Select type</option>
+                {postTypes.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.name}
+                  </option>
+                ))}
+              </select>
+              {selectedPostType?.structure_template && (
                 <div className="mt-2 bg-gray-50/70 rounded-lg p-2.5 border border-gray-100">
-                  <p className="text-xs text-gray-600">{ctaInfo.description}</p>
-                  {ctaInfo.exampleCopy && (
-                    <p className="text-xs text-gray-400 mt-1 italic">e.g., &ldquo;{ctaInfo.exampleCopy}&rdquo;</p>
-                  )}
-                  <p className="text-xs text-gray-500 mt-1">Best for: {ctaInfo.bestFor}</p>
+                  <p className="text-xs text-gray-600">{selectedPostType.structure_template}</p>
                 </div>
-              )
-            })()}
-          </div>
+              )}
+            </div>
+          )}
 
-          {leadMagnets.length > 0 && (
+          {categoryVisibility.growth_loop_stages !== false && (
+            <div>
+              <label htmlFor="growth_loop_stage" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Growth Loop Stage
+              </label>
+              <select
+                id="growth_loop_stage"
+                name="growth_loop_stage"
+                value={formData.growth_loop_stage || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                <option value="">Select stage</option>
+                {growthLoopStages.map((stage) => (
+                  <option key={stage.stage_number} value={stage.stage_number}>
+                    {stage.stage_number}. {stage.stage_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {categoryVisibility.cta_types !== false && (
+            <div>
+              <label htmlFor="cta_type" className="block text-xs font-medium text-gray-600 mb-1.5">
+                CTA Type
+              </label>
+              <select
+                id="cta_type"
+                name="cta_type"
+                value={formData.cta_type || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                {ctaTypes.map((cta) => (
+                  <option key={cta.name} value={cta.name}>
+                    {cta.label}
+                  </option>
+                ))}
+              </select>
+              {formData.cta_type && formData.cta_type !== 'None' && (() => {
+                const ctaInfo = ctaTypes.find((c) => c.name === formData.cta_type)
+                if (!ctaInfo) return null
+                return (
+                  <div className="mt-2 bg-gray-50/70 rounded-lg p-2.5 border border-gray-100">
+                    <p className="text-xs text-gray-600">{ctaInfo.description}</p>
+                    {ctaInfo.example_copy && (
+                      <p className="text-xs text-gray-400 mt-1 italic">e.g., &ldquo;{ctaInfo.example_copy}&rdquo;</p>
+                    )}
+                    {ctaInfo.best_for && (
+                      <p className="text-xs text-gray-500 mt-1">Best for: {ctaInfo.best_for}</p>
+                    )}
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
+          {categoryVisibility.lead_magnets !== false && leadMagnets.length > 0 && (
             <div>
               <label htmlFor="lead_magnet_id" className="block text-xs font-medium text-gray-600 mb-1.5">
                 Lead Magnet
@@ -825,7 +839,29 @@ export function PostForm({ post, mode }: PostFormProps) {
             </div>
           )}
 
-          <div className={leadMagnets.length > 0 ? '' : 'md:col-span-2'}>
+          {categoryVisibility.target_audiences !== false && targetAudiences.length > 0 && (
+            <div>
+              <label htmlFor="target_audience_id" className="block text-xs font-medium text-gray-600 mb-1.5">
+                Target Audience
+              </label>
+              <select
+                id="target_audience_id"
+                name="target_audience_id"
+                value={formData.target_audience_id || ''}
+                onChange={handleChange}
+                className="w-full px-3 py-2.5 bg-white border border-gray-200 rounded-lg text-sm shadow-sm placeholder:text-gray-400 focus:bg-white focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 hover:border-gray-300 transition-all duration-150"
+              >
+                <option value="">Select audience</option>
+                {targetAudiences.map((audience) => (
+                  <option key={audience.id} value={audience.id}>
+                    {audience.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          <div>
             <label htmlFor="experiment_tag" className="block text-xs font-medium text-gray-600 mb-1.5">
               Experiment Tag
             </label>

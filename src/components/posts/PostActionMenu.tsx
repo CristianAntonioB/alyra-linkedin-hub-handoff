@@ -12,9 +12,13 @@ import type { PostWithRelations, PostStatus } from '@/lib/types'
 interface PostActionMenuProps {
   post: PostWithRelations
   onPostChanged: () => void
+  canCreatePost: boolean
+  canDeletePost: boolean
+  canApprovePost: boolean
+  canManagePublishingStatus: boolean
 }
 
-export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
+export function PostActionMenu({ post, onPostChanged, canCreatePost, canDeletePost, canApprovePost, canManagePublishingStatus }: PostActionMenuProps) {
   const navigate = useNavigate()
   const [isOpen, setIsOpen] = useState(false)
   const [showStatusSub, setShowStatusSub] = useState(false)
@@ -30,7 +34,12 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
 
   useClickOutside(menuRef, close)
 
-  const validTransitions = statusTransitions[post.status]
+  const validTransitions = statusTransitions[post.status].filter((status) => {
+    if (status === 'Approved' && !canApprovePost) return false
+    if (status === 'Scheduled' && !canManagePublishingStatus) return false
+    if (status === 'Posted' && !canManagePublishingStatus) return false
+    return true
+  })
 
   const handleStatusChange = async (newStatus: PostStatus) => {
     setLoading(true)
@@ -138,14 +147,16 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
           </button>
 
           {/* Duplicate */}
-          <button
-            onClick={handleDuplicate}
-            disabled={loading}
-            className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-          >
-            <Copy className="h-3.5 w-3.5 text-gray-400" />
-            Duplicate
-          </button>
+          {canCreatePost && (
+            <button
+              onClick={handleDuplicate}
+              disabled={loading}
+              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+            >
+              <Copy className="h-3.5 w-3.5 text-gray-400" />
+              Duplicate
+            </button>
+          )}
 
           {/* Change Status */}
           {validTransitions.length > 0 && (
@@ -191,37 +202,39 @@ export function PostActionMenu({ post, onPostChanged }: PostActionMenuProps) {
             </a>
           )}
 
-          {/* Divider */}
-          <div className="my-1 border-t border-gray-100" />
-
           {/* Delete */}
-          {!showDeleteConfirm ? (
-            <button
-              onClick={() => setShowDeleteConfirm(true)}
-              className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete
-            </button>
-          ) : (
-            <div className="px-3 py-2">
-              <p className="text-xs text-gray-500 mb-2">Are you sure? This cannot be undone.</p>
-              <div className="flex gap-2">
+          {canDeletePost && (
+            <>
+              <div className="my-1 border-t border-gray-100" />
+              {!showDeleteConfirm ? (
                 <button
-                  onClick={() => setShowDeleteConfirm(false)}
-                  className="flex-1 px-2 py-1 text-xs font-medium text-gray-600 bg-gray-100 rounded hover:bg-gray-200"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
                 >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleDelete}
-                  disabled={loading}
-                  className="flex-1 px-2 py-1 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50"
-                >
+                  <Trash2 className="h-3.5 w-3.5" />
                   Delete
                 </button>
-              </div>
-            </div>
+              ) : (
+                <div className="px-3 py-2">
+                  <p className="text-xs text-gray-500 mb-2">Are you sure? This cannot be undone.</p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowDeleteConfirm(false)}
+                      className="flex-1 px-2 py-1 text-xs font-medium text-gray-600 bg-gray-100 rounded hover:bg-gray-200"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={handleDelete}
+                      disabled={loading}
+                      className="flex-1 px-2 py-1 text-xs font-medium text-white bg-red-600 rounded hover:bg-red-700 disabled:opacity-50"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

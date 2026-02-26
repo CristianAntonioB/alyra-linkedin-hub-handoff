@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 interface HoverTooltipProps {
   text: string
@@ -6,9 +7,14 @@ interface HoverTooltipProps {
   children: React.ReactNode
 }
 
+const VIEWPORT_PADDING = 12
+
 export function HoverTooltip({ text, maxLength, children }: HoverTooltipProps) {
   const [visible, setVisible] = useState(false)
+  const [coords, setCoords] = useState({ top: 0, left: 0 })
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const triggerRef = useRef<HTMLSpanElement>(null)
+  const tooltipRef = useRef<HTMLSpanElement>(null)
 
   const show = useCallback(() => {
     timerRef.current = setTimeout(() => setVisible(true), 250)
@@ -26,29 +32,54 @@ export function HoverTooltip({ text, maxLength, children }: HoverTooltipProps) {
     }
   }, [])
 
+  // Position the tooltip once it becomes visible
+  useEffect(() => {
+    if (!visible || !triggerRef.current) return
+
+    const rect = triggerRef.current.getBoundingClientRect()
+    let left = rect.left
+    const top = rect.bottom + 4
+
+    // After first paint, clamp to viewport if overflowing right
+    requestAnimationFrame(() => {
+      if (tooltipRef.current) {
+        const tw = tooltipRef.current.offsetWidth
+        const maxLeft = window.innerWidth - tw - VIEWPORT_PADDING
+        if (left > maxLeft) left = Math.max(VIEWPORT_PADDING, maxLeft)
+        setCoords({ top, left })
+      }
+    })
+
+    setCoords({ top, left })
+  }, [visible])
+
   if (text.length <= maxLength) {
     return <>{children}</>
   }
 
   return (
     <span
-      className="relative"
+      ref={triggerRef}
       onMouseEnter={show}
       onMouseLeave={hide}
       onMouseDown={hide}
     >
       {children}
-      {visible && (
-        <span
-          role="tooltip"
-          className="absolute left-0 top-full mt-1 z-40 max-w-sm
-                     bg-gray-900 text-white text-xs rounded-lg px-3 py-2
-                     shadow-lg leading-relaxed whitespace-pre-line
-                     pointer-events-none animate-fade-in"
-        >
-          {text}
-        </span>
-      )}
+      {visible &&
+        createPortal(
+          <span
+            ref={tooltipRef}
+            role="tooltip"
+            className="fixed z-[9999] max-w-sm
+                       bg-gray-900 text-white text-xs rounded-lg px-3 py-2
+                       shadow-lg leading-relaxed whitespace-pre-line
+                       pointer-events-none animate-fade-in"
+            style={{ top: coords.top, left: coords.left }}
+          >
+            {text}
+          </span>,
+          document.body,
+        )}
     </span>
   )
 }

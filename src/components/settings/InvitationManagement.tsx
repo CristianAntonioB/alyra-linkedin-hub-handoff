@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { UserPlus, CheckCircle2, AlertCircle, Loader2, RotateCw, XCircle, Clock, Shield } from 'lucide-react'
+import { ShieldCheck, CheckCircle2, AlertCircle, Loader2, RotateCw, XCircle, Clock, Shield, Copy, Check } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import type { InvitationWithRelations, CustomRole, RegistrationMode } from '@/lib/types'
 
@@ -56,6 +56,7 @@ export function InvitationManagement({
   const [actionId, setActionId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
   const [togglingMode, setTogglingMode] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   const pendingInvitations = invitations.filter(i => i.status === 'pending' || i.status === 'expired')
   const pastInvitations = invitations.filter(i => i.status === 'accepted' || i.status === 'revoked')
@@ -78,10 +79,10 @@ export function InvitationManagement({
     setSending(false)
     if (result.success) {
       setEmail('')
-      setMessage({ type: 'success', text: `Invitation sent to ${trimmed}` })
+      setMessage({ type: 'success', text: `${trimmed} approved for registration` })
       setTimeout(() => setMessage(null), 4000)
     } else {
-      setMessage({ type: 'error', text: result.error ?? 'Failed to send invitation.' })
+      setMessage({ type: 'error', text: result.error ?? 'Failed to approve email.' })
     }
   }
 
@@ -99,10 +100,10 @@ export function InvitationManagement({
     const result = await onResend(id)
     setActionId(null)
     if (result.success) {
-      setMessage({ type: 'success', text: 'Invitation resent with a fresh 7-day window.' })
+      setMessage({ type: 'success', text: 'Access window extended by 7 days.' })
       setTimeout(() => setMessage(null), 4000)
     } else {
-      setMessage({ type: 'error', text: result.error ?? 'Failed to resend.' })
+      setMessage({ type: 'error', text: result.error ?? 'Failed to extend access window.' })
     }
   }
 
@@ -122,15 +123,31 @@ export function InvitationManagement({
   return (
     <div className={cn(cardBase, 'p-6')}>
       {/* Section header */}
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex items-center gap-3 mb-4">
         <div className="h-10 w-1 rounded-full bg-gradient-to-b from-teal-500 to-teal-700" />
         <div className="p-2 bg-teal-50 rounded-lg">
-          <UserPlus className="h-5 w-5 text-teal-600" />
+          <ShieldCheck className="h-5 w-5 text-teal-600" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-gray-900">Invitations</h2>
-          <p className="text-sm text-gray-500">Control who can join this workspace</p>
+          <h2 className="text-lg font-semibold text-gray-900">Approved Emails</h2>
+          <p className="text-sm text-gray-500">Pre-approve email addresses for workspace access</p>
         </div>
+      </div>
+
+      {/* Info banner */}
+      <div className="flex items-center justify-between gap-3 p-3 rounded-xl mb-6 bg-teal-50/60 border border-teal-100 text-sm text-teal-700">
+        <p>No emails are sent automatically. Share the signup link with approved users directly.</p>
+        <button
+          onClick={() => {
+            navigator.clipboard.writeText(window.location.origin)
+            setCopied(true)
+            setTimeout(() => setCopied(false), 2000)
+          }}
+          className="flex items-center gap-1.5 shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium bg-teal-100 hover:bg-teal-200 text-teal-700 transition-colors"
+        >
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+          {copied ? 'Copied!' : 'Copy signup link'}
+        </button>
       </div>
 
       {/* Status message */}
@@ -154,7 +171,7 @@ export function InvitationManagement({
               <p className="text-sm text-gray-500">
                 {registrationMode === 'open'
                   ? 'Anyone can sign up and access this workspace'
-                  : 'Only invited users can join this workspace'}
+                  : 'Only pre-approved emails can register'}
               </p>
             </div>
           </div>
@@ -176,13 +193,13 @@ export function InvitationManagement({
           </button>
         </div>
         {registrationMode === 'invitation_only' && (
-          <p className="text-xs text-teal-600 mt-2 ml-8">Invitation-only mode is active. Existing users are not affected.</p>
+          <p className="text-xs text-teal-600 mt-2 ml-8">Approved-only mode is active. Existing users are not affected.</p>
         )}
       </div>
 
       {/* Invite Form */}
       <div className="mb-6">
-        <label className="block text-sm font-medium text-gray-700 mb-2">Invite a new user</label>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Approve a new email</label>
         <div className="flex gap-3">
           <input
             type="email"
@@ -210,7 +227,7 @@ export function InvitationManagement({
               (sending || !email.trim()) && 'opacity-50 cursor-not-allowed'
             )}
           >
-            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Invite'}
+            {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Approve'}
           </button>
         </div>
       </div>
@@ -222,14 +239,14 @@ export function InvitationManagement({
         </div>
       ) : pendingInvitations.length > 0 ? (
         <div className="mb-6">
-          <h3 className="text-sm font-medium text-gray-700 mb-3">Pending Invitations</h3>
+          <h3 className="text-sm font-medium text-gray-700 mb-3">Pending Approvals</h3>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
                 <tr className="border-b border-gray-200">
                   <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
                   <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                  <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Invited By</th>
+                  <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Approved By</th>
                   <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Expires</th>
                   <th className="text-left py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                   <th className="text-right py-2.5 px-3 text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
@@ -269,10 +286,10 @@ export function InvitationManagement({
                             onClick={() => handleResend(inv.id)}
                             disabled={isActioning}
                             className="flex items-center gap-1 text-xs font-medium text-teal-600 hover:text-teal-700 disabled:opacity-50"
-                            title="Resend with fresh 7-day window"
+                            title="Extend access window by 7 days"
                           >
                             {isActioning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCw className="h-3.5 w-3.5" />}
-                            Resend
+                            Extend
                           </button>
                           <button
                             onClick={() => handleRevoke(inv.id)}
@@ -293,15 +310,15 @@ export function InvitationManagement({
         </div>
       ) : (
         <div className="text-center py-6 text-sm text-gray-400 mb-6">
-          No pending invitations
+          No pending approvals
         </div>
       )}
 
-      {/* Past Invitations (accepted/revoked) */}
+      {/* Past Approvals (accepted/revoked) */}
       {pastInvitations.length > 0 && (
         <details className="group">
           <summary className="cursor-pointer text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors mb-3 select-none">
-            Past Invitations ({pastInvitations.length})
+            Past Approvals ({pastInvitations.length})
           </summary>
           <div className="overflow-x-auto">
             <table className="w-full">

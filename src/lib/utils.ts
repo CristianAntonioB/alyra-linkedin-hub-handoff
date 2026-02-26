@@ -122,6 +122,7 @@ export const permissions = {
   canViewAIMetrics: (perms: RolePermissions | null) => perms?.can_view_ai_metrics ?? false,
   canAccessSettings: (perms: RolePermissions | null) => perms?.can_access_settings ?? false,
   canManageBranding: (perms: RolePermissions | null) => perms?.can_manage_branding ?? false,
+  canManageStrategy: (perms: RolePermissions | null) => perms?.can_manage_strategy ?? false,
   canPublishLinkedIn: (perms: RolePermissions | null) => perms?.can_publish_linkedin ?? false,
   canScheduleLinkedIn: (perms: RolePermissions | null) => perms?.can_schedule_linkedin ?? false,
   canManagePublishingStatus: (perms: RolePermissions | null) => perms?.can_manage_publishing_status ?? false,

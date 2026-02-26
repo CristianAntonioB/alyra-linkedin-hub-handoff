@@ -6,6 +6,7 @@ import { InlineStatusEditor } from './InlineStatusEditor'
 import { PostActionMenu } from './PostActionMenu'
 import { PostPreviewPopover } from './PostPreviewPopover'
 import { HoverTooltip } from '@/components/common/HoverTooltip'
+import { useAuth } from '@/hooks/useAuth'
 import { formatDateSmart, truncate, isAtRisk } from '@/lib/utils'
 import type { PostWithRelations } from '@/lib/types'
 import type { ColumnVisibility } from '@/lib/tableColumnVisibility'
@@ -35,6 +36,7 @@ export function PostTable({
   onPostChanged,
   columnVisibility,
 }: PostTableProps) {
+  const { canCreatePost, canDeletePost, canApprovePost, canManagePublishingStatus } = useAuth()
   const hasBulk = !!selectedIds && !!onToggleSelect && !!onToggleSelectAll
   const allSelected = hasBulk && posts.length > 0 && selectedIds!.size === posts.length
   const navigate = useNavigate()
@@ -119,9 +121,11 @@ export function PostTable({
           <Calendar className="h-10 w-10 text-primary-300" />
         </div>
         <p className="text-base font-medium text-gray-500 mb-3">No posts found</p>
-        <Link to="/posts/new" className="text-primary-600 font-medium hover:text-primary-700">
-          Create your first post
-        </Link>
+        {canCreatePost && (
+          <Link to="/posts/new" className="text-primary-600 font-medium hover:text-primary-700">
+            Create your first post
+          </Link>
+        )}
       </div>
     )
   }
@@ -212,9 +216,11 @@ export function PostTable({
                   {cols.hook && (
                     <td className="px-4 py-3 text-sm text-gray-500 max-w-xs">
                       {post.hook ? (
-                        <HoverTooltip text={post.hook} maxLength={50}>
-                          <span>{truncate(post.hook, 50)}</span>
-                        </HoverTooltip>
+                        <PostPreviewPopover post={post}>
+                          <HoverTooltip text={post.hook} maxLength={50}>
+                            <span className="hover:underline">{truncate(post.hook, 50)}</span>
+                          </HoverTooltip>
+                        </PostPreviewPopover>
                       ) : '-'}
                     </td>
                   )}
@@ -258,7 +264,14 @@ export function PostTable({
                           <ExternalLink className="h-4 w-4" />
                         </a>
                       )}
-                      <PostActionMenu post={post} onPostChanged={handlePostChanged} />
+                      <PostActionMenu
+                        post={post}
+                        onPostChanged={handlePostChanged}
+                        canCreatePost={canCreatePost}
+                        canDeletePost={canDeletePost}
+                        canApprovePost={canApprovePost}
+                        canManagePublishingStatus={canManagePublishingStatus}
+                      />
                     </div>
                   </td>
                 </tr>

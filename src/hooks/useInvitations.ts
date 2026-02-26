@@ -85,10 +85,10 @@ export function useInvitations() {
       if (error) {
         // Unique constraint violation → duplicate pending invitation
         if (error.code === '23505') {
-          return { success: false, error: 'A pending invitation for this email already exists.' }
+          return { success: false, error: 'This email already has a pending approval.' }
         }
         console.error('Error creating invitation:', error)
-        return { success: false, error: 'Failed to create invitation.' }
+        return { success: false, error: 'Failed to approve email.' }
       }
 
       await fetchInvitations()
@@ -106,7 +106,7 @@ export function useInvitations() {
 
       if (error) {
         console.error('Error revoking invitation:', error)
-        return { success: false, error: 'Failed to revoke invitation.' }
+        return { success: false, error: 'Failed to revoke approval.' }
       }
 
       await fetchInvitations()
@@ -132,7 +132,7 @@ export function useInvitations() {
 
       if (error) {
         console.error('Error resending invitation:', error)
-        return { success: false, error: 'Failed to resend invitation.' }
+        return { success: false, error: 'Failed to extend access window.' }
       }
 
       await fetchInvitations()

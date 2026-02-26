@@ -46,6 +46,7 @@ describe('permissions', () => {
     can_configure_ai: false, can_use_ai_generation: true,
     can_manage_templates: false, can_view_ai_metrics: false,
     can_access_settings: false, can_manage_branding: false,
+    can_manage_strategy: false,
     can_publish_linkedin: false, can_schedule_linkedin: false,
     can_manage_publishing_status: false,
   }
@@ -56,6 +57,7 @@ describe('permissions', () => {
     can_configure_ai: true, can_use_ai_generation: true,
     can_manage_templates: true, can_view_ai_metrics: true,
     can_access_settings: true, can_manage_branding: true,
+    can_manage_strategy: true,
     can_publish_linkedin: true, can_schedule_linkedin: true,
     can_manage_publishing_status: true,
   }

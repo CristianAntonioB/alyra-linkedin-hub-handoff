@@ -1,77 +1,78 @@
 /* eslint-disable react-refresh/only-export-components */
-import { lazy, Suspense, type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { supabaseUrlForDebug, isMissingEnvVars } from '@/lib/supabase'
 
-const Login = lazy(() => import('@/pages/Login').then((module) => ({ default: module.Login })))
-const Dashboard = lazy(() =>
+const Login = lazyWithRetry(() => import('@/pages/Login').then((module) => ({ default: module.Login })))
+const Dashboard = lazyWithRetry(() =>
   import('@/pages/Dashboard').then((module) => ({ default: module.Dashboard }))
 )
-const ContentCalendar = lazy(() =>
+const ContentCalendar = lazyWithRetry(() =>
   import('@/pages/ContentCalendar').then((module) => ({ default: module.ContentCalendar }))
 )
-const NextSevenDays = lazy(() =>
+const NextSevenDays = lazyWithRetry(() =>
   import('@/pages/NextSevenDays').then((module) => ({ default: module.NextSevenDays }))
 )
-const PostDetailPage = lazy(() =>
+const PostDetailPage = lazyWithRetry(() =>
   import('@/pages/PostDetail').then((module) => ({ default: module.PostDetailPage }))
 )
-const CreatePost = lazy(() =>
+const CreatePost = lazyWithRetry(() =>
   import('@/pages/CreatePost').then((module) => ({ default: module.CreatePost }))
 )
-const EditPost = lazy(() =>
+const EditPost = lazyWithRetry(() =>
   import('@/pages/EditPost').then((module) => ({ default: module.EditPost }))
 )
-const GrowthLoop = lazy(() =>
+const GrowthLoop = lazyWithRetry(() =>
   import('@/pages/GrowthLoop').then((module) => ({ default: module.GrowthLoop }))
 )
-const Analytics = lazy(() =>
+const Analytics = lazyWithRetry(() =>
   import('@/pages/Analytics').then((module) => ({ default: module.Analytics }))
 )
-const LinkedInCallback = lazy(() =>
+const LinkedInCallback = lazyWithRetry(() =>
   import('@/pages/LinkedInCallback').then((module) => ({ default: module.LinkedInCallback }))
 )
 
-const Leads = lazy(() =>
+const Leads = lazyWithRetry(() =>
   import('@/pages/Leads').then((module) => ({ default: module.Leads }))
 )
-const LeadDetail = lazy(() =>
+const LeadDetail = lazyWithRetry(() =>
   import('@/pages/LeadDetail').then((module) => ({ default: module.LeadDetail }))
 )
-const Repurpose = lazy(() =>
+const Repurpose = lazyWithRetry(() =>
   import('@/pages/Repurpose').then((module) => ({ default: module.Repurpose }))
 )
-const ContentTools = lazy(() =>
+const ContentTools = lazyWithRetry(() =>
   import('@/pages/ContentTools').then((module) => ({ default: module.ContentTools }))
 )
-const KnowledgeBase = lazy(() =>
+const KnowledgeBase = lazyWithRetry(() =>
   import('@/pages/KnowledgeBase').then((module) => ({ default: module.KnowledgeBase }))
 )
 
-const AuditLog = lazy(() =>
+const AuditLog = lazyWithRetry(() =>
   import('@/pages/AuditLog').then((module) => ({ default: module.AuditLog }))
 )
 
-const Settings = lazy(() =>
+const Settings = lazyWithRetry(() =>
   import('@/pages/Settings').then((module) => ({ default: module.Settings }))
 )
 
-const NotFound = lazy(() =>
+const NotFound = lazyWithRetry(() =>
   import('@/pages/NotFound').then((module) => ({ default: module.NotFound }))
 )
 
-const Onboarding = lazy(() =>
+const Onboarding = lazyWithRetry(() =>
   import('@/pages/Onboarding').then((module) => ({ default: module.Onboarding }))
 )
 
-const AccessDenied = lazy(() =>
+const AccessDenied = lazyWithRetry(() =>
   import('@/components/common/AccessDenied').then((module) => ({ default: module.AccessDenied }))
 )
 
-const AccountDeactivated = lazy(() =>
+const AccountDeactivated = lazyWithRetry(() =>
   import('@/components/common/AccountDeactivated').then((module) => ({ default: module.AccountDeactivated }))
 )
 

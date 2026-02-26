@@ -9,6 +9,9 @@ import type {
   PostStatus,
   GrowthLoopStage,
   LeadMagnet,
+  CTATypeRecord,
+  TargetAudience,
+  StrategyCategoryConfig,
   DashboardStats,
 } from '@/lib/types'
 import { addDays, subDays, format, startOfDay } from 'date-fns'
@@ -34,6 +37,7 @@ export function usePosts(filters?: PostFilters) {
         content_pillar:content_pillars(*),
         post_type:post_types(*),
         growth_loop:growth_loop_stages(*),
+        target_audience:target_audiences(*),
         owner:profiles!posts_owner_id_fkey(*),
         approver:profiles!posts_approved_by_fkey(*),
         analytics:post_analytics(*)
@@ -135,6 +139,7 @@ export function usePost(postId: string | undefined) {
         content_pillar:content_pillars(*),
         post_type:post_types(*),
         growth_loop:growth_loop_stages(*),
+        target_audience:target_audiences(*),
         owner:profiles!posts_owner_id_fkey(*),
         approver:profiles!posts_approved_by_fkey(*)
       `)
@@ -332,28 +337,37 @@ export function useReferenceData() {
   const [postTypes, setPostTypes] = useState<PostType[]>([])
   const [growthLoopStages, setGrowthLoopStages] = useState<GrowthLoopStage[]>([])
   const [leadMagnets, setLeadMagnets] = useState<LeadMagnet[]>([])
+  const [ctaTypes, setCtaTypes] = useState<CTATypeRecord[]>([])
+  const [targetAudiences, setTargetAudiences] = useState<TargetAudience[]>([])
+  const [categoryConfig, setCategoryConfig] = useState<StrategyCategoryConfig[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const fetchReferenceData = async () => {
-      const [pillarsRes, typesRes, stagesRes, magnetsRes] = await Promise.all([
-        supabase.from('content_pillars').select('*').order('id'),
-        supabase.from('post_types').select('*').order('id'),
-        supabase.from('growth_loop_stages').select('*').order('stage_number'),
-        supabase.from('lead_magnets').select('*').eq('status', 'Active').order('name'),
+      const [pillarsRes, typesRes, stagesRes, magnetsRes, ctaRes, audiencesRes, configRes] = await Promise.all([
+        supabase.from('content_pillars').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('post_types').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('growth_loop_stages').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('lead_magnets').select('*').eq('status', 'Active').order('sort_order'),
+        supabase.from('cta_types').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('target_audiences').select('*').eq('is_active', true).order('sort_order'),
+        supabase.from('strategy_category_config').select('*').order('sort_order'),
       ])
 
       if (pillarsRes.data) setContentPillars(pillarsRes.data)
       if (typesRes.data) setPostTypes(typesRes.data)
       if (stagesRes.data) setGrowthLoopStages(stagesRes.data)
       if (magnetsRes.data) setLeadMagnets(magnetsRes.data as LeadMagnet[])
+      if (ctaRes.data) setCtaTypes(ctaRes.data)
+      if (audiencesRes.data) setTargetAudiences(audiencesRes.data)
+      if (configRes.data) setCategoryConfig(configRes.data)
       setLoading(false)
     }
 
     fetchReferenceData()
   }, [])
 
-  return { contentPillars, postTypes, growthLoopStages, leadMagnets, loading }
+  return { contentPillars, postTypes, growthLoopStages, leadMagnets, ctaTypes, targetAudiences, categoryConfig, loading }
 }
 
 // Post mutations
