@@ -123,15 +123,21 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
         return
       }
 
+      // Set loading immediately to prevent rapid-fire clicks from queuing
+      setIsLoading(true)
+      setError(null)
+
       // Check quota first
       try {
         const quota = await checkAIQuota(profile.id)
         if (!quota.withinQuota) {
           setError('Monthly AI generation quota exceeded.')
+          setIsLoading(false)
           return
         }
       } catch {
         setError('Failed to check AI quota.')
+        setIsLoading(false)
         return
       }
 
@@ -148,9 +154,6 @@ export function useAIChat(postId?: string, existingSessionId?: string | null): U
       if (userMsg) {
         setMessages(prev => [...prev, userMsg])
       }
-
-      setIsLoading(true)
-      setError(null)
 
       try {
         // Build the full messages array for the API

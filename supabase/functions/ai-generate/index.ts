@@ -194,7 +194,7 @@ Include suggested word count per section.`
   }
 }
 
-const DEFAULT_SYSTEM_PROMPT = 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable. Never use em dashes (—) or en dashes (–). Use commas, periods, colons, or semicolons instead.'
+const DEFAULT_SYSTEM_PROMPT = 'You are a LinkedIn content expert helping create engaging professional content. Be concise, specific, and actionable. Never use em dashes (—) or en dashes (–). Use commas, periods, colons, or semicolons instead. Never use markdown bold (**text**) or italic (*text*) — LinkedIn does not render markdown. Write plain text only.'
 
 const CHAT_SYSTEM_PROMPT = `You are a LinkedIn content strategist and writing partner. Your role is to help the user create compelling LinkedIn posts through collaborative conversation.
 
@@ -209,6 +209,11 @@ CRITICAL OUTPUT FORMAT RULES — always follow these when generating content:
 - When you suggest a full post draft, you MUST wrap it between [DRAFT] and [/DRAFT] markers on their own lines.
 - The marker (e.g. [HOOK]) must be the FIRST thing on the line — no bullets, numbers, bold, or other prefixes before it.
 - You may include conversational commentary before or after the marked items, but the items themselves must always use these exact markers.
+
+FORMATTING RULES — LinkedIn does NOT render markdown:
+- NEVER use markdown bold (**text**) or italic (*text*) in generated content. LinkedIn displays these as literal asterisks.
+- Write plain text only. If emphasis is needed, rephrase for impact or use CAPS sparingly for a single word.
+- Use bullet points (•) and numbered lists (1. 2. 3.) directly — these are plain text and render fine.
 
 BEHAVIOR RULES:
 - Be conversational and collaborative — this is a back-and-forth writing session

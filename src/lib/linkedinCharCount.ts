@@ -42,10 +42,51 @@ export function calculateLinkedInCharCount(text: string): number {
 /**
  * Compose full LinkedIn post content from hook + body (same logic used in
  * PostDetail, PostDetailModal, and PostForm before publishing).
+ *
+ * Applies stripMarkdownAsterisks as a safety net to ensure no stray
+ * markdown **bold** or *italic* markers reach LinkedIn (which renders
+ * them as literal asterisks).
  */
 export function composeLinkedInContent(
   hook: string | null | undefined,
   contentBody: string | null | undefined
 ): string {
-  return [hook, contentBody].filter(Boolean).join('\n\n')
+  const raw = [hook, contentBody].filter(Boolean).join('\n\n')
+  return stripMarkdownAsterisks(raw)
+}
+
+// Inline safety net — converts matched markdown pairs to Unicode,
+// then removes orphaned asterisks that aren't bullet points.
+function stripMarkdownAsterisks(text: string): string {
+  // Convert **bold** pairs to Unicode bold
+  text = text.replace(/\*\*(.+?)\*\*/g, (_, content) => {
+    // Lazy import to avoid circular deps — the function is pure
+    let result = ''
+    for (const ch of content as string) {
+      const code = ch.charCodeAt(0)
+      if (code >= 65 && code <= 90) result += String.fromCodePoint(0x1d400 + (code - 65))
+      else if (code >= 97 && code <= 122) result += String.fromCodePoint(0x1d41a + (code - 97))
+      else if (code >= 48 && code <= 57) result += String.fromCodePoint(0x1d7ce + (code - 48))
+      else result += ch
+    }
+    return result
+  })
+  // Convert remaining *italic* pairs
+  text = text.replace(/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/g, (_, content) => {
+    let result = ''
+    for (const ch of content as string) {
+      const code = ch.charCodeAt(0)
+      if (code >= 65 && code <= 90) result += String.fromCodePoint(0x1d434 + (code - 65))
+      else if (code >= 97 && code <= 122) {
+        result += (code - 97) === 7
+          ? String.fromCodePoint(0x210e)
+          : String.fromCodePoint(0x1d44e + (code - 97))
+      } else result += ch
+    }
+    return result
+  })
+  // Remove orphaned asterisks that aren't bullet points (• is used for bullets)
+  text = text.replace(/(?<=\S)\*{1,3}(?=\s|$)/g, '')
+  text = text.replace(/(?<=^|\s)\*{1,3}(?=\S)/gm, '')
+  return text
 }

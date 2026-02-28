@@ -237,6 +237,10 @@ function ChatBubble({
   role,
   content,
   metadata,
+  messageId,
+  appliedItems,
+  markApplied,
+  resetOverwrittenItems,
   onInsertHook,
   onInsertContent,
   onInsertFullPost,
@@ -248,6 +252,10 @@ function ChatBubble({
   role: 'user' | 'assistant'
   content: string
   metadata?: Record<string, unknown>
+  messageId: string
+  appliedItems: Map<string, string>
+  markApplied: (key: string, content: string) => void
+  resetOverwrittenItems: (draftMessageId: string, draftIndex: number) => void
   onInsertHook: (hook: string) => void
   onInsertContent: (content: string) => void
   onInsertFullPost: (hook: string, body: string) => void
@@ -323,10 +331,15 @@ function ChatBubble({
                   </p>
                   <button
                     type="button"
-                    onClick={() => onInsertFullPost(hook, body)}
-                    className="mt-1.5 text-xs font-medium text-amber-600 hover:text-amber-800"
+                    onClick={() => { onInsertFullPost(hook, body); markApplied(`${messageId}-draft-${i}`, body); resetOverwrittenItems(messageId, i) }}
+                    disabled={appliedItems.has(`${messageId}-draft-${i}`)}
+                    className={`mt-1.5 text-xs font-medium ${
+                      appliedItems.has(`${messageId}-draft-${i}`)
+                        ? 'text-green-600 cursor-default'
+                        : 'text-amber-600 hover:text-amber-800'
+                    }`}
                   >
-                    Apply to editor
+                    {appliedItems.has(`${messageId}-draft-${i}`) ? 'Applied \u2713' : 'Apply to editor'}
                   </button>
                 </div>
               )
@@ -342,10 +355,15 @@ function ChatBubble({
                 <span className="text-xs text-gray-700 flex-1">{hook}</span>
                 <button
                   type="button"
-                  onClick={() => onInsertHook(hook)}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                  onClick={() => { onInsertHook(hook); markApplied(`${messageId}-hook-${i}`, hook) }}
+                  disabled={appliedItems.has(`${messageId}-hook-${i}`)}
+                  className={`text-xs font-medium whitespace-nowrap ${
+                    appliedItems.has(`${messageId}-hook-${i}`)
+                      ? 'text-green-600 cursor-default'
+                      : 'text-blue-600 hover:text-blue-800'
+                  }`}
                 >
-                  Use
+                  {appliedItems.has(`${messageId}-hook-${i}`) ? 'Applied \u2713' : 'Use'}
                 </button>
               </div>
             ))}
@@ -360,10 +378,15 @@ function ChatBubble({
                 <span className="text-xs text-gray-700 flex-1">{cta}</span>
                 <button
                   type="button"
-                  onClick={() => onInsertContent(cta)}
-                  className="text-xs font-medium text-green-600 hover:text-green-800 whitespace-nowrap"
+                  onClick={() => { onInsertContent(cta); markApplied(`${messageId}-cta-${i}`, cta) }}
+                  disabled={appliedItems.has(`${messageId}-cta-${i}`)}
+                  className={`text-xs font-medium whitespace-nowrap ${
+                    appliedItems.has(`${messageId}-cta-${i}`)
+                      ? 'text-green-600 cursor-default'
+                      : 'text-green-600 hover:text-green-800'
+                  }`}
                 >
-                  Use
+                  {appliedItems.has(`${messageId}-cta-${i}`) ? 'Applied \u2713' : 'Use'}
                 </button>
               </div>
             ))}
@@ -383,10 +406,15 @@ function ChatBubble({
               </div>
               <button
                 type="button"
-                onClick={() => onInsertHashtags(extracted.hashtags)}
-                className="text-xs font-medium text-purple-600 hover:text-purple-800"
+                onClick={() => { onInsertHashtags(extracted.hashtags); markApplied(`${messageId}-hashtags`, extracted.hashtags[0] || '') }}
+                disabled={appliedItems.has(`${messageId}-hashtags`)}
+                className={`text-xs font-medium ${
+                  appliedItems.has(`${messageId}-hashtags`)
+                    ? 'text-green-600 cursor-default'
+                    : 'text-purple-600 hover:text-purple-800'
+                }`}
               >
-                Add all to post
+                {appliedItems.has(`${messageId}-hashtags`) ? 'Added \u2713' : 'Add all to post'}
               </button>
             </div>
           </div>
@@ -443,6 +471,58 @@ export function AIChatPanel({
   const [isExpanded, setIsExpanded] = useState(false)
   const [showClearConfirm, setShowClearConfirm] = useState(false)
   const [expandedMessageId, setExpandedMessageId] = useState<string | null>(null)
+  const [appliedItems, setAppliedItems] = useState<Map<string, string>>(new Map())
+
+  const markApplied = useCallback((key: string, content: string) => {
+    setAppliedItems(prev => new Map(prev).set(key, content))
+  }, [])
+
+  // When a draft replaces the entire editor, reset previously applied hooks/CTAs/hashtags
+  // so the user can re-insert them after the overwrite
+  const resetOverwrittenItems = useCallback((draftMessageId: string, draftIndex: number) => {
+    setAppliedItems(prev => {
+      const next = new Map(prev)
+      for (const key of prev.keys()) {
+        if (key === `${draftMessageId}-draft-${draftIndex}`) continue
+        if (key.includes('-hook-') || key.includes('-cta-') || key.includes('-hashtags')) {
+          next.delete(key)
+        }
+      }
+      return next
+    })
+  }, [])
+
+  // Auto-reset applied status when content is removed from the editor
+  useEffect(() => {
+    if (appliedItems.size === 0) return
+    setAppliedItems(prev => {
+      let changed = false
+      const next = new Map(prev)
+      for (const [key, content] of prev) {
+        if (key.includes('-hook-')) {
+          if (!existingHook.includes(content)) {
+            next.delete(key); changed = true
+          }
+        } else if (key.includes('-cta-')) {
+          if (!existingContent.includes(content)) {
+            next.delete(key); changed = true
+          }
+        } else if (key.includes('-hashtags')) {
+          if (!existingContent.includes(content)) {
+            next.delete(key); changed = true
+          }
+        }
+        // Drafts: reset when body content is cleared/replaced
+        else if (key.includes('-draft-')) {
+          if (content && !existingContent.includes(content)) {
+            next.delete(key); changed = true
+          }
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [existingHook, existingContent, appliedItems])
+
   const messagesContainerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
@@ -642,6 +722,10 @@ export function AIChatPanel({
               role={msg.role as 'user' | 'assistant'}
               content={msg.content}
               metadata={msg.metadata}
+              messageId={msg.id}
+              appliedItems={appliedItems}
+              markApplied={markApplied}
+              resetOverwrittenItems={resetOverwrittenItems}
               onInsertHook={onInsertHook}
               onInsertContent={onInsertContent}
               onInsertFullPost={onInsertFullPost}
@@ -824,11 +908,18 @@ export function AIChatPanel({
                             type="button"
                             onClick={() => {
                               onInsertFullPost(hook, body)
+                              markApplied(`${msg.id}-draft-${i}`, body)
+                              resetOverwrittenItems(msg.id, i)
                               setExpandedMessageId(null)
                             }}
-                            className="mt-3 text-sm font-medium text-amber-600 hover:text-amber-800"
+                            disabled={appliedItems.has(`${msg.id}-draft-${i}`)}
+                            className={`mt-3 text-sm font-medium ${
+                              appliedItems.has(`${msg.id}-draft-${i}`)
+                                ? 'text-green-600 cursor-default'
+                                : 'text-amber-600 hover:text-amber-800'
+                            }`}
                           >
-                            Apply to editor
+                            {appliedItems.has(`${msg.id}-draft-${i}`) ? 'Applied \u2713' : 'Apply to editor'}
                           </button>
                         </div>
                       )
@@ -847,11 +938,17 @@ export function AIChatPanel({
                           type="button"
                           onClick={() => {
                             onInsertHook(hook)
+                            markApplied(`${msg.id}-hook-${i}`, hook)
                             setExpandedMessageId(null)
                           }}
-                          className="text-sm font-medium text-blue-600 hover:text-blue-800 whitespace-nowrap"
+                          disabled={appliedItems.has(`${msg.id}-hook-${i}`)}
+                          className={`text-sm font-medium whitespace-nowrap ${
+                            appliedItems.has(`${msg.id}-hook-${i}`)
+                              ? 'text-green-600 cursor-default'
+                              : 'text-blue-600 hover:text-blue-800'
+                          }`}
                         >
-                          Use
+                          {appliedItems.has(`${msg.id}-hook-${i}`) ? 'Applied \u2713' : 'Use'}
                         </button>
                       </div>
                     ))}
@@ -869,11 +966,17 @@ export function AIChatPanel({
                           type="button"
                           onClick={() => {
                             onInsertContent(cta)
+                            markApplied(`${msg.id}-cta-${i}`, cta)
                             setExpandedMessageId(null)
                           }}
-                          className="text-sm font-medium text-green-600 hover:text-green-800 whitespace-nowrap"
+                          disabled={appliedItems.has(`${msg.id}-cta-${i}`)}
+                          className={`text-sm font-medium whitespace-nowrap ${
+                            appliedItems.has(`${msg.id}-cta-${i}`)
+                              ? 'text-green-600 cursor-default'
+                              : 'text-green-600 hover:text-green-800'
+                          }`}
                         >
-                          Use
+                          {appliedItems.has(`${msg.id}-cta-${i}`) ? 'Applied \u2713' : 'Use'}
                         </button>
                       </div>
                     ))}
@@ -896,11 +999,17 @@ export function AIChatPanel({
                         type="button"
                         onClick={() => {
                           onInsertHashtags(ext.hashtags)
+                          markApplied(`${msg.id}-hashtags`, ext.hashtags[0] || '')
                           setExpandedMessageId(null)
                         }}
-                        className="text-sm font-medium text-purple-600 hover:text-purple-800"
+                        disabled={appliedItems.has(`${msg.id}-hashtags`)}
+                        className={`text-sm font-medium ${
+                          appliedItems.has(`${msg.id}-hashtags`)
+                            ? 'text-green-600 cursor-default'
+                            : 'text-purple-600 hover:text-purple-800'
+                        }`}
                       >
-                        Add all to post
+                        {appliedItems.has(`${msg.id}-hashtags`) ? 'Added \u2713' : 'Add all to post'}
                       </button>
                     </div>
                   </div>

@@ -10,6 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { withRetry } from '@/lib/retry'
 import { invokeEdgeFunctionWithAuth } from '@/lib/freshToken'
 import { checkAIQuota } from './aiService'
+import { convertMarkdownToUnicode } from '@/lib/unicodeFormatting'
 import type { AIChatMessage, AIChatRole, KnowledgeBaseItem, VoiceProfileData, PostFrameworkSection } from '@/lib/types'
 
 // ============================================
@@ -326,5 +327,11 @@ export function extractApplicableContent(
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 
-  return { drafts, hooks, ctas, hashtags, displayText }
+  return {
+    drafts: drafts.map(d => convertMarkdownToUnicode(d)),
+    hooks: hooks.map(h => convertMarkdownToUnicode(h)),
+    ctas: ctas.map(c => convertMarkdownToUnicode(c)),
+    hashtags,
+    displayText: convertMarkdownToUnicode(displayText),
+  }
 }
