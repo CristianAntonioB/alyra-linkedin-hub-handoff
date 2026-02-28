@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'

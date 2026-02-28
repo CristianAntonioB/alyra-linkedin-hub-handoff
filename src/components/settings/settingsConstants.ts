@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { User as UserIcon, Bell, Bot, Mic, Linkedin, Users, Shield, Palette, BarChart3, Search, ShieldCheck, Compass, type LucideIcon } from 'lucide-react'
 import type { AIProvider } from '@/lib/types'
 

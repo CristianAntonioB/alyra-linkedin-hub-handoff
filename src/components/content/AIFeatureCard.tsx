@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 /**
  * AI Feature Card Component (Phase 5 + Phase 22 Quota Meter)
  *

@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useRef, useCallback } from 'react'
 import { Palette, Upload, Trash2, Loader2, CheckCircle2, AlertCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide-react'
 import Cropper, { type Point, type Area } from 'react-easy-crop'

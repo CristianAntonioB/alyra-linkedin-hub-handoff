@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 45: Per-User AI Quota & Budget Limits
 --
 -- Adds optional per-user overrides for AI quota and cost budget.

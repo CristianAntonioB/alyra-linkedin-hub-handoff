@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MoreHorizontal, Pencil, Copy, ArrowRightLeft, ExternalLink, Trash2, Loader2 } from 'lucide-react'

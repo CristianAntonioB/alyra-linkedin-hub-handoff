@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- ============================================================
 -- Phase 37: Onboarding Wizard & Profile Setup
 -- Adds first_name, last_name, nickname, onboarding_completed

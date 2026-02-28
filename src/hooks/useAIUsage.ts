@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 /**
  * AI Usage Metrics Hook (Phase 8 + Phase 22 Quota + Phase 40 Live Tracker)
  *

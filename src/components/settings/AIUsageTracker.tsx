@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useEffect } from 'react'
 import { BarChart3, RefreshCw, Loader2, DollarSign, Zap, Activity, Check, X, Users, Pencil, RotateCcw, ChevronDown, ChevronUp, List } from 'lucide-react'
 import { cn } from '@/lib/utils'

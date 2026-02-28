@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Restrict Content Leads from Approved→Scheduled and Scheduled→Posted
 -- without elevated permissions (can_schedule_linkedin or can_publish_linkedin).
 --

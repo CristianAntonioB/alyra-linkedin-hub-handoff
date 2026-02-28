@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { AlertTriangle, Linkedin, Loader2 } from 'lucide-react'
 import { formatUserFacingError } from '@/lib/formatError'
 

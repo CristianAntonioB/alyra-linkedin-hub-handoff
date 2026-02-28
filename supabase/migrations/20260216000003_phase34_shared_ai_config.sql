@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 34: Make ai_generation_config org-wide (shared singleton)
 --
 -- Previously each user had their own row (profile_id UNIQUE + per-user RLS).

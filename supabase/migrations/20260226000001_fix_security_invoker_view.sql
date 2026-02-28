@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Fix: Set security_invoker on ai_generation_config_public view
 -- Supabase security advisor flagged this view as using SECURITY DEFINER
 -- (the default for views, which uses the view owner's permissions).

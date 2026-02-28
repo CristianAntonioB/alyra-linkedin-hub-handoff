@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 /* eslint-disable react-refresh/only-export-components */
 import { Suspense, type ReactNode } from 'react'
 import { lazyWithRetry } from '@/lib/lazyWithRetry'

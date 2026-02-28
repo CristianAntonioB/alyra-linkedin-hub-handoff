@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useEffect, useCallback } from 'react'
 import { BarChart3, Eye, Heart, MessageCircle, Repeat2, MousePointerClick, RefreshCw, Loader2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'

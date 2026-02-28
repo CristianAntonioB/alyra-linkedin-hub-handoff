@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ExternalLink, Calendar, User, Clock, Tag, FileText, Edit, ArrowLeft, Trash2, Linkedin, CheckCircle, RotateCcw, AlertTriangle, Loader2, Copy, ImageIcon } from 'lucide-react'

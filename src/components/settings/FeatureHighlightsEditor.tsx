@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import type { FeatureHighlight } from '@/lib/types'
 import { IconPicker } from './IconPicker'
 import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react'

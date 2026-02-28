@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 39: Web Research for AI Content Generation
 --
 -- Adds a toggle column to ai_generation_config for enabling/disabling

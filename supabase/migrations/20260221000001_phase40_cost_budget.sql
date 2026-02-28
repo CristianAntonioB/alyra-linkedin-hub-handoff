@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 40: Monthly cost budget for AI usage tracking
 --
 -- Adds an optional monthly_cost_budget_cents column so admins can set

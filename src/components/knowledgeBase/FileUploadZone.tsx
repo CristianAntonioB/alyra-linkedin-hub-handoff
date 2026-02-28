@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useRef, useCallback, type DragEvent, type ChangeEvent } from 'react'
 import { Upload, File, X } from 'lucide-react'
 import { cn } from '@/lib/utils'

@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 44: Premium Branding — Login Page Customisation
 -- Adds welcome text, feature highlights, gradient colours, and accent colour
 -- to branding_config so the entire sign-in screen is owner-customisable.

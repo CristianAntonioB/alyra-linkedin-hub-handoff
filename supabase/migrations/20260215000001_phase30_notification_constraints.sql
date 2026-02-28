@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 30: Align notification constraints with app code (Phases 14, 24)
 -- Fixes 400 errors from usePerformanceAlerts and mention notifications.
 

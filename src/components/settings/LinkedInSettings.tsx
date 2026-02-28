@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState } from 'react'
 import { Linkedin, Key, Users, CheckCircle2, AlertCircle, AlertTriangle, Loader2, Unlink, ExternalLink, Pencil, X } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'

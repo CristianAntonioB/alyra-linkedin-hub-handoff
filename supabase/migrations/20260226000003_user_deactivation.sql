@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- =============================================================================
 -- User Deactivation Feature
 -- Adds is_active flag to profiles for soft-deactivating users without deleting data

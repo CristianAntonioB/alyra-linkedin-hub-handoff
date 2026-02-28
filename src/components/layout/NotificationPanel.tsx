@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useState, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Bell, MessageCircle, Clock, CheckCircle2, AlertCircle, X, TrendingUp, AlertTriangle, BarChart3, Zap, AtSign } from 'lucide-react'

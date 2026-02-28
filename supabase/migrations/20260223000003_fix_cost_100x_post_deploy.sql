@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Fix 100x cost inflation for records created AFTER the first fix migration
 -- (20260222000007). The local code was fixed but the edge function was never
 -- redeployed, so all records since Feb 22 still carry the * 100 multiplier.

@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Phase 36: Founder content authority restore
 -- Restores founder create/edit/delete authority for posts and lead magnets.
 -- Keeps Phase 35 hardening intact.

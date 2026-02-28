@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useMemo, useState } from 'react'
 import { format, parseISO, isToday, isTomorrow, addDays, startOfDay } from 'date-fns'
 import { PostCard } from '@/components/posts/PostCard'

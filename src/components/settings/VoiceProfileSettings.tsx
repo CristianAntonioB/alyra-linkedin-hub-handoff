@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { Mic, AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 import { cn, cardBase, formatDate } from '@/lib/utils'
 import type { VoiceProfileData } from '@/lib/types'

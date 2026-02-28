@@ -1,3 +1,7 @@
+// Copyright (c) 2026 Cristian Batista. All rights reserved.
+// Licensed under the PolyForm Noncommercial License 1.0.0.
+// Commercial use of this software is strictly prohibited.
+
 import { useNavigate } from 'react-router-dom'
 import { useState, useEffect } from 'react'
 import { addDays, format, startOfDay, isSameDay } from 'date-fns'

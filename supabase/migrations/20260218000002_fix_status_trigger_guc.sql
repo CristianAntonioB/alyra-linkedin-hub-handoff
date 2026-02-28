@@ -1,3 +1,7 @@
+-- Copyright (c) 2026 Cristian Batista. All rights reserved.
+-- Licensed under the PolyForm Noncommercial License 1.0.0.
+-- Commercial use of this software is strictly prohibited.
+
 -- Fix: Remove SECURITY DEFINER from enforce_status_transition_path trigger
 --
 -- The trigger function only reads current_setting() and trigger variables.
